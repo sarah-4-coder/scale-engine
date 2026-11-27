@@ -1,0 +1,18 @@
+{
+  "name": "DotFluence",
+  "short_name": "DotFluence",
+  "description": "Scale-first influencer marketing agency",
+  "start_url": "https://dotfluence.in/",
+  "scope": "https://dotfluence.in/",
+  "display": "standalone",
+  "theme_color": "#6d28d9",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "https://dotfluence.in/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
