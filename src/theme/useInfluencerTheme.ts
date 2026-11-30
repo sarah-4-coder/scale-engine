@@ -5,12 +5,11 @@ import { useInfluencerThemeContext } from "@/contexts/InfluencerThemeContext";
  * Ensures consistent theme state across all pages.
  */
 export const useInfluencerTheme = () => {
-  const { theme, themeKey, setTheme, loading } = useInfluencerThemeContext();
+  const { theme, themeKey, loading } = useInfluencerThemeContext();
   
   return {
     theme,
     themeKey,
-    setTheme,
     loading
   };
 };

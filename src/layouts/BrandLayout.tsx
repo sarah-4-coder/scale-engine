@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { BrandThemeProvider } from "@/contexts/BrandThemeContext";
 
 interface BrandLayoutProps {
   children: React.ReactNode;
@@ -16,7 +15,7 @@ const BrandLayout = ({ children }: BrandLayoutProps) => {
     };
   }, []);
 
-  return <BrandThemeProvider>{children}</BrandThemeProvider>;
+  return <>{children}</>;
 };
 
 export default BrandLayout;

@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { assignWorkspaceCreators, campaignHandoverLocked, describeWorkspaceAssignment } from "@/lib/workspaceCampaigns";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useMemo } from "react";
@@ -62,47 +65,35 @@ const BrandInfluencers = () => {
   const [minFollowers, setMinFollowers] = useState<string>("");
   const [availableNiches, setAvailableNiches] = useState<string[]>([]);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
-  const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
+  const { activeBrandId, brands } = useWorkspace();
+  const subscriptionTier = brands.find(brand => brand.id === activeBrandId)?.subscription_tier || "free";
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkWhatsAppDialog, setShowBulkWhatsAppDialog] = useState(false);
   const [showBulkAICallDialog, setShowBulkAICallDialog] = useState(false);
   const [showBulkPushDialog, setShowBulkPushDialog] = useState(false);
   const [targetCampaignId, setTargetCampaignId] = useState("");
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
-  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const campaignQuery = useQuery({
+    queryKey: ["directory-assignment-campaigns", activeBrandId],
+    enabled: !!activeBrandId && showBulkPushDialog,
+    queryFn: async () => {
+      if (!activeBrandId) return [];
+      const { data, error } = await supabase.from("campaigns")
+        .select("id, name, managed_by_dotfluence, transfer_request_status")
+        .eq("brand_id", activeBrandId).eq("status", "active").order("name");
+      if (error) throw error;
+      return (data ?? []).filter(campaign => !campaignHandoverLocked(campaign));
+    },
+  });
+  const campaigns = campaignQuery.data ?? [];
+  const selectedCampaign = campaigns.find(campaign => campaign.id === targetCampaignId);
 
   const selectedInfluencers = useMemo(() => 
     influencers.filter(inf => selectedIds.includes(inf.id)),
     [influencers, selectedIds]
   );
 
-  const fetchUserTier = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from("brand_profiles")
-        .select("subscription_tier")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (error) throw error;
-      if (data) {
-        setSubscriptionTier(data.subscription_tier || "free");
-      }
-    } catch (error) {
-      console.error("Error fetching user tier:", error);
-    }
-  };
-
   useEffect(() => {
-    fetchUserTier();
-    const fetchCampaigns = async () => {
-        const { data } = await supabase.from('campaigns').select('id, name, total_slots').eq('status', 'active');
-        setCampaigns(data || []);
-    };
-    fetchCampaigns();
     const fetchInfluencers = async () => {
       try {
       setLoading(true);
@@ -230,34 +221,19 @@ const BrandInfluencers = () => {
   };
 
   const handleBulkPushToCampaign = async () => {
-    if (!targetCampaignId) return;
+    if (!selectedCampaign || !selectedInfluencers.length || isBulkProcessing) return;
     setIsBulkProcessing(true);
     try {
-        const { data: campaign } = await supabase.from('campaigns').select('total_slots').eq('id', targetCampaignId).single();
-        const { count } = await supabase.from('campaign_influencers').select('*', { count: 'exact', head: true }).eq('campaign_id', targetCampaignId);
-        
-        const remainingSlots = (campaign?.total_slots || 200) - (count || 0);
-        let targetList = selectedInfluencers;
-        if (selectedInfluencers.length > remainingSlots) {
-            if (!confirm(`Only ${remainingSlots} slots remaining. Only the first ${remainingSlots} will be added. Continue?`)) return;
-            targetList = selectedInfluencers.slice(0, remainingSlots);
-        }
-
-        const applications = targetList.map(inf => ({
-            campaign_id: targetCampaignId,
-            influencer_id: inf.id,
-            status: 'applied',
-            source: "manual_add"
-        }));
-
-        const { error } = await supabase.from('campaign_influencers').insert(applications);
-        if (error && error.code !== '23505') throw error;
-
-        toast.success(`Influencers pushed to campaign!`);
+      const outcome = await assignWorkspaceCreators(selectedCampaign.id, {
+        creator_ids: selectedInfluencers.map(creator => creator.id),
+      });
+      toast.info(describeWorkspaceAssignment(outcome));
+      if (!outcome.unmatched) {
         setShowBulkPushDialog(false);
         setSelectedIds([]);
-    } catch (e) {
-        toast.error("Failed to push to campaign");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn’t assign creators.");
     } finally {
         setIsBulkProcessing(false);
     }
@@ -639,9 +615,9 @@ const BrandInfluencers = () => {
               <DialogDescription>Add {selectedIds.length} influencers to an active campaign.</DialogDescription>
             </DialogHeader>
             <div className="py-4">
-              <Select value={targetCampaignId} onValueChange={setTargetCampaignId}>
+              <Select value={selectedCampaign?.id ?? ""} onValueChange={setTargetCampaignId} disabled={!campaigns.length || isBulkProcessing}>
                 <SelectTrigger className="bg-white/5 border-white/10 text-white">
-                  <SelectValue placeholder="Select a Campaign" />
+                  <SelectValue placeholder={campaignQuery.isFetching ? "Loading campaigns…" : campaigns.length ? "Select a campaign" : "No assignable campaigns"} />
                 </SelectTrigger>
                 <SelectContent className="bg-slate-900 border-white/10 text-white">
                   {campaigns.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -650,7 +626,7 @@ const BrandInfluencers = () => {
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setShowBulkPushDialog(false)}>Cancel</Button>
-              <Button onClick={handleBulkPushToCampaign} disabled={!targetCampaignId || isBulkProcessing} className="bg-purple-600 hover:bg-purple-500">
+              <Button onClick={handleBulkPushToCampaign} disabled={!selectedCampaign || !selectedInfluencers.length || isBulkProcessing} className="bg-purple-600 hover:bg-purple-500">
                 Push Now
               </Button>
             </DialogFooter>

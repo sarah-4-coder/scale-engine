@@ -29,7 +29,6 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { sendNotification } from "@/lib/notifications";
 import { generateInvoice } from "@/lib/InvoiceGenerator";
 import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
@@ -116,7 +115,6 @@ const CampaignDetail = () => {
   const {
     theme,
     themeKey,
-    setTheme,
     loading: themeLoading,
   } = useInfluencerTheme();
 
@@ -267,18 +265,6 @@ const CampaignDetail = () => {
     }
 
     // Send notification to admin
-    sendNotification({
-      //@ts-ignore
-      user_id: campaign.admin_user_id,
-      role: "admin",
-      type: "negotiation_started",
-      title: "New negotiation request",
-      message: `Influencer requested ₹${requestedPayout}`,
-      metadata: {
-        campaign_id: campaignId,
-        influencer_id: influencerId,
-      },
-    }).catch(console.error);
 
     toast.success("Negotiation request sent");
     setShowNegotiationModal(false);
@@ -310,18 +296,6 @@ const CampaignDetail = () => {
     }
 
     // Send notification to admin
-    sendNotification({
-      //@ts-ignore
-      user_id: campaign.admin_user_id,
-      role: "admin",
-      type: "campaign_accepted",
-      title: "Campaign accepted",
-      message: `Influencer accepted the offer`,
-      metadata: {
-        campaign_id: campaignId,
-        influencer_id: influencerId,
-      },
-    }).catch(console.error);
 
     toast.success("Offer accepted!");
     queryClient.invalidateQueries({
@@ -348,18 +322,6 @@ const CampaignDetail = () => {
     }
 
     // Send notification to admin
-    sendNotification({
-      //@ts-ignore
-      user_id: campaign.admin_user_id,
-      role: "admin",
-      type: "campaign_accepted",
-      title: "Campaign accepted",
-      message: `Influencer accepted the offer`,
-      metadata: {
-        campaign_id: campaignId,
-        influencer_id: influencerId,
-      },
-    }).catch(console.error);
 
     toast.success("Offer accepted!");
     queryClient.invalidateQueries({
@@ -381,21 +343,6 @@ const CampaignDetail = () => {
 
       if (error) throw error;
 
-      // Send notification to admin
-      if (campaign) {
-        sendNotification({
-          //@ts-ignore
-          user_id: campaign.admin_user_id,
-          role: "admin",
-          type: "campaign_left",
-          title: "Influencer left campaign",
-          message: `Influencer decided to leave the campaign`,
-          metadata: {
-            campaign_id: campaignId,
-            influencer_id: influencerId,
-          },
-        }).catch(console.error);
-      }
 
       toast.success("You have left the campaign");
       navigate("/dashboard/campaigns/my");
@@ -465,21 +412,6 @@ const CampaignDetail = () => {
 
       if (error) throw error;
 
-      // Send notification to admin
-      if (campaign) {
-        sendNotification({
-          //@ts-ignore
-          user_id: campaign.admin_user_id,
-          role: "admin",
-          type: "content_posted",
-          title: "Content submitted",
-          message: `Influencer submitted content for review`,
-          metadata: {
-            campaign_id: campaignId,
-            influencer_id: influencerId,
-          },
-        }).catch(console.error);
-      }
 
       toast.success("Content submitted successfully!");
 
@@ -609,7 +541,7 @@ const CampaignDetail = () => {
           className="absolute inset-0"
           style={{ background: theme.background }}
         />
-        <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+        <InfluencerNavbar currentTheme={themeKey} />
         <main className="relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
           <DetailSkeleton theme={theme} />
         </main>
@@ -633,7 +565,7 @@ const CampaignDetail = () => {
       />
 
       {/* Navbar */}
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
 
       <main className="relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
         {/* Back Button */}
@@ -884,11 +816,6 @@ const CampaignDetail = () => {
                             influencerId={influencerId}
                             campaignInfluencerId={application.id}
                             campaignName={campaign.name}
-                            brandName={campaign.brand_profiles?.company_name}
-                            barter={campaign.type === "barter"}
-                            finalPayout={application.final_payout || campaign.base_payout}
-                            deliverables={campaign.deliverables}
-                            timeline={campaign.timeline}
                           />
                         </div>
                       </motion.div>

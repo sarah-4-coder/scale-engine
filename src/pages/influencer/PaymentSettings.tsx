@@ -14,7 +14,7 @@ import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 
 const PaymentSettings = () => {
   const navigate = useNavigate();
-  const { theme, themeKey, setTheme } = useInfluencerTheme();
+  const { theme, themeKey } = useInfluencerTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"upi" | "bank">("upi");
 
@@ -94,7 +94,7 @@ const PaymentSettings = () => {
   return (
     <div className="min-h-screen relative overflow-hidden transition-colors duration-500" style={{ background: theme.background }}>
       <ThemedStudioBackground themeKey={themeKey} />
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
       
       <main className="relative z-10 container mx-auto px-4 py-8 max-w-2xl">
         <p className={"mb-3 text-sm " + theme.muted}>If you save both methods, UPI is used for platform payouts.</p>

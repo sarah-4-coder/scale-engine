@@ -1,3 +1,4 @@
+import { directWhatsAppEnabled, WhatsAppPreference } from "@/components/influencer/WhatsAppPreference";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { readCreatorContacts } from "@/lib/creatorContacts";
@@ -95,7 +96,6 @@ const InfluencerDashboard = () => {
   const {
     theme,
     themeKey,
-    setTheme,
     loading: themeLoading,
   } = useInfluencerTheme();
 
@@ -258,7 +258,7 @@ const InfluencerDashboard = () => {
     >
       <ThemedStudioBackground themeKey={themeKey} />
 
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
       <MobileBottomNav />
 
       <main className="relative z-10 px-4 md:px-6 py-4 md:py-8">
@@ -507,6 +507,7 @@ const InfluencerDashboard = () => {
             </div>
           </div>
         </div>
+        {directWhatsAppEnabled && <div className="mx-auto mt-6 max-w-7xl"><WhatsAppPreference /></div>}
       </main>
 
       {/* DRAWERS & MODALS */}

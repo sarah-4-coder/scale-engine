@@ -18,7 +18,7 @@ import MobileBottomNav from "@/components/influencer/MobileBottomNav";
 const CampaignApply = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { theme, themeKey, setTheme } = useInfluencerTheme();
+  const { theme, themeKey } = useInfluencerTheme();
   const { user: authUser, role, loading: authLoading } = useAuth();
   
   const [step, setStep] = useState(1); // 1: Identity/Auth, 2: Commercials
@@ -226,7 +226,7 @@ const CampaignApply = () => {
       <ThemedStudioBackground themeKey={themeKey} />
       
       {/* Navbar */}
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
 
       {/* Mobile Bottom Navigation - Hidden on desktop */}
       <div className="md:hidden">

@@ -66,6 +66,8 @@ interface Campaign {
   };
   eligibility?: {
     min_followers?: number;
+    max_followers?: number;
+    cities?: string[];
     allowed_niches?: string[];
     allowed_cities?: string[];
   };
@@ -90,7 +92,6 @@ const AllCampaigns = () => {
   const {
     theme,
     themeKey,
-    setTheme,
     loading: themeLoading,
   } = useInfluencerTheme();
 
@@ -181,9 +182,13 @@ const AllCampaigns = () => {
     if (niches?.length && !profile.niches?.some(niche => niches.includes(niche.toLowerCase()))) {
       return "Looking for creators in " + eligibility?.allowed_niches?.join(", ");
     }
-    const cities = eligibility?.allowed_cities?.map(city => city.toLowerCase());
+    if (eligibility?.max_followers != null && (profile.followers_count ?? 0) > eligibility.max_followers) {
+      return "Available up to " + eligibility.max_followers.toLocaleString("en-IN") + " followers";
+    }
+    const allowedCities = eligibility?.allowed_cities ?? eligibility?.cities;
+    const cities = allowedCities?.map(city => city.trim().toLowerCase());
     if (cities?.length && !cities.includes(profile.city?.toLowerCase() ?? "")) {
-      return "Available in " + eligibility?.allowed_cities?.join(", ");
+      return "Available in " + allowedCities?.join(", ");
     }
     return null;
   };
@@ -260,7 +265,7 @@ const AllCampaigns = () => {
       <ThemedStudioBackground themeKey={themeKey} />
 
       {/* Navbar */}
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
 
       {/* Mobile Bottom Navigation */}
       <MobileBottomNav />

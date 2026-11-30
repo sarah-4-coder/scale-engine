@@ -30,7 +30,7 @@ export const WorkspaceSwitcher = () => {
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            className="w-full justify-between gap-2 bg-background/50 border-white/10 hover:bg-white/5 group transition-all duration-300 backdrop-blur-md"
+            className="w-full justify-between gap-2 bg-background border-white/10 hover:bg-white/5 group transition-colors"
           >
             <div className="flex items-center gap-2 truncate">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/20 bg-gradient-to-br from-primary/20 to-purple-500/20 text-[10px] font-medium text-white group-hover:scale-110 transition-transform">
@@ -48,7 +48,7 @@ export const WorkspaceSwitcher = () => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-[200px] bg-slate-900/95 border-white/10 backdrop-blur-xl text-white shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+          className="w-[200px] bg-slate-900 border-white/10 text-white shadow-2xl animate-in fade-in zoom-in-95 duration-200"
           align="start"
           sideOffset={8}
         >

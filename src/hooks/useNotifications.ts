@@ -1,79 +1,56 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
-//disable eslint @typescript-eslint/no-explicit-any
-//disable eslint @typescript-eslint/no-unused-vars
-//disable eslint @typescript-eslint/no-non-null-assertion
-//
-import { useEffect, useState } from "react";
+import { useEffect, useId } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Notification } from "@/types/notification"
 import { useAuth } from "@/hooks/useAuth";
+import type { Notification } from "@/types/notification";
 
-export const useNotifications = () => {
+export function useNotifications() {
   const { user } = useAuth();
-
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  const fetchNotifications = async () => {
-    if (!user) return;
-
-    const { data, error } = await supabase
-      .from("notifications")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(20);
-
-    if (!error && data) {
-      setNotifications((data as Notification[]) || []);
-      setUnreadCount((data as Notification[]).filter(n => !n.is_read).length || 0);
-    }
-
-    setLoading(false);
-  };
-
-  const markAllAsRead = async () => {
-    if (!user) return;
-
-    await supabase
-      .from("notifications")
-      //@ts-ignore
-      .update({ is_read: true })
-      .eq("user_id", user.id)
-      .eq("is_read", false);
-
-    fetchNotifications();
-  };
+  const userId = user?.id;
+  const channelId = useId();
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: ["notifications", userId],
+    enabled: Boolean(userId),
+    staleTime: 30_000,
+    queryFn: async () => {
+      if (!userId) return { items: [], unreadCount: 0 };
+      const [recent, unread] = await Promise.all([
+        supabase.from("notifications").select("*").eq("user_id", userId)
+          .order("created_at", { ascending: false }).limit(20),
+        supabase.from("notifications").select("id", { head: true, count: "exact" })
+          .eq("user_id", userId).or("is_read.eq.false,is_read.is.null"),
+      ]);
+      if (recent.error) throw recent.error;
+      if (unread.error) throw unread.error;
+      return { items: (recent.data ?? []) as Notification[], unreadCount: unread.count ?? 0 };
+    },
+  });
 
   useEffect(() => {
-    fetchNotifications();
+    if (!userId) return;
+    const filter = "user_id=eq." + userId;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: ["notifications", userId] }); };
+    const channel = supabase.channel("notifications:" + userId + ":" + channelId)
+      .on("postgres_changes", { schema: "public", table: "notifications", event: "INSERT", filter }, refresh)
+      .on("postgres_changes", { schema: "public", table: "notifications", event: "UPDATE", filter }, refresh)
+      .subscribe(status => { if (status === "SUBSCRIBED") refresh(); });
+    return () => { void supabase.removeChannel(channel); };
+  }, [channelId, queryClient, userId]);
 
-    const channel = supabase
-      .channel("notifications-realtime")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${user?.id}`,
-        },
-        () => {
-          fetchNotifications();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user]);
+  async function markAsRead(notificationId?: string) {
+    if (!userId) return;
+    const { error } = await supabase.rpc("mark_my_notifications_read", { notification_id: notificationId });
+    if (error) throw error;
+    await queryClient.invalidateQueries({ queryKey: ["notifications", userId] });
+  }
 
   return {
-    notifications,
-    unreadCount,
-    loading,
-    markAllAsRead,
+    notifications: query.data?.items ?? [],
+    unreadCount: query.data?.unreadCount ?? 0,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
+    markAsRead,
   };
-};
+}

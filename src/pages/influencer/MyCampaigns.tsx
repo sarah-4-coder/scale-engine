@@ -71,7 +71,6 @@ const MyCampaigns = () => {
   const {
     theme,
     themeKey,
-    setTheme,
     loading: themeLoading,
   } = useInfluencerTheme();
 
@@ -207,7 +206,7 @@ const MyCampaigns = () => {
       <ThemedStudioBackground themeKey={themeKey} />
 
       {/* Navbar */}
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
 
       {/* Mobile Bottom Navigation */}
       <MobileBottomNav />

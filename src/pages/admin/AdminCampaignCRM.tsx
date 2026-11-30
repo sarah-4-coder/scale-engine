@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
 import { readCreatorContacts } from "@/lib/creatorContacts";
-import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -438,11 +437,6 @@ const AdminCampaignDetails = () => {
       <AdminNavbar />
 
       <main className="container mx-auto px-4 py-8">
-        {!razorpayEnabled && (
-          <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
-            {razorpayUnavailableMessage}
-          </p>
-        )}
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
           {/* Header */}
           <div className="flex items-center gap-2 mb-6 text-sm text-muted-foreground">

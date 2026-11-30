@@ -151,7 +151,6 @@ const InfluencerDashboard = () => {
   const {
     theme,
     themeKey,
-    setTheme,
     loading: themeLoading,
   } = useInfluencerTheme();
 
@@ -294,7 +293,7 @@ const InfluencerDashboard = () => {
       /> */}
 
       {/* Navbar */}
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
 
       {/* CONTENT */}
       <main className="relative z-10 px-4 md:px-6 py-6 md:py-10 max-w-6xl mx-auto">

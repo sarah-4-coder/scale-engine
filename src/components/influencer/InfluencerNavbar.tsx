@@ -1,31 +1,29 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import { useState, memo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Palette, LogOut, Check, Bell, Landmark, Inbox } from "lucide-react";
+import { memo } from "react";
+import { motion } from "framer-motion";
+import { LogOut, Landmark, Inbox } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
-import { THEMES, ThemeKey } from "@/theme/themes";
+import { ThemeKey } from "@/theme/themes";
 import { useUserProfile } from "@/hooks/useCampaigns";
 import { useLeadsBadge } from "@/hooks/useLeads";
 import { useDashboardStats } from "@/hooks/useCampaigns";
 
 type Props = {
   currentTheme: ThemeKey;
-  onThemeChange: (theme: ThemeKey) => void;
 };
 
 /**
  * Optimized InfluencerNavbar
- * Mobile: Compact design with only essentials (brand, bell, theme, logout)
+ * Mobile: Compact design with only essentials (brand, bell, logout)
  * Desktop: Full features with user greeting
  */
-const InfluencerNavbar = ({ currentTheme, onThemeChange }: Props) => {
+const InfluencerNavbar = ({ currentTheme }: Props) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
 
   // ⚡ Cache user profile data (name, avatar, etc.) for 15 minutes
   const { data: userProfile } = useUserProfile(user?.id || '');
@@ -163,102 +161,6 @@ const InfluencerNavbar = ({ currentTheme, onThemeChange }: Props) => {
             transition={{ delay: 0.1 }}
           >
             <NotificationBell />
-          </motion.div>
-
-          {/* THEME SWITCHER */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2 }}
-            className="relative"
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setOpen((p) => !p)}
-              title="Change Theme"
-              className={`h-8 w-8 md:h-10 md:w-10 ${
-                currentTheme === 'dark' ? 'hover:bg-white/10' : 'hover:bg-black/5'
-              }`}
-            >
-              <Palette className={`h-4 w-4 md:h-5 md:w-5 ${currentTheme === 'dark' ? 'text-white' : 'text-black'}`} />
-            </Button>
-
-            <AnimatePresence>
-              {open && (
-                <>
-                  {/* Backdrop */}
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setOpen(false)}
-                    className="fixed inset-0 z-40"
-                  />
-
-                  {/* Dropdown - GPU accelerated */}
-                  <motion.div
-                    initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                    transition={{ duration: 0.15, ease: "easeOut" }}
-                    style={{ willChange: 'transform, opacity' }}
-                    className={`absolute right-0 mt-2 w-48 rounded-xl backdrop-blur-xl border shadow-2xl overflow-hidden z-50 transition-colors duration-300 ${
-                      currentTheme === 'dark' 
-                        ? 'bg-black/90 border-white/20' 
-                        : 'bg-white/90 border-gray-200'
-                    }`}
-                  >
-                    <div className="p-2">
-                      <p className={`px-3 py-2 text-xs font-medium uppercase tracking-wider ${
-                        currentTheme === 'dark' ? 'text-white/50' : 'text-gray-500'
-                      }`}>
-                        Choose Theme
-                      </p>
-
-                      {Object.values(THEMES).map((theme, index) => (
-                        <motion.button
-                          key={theme.key}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.03, ease: "easeOut" }}
-                          onClick={() => {
-                            onThemeChange(theme.key);
-                            setOpen(false);
-                          }}
-                          className={`w-full px-3 py-2.5 text-left text-sm flex items-center justify-between rounded-lg
-                            transition-all duration-150 ${
-                              currentTheme === theme.key
-                                ? (currentTheme === 'dark' ? "bg-white/10 text-white" : "bg-blue-50 text-blue-600")
-                                : (currentTheme === 'dark' ? "text-white/70 hover:bg-white/5" : "text-gray-600 hover:bg-blue-50/50")
-                            }`}
-                        >
-                          <span className="flex items-center gap-3">
-                            {/* Theme color indicator */}
-                            <div
-                              className={`w-3 h-3 rounded-full bg-gradient-to-r ${theme.primary} flex-shrink-0`}
-                            />
-                            <span className={`truncate font-medium ${
-                              currentTheme === 'dark' ? 'text-white' : 'text-black'
-                            }`}>{theme.name}</span>
-                          </span>
-
-                          {currentTheme === theme.key && (
-                            <motion.div
-                              initial={{ scale: 0 }}
-                              animate={{ scale: 1 }}
-                              transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                            >
-                              <Check className={`h-4 w-4 flex-shrink-0 ${currentTheme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`} />
-                            </motion.div>
-                          )}
-                        </motion.button>
-                      ))}
-                    </div>
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
           </motion.div>
 
           {/* LOGOUT */}

@@ -38,8 +38,7 @@ import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 import MobileBottomNav from "@/components/influencer/MobileBottomNav";
 import { formatNumber, parseFormattedNumber } from "@/utils/Formatnumbers";
 import { useNavigate } from "react-router-dom";
-import { PORTFOLIO_THEMES, PortfolioThemeKey } from "@/theme/portfolioThemes";
-import { Palette, Share2, Download } from "lucide-react";
+import { Share2, Download } from "lucide-react";
 
 interface PortfolioItem {
   id?: string;
@@ -121,7 +120,6 @@ const MediaKitSetup = () => {
   const [bio, setBio] = useState("");
   const [portfolioItems, setPortfolioItems] = useState<PortfolioItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [selectedPortfolioTheme, setSelectedPortfolioTheme] = useState<PortfolioThemeKey>("default");
 
   // Instagram link input
   const [instagramLink, setInstagramLink] = useState("");
@@ -161,7 +159,6 @@ const MediaKitSetup = () => {
         setProfileImageUrl(influencerData.profile_image_url || "");
         setBio(influencerData.media_kit_bio || "");
         setServices(influencerData.services || []);
-        setSelectedPortfolioTheme((influencerData.portfolio_theme as PortfolioThemeKey) || "default");
 
         // Load existing portfolio
         const { data: portfolioData } = await supabase
@@ -410,7 +407,7 @@ const MediaKitSetup = () => {
           media_kit_enabled: true,
           media_kit_completed: true,
           services: services as any,
-          portfolio_theme: selectedPortfolioTheme,
+          portfolio_theme: "default",
         })
         .eq("id", profile.id);
 
@@ -934,96 +931,21 @@ const MediaKitSetup = () => {
             </motion.div>
           )}
 
-          {/* STEP 5: Theme Selection */}
           {step === 5 && (
-            <motion.div
-              key="step5"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="space-y-6"
-            >
-              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200'} rounded-2xl md:rounded-3xl`}>
+            <motion.div key="step5" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <Card className="rounded-2xl border-white/10 bg-white/5">
                 <CardHeader>
-                  <CardTitle className={`text-xl md:text-2xl ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'} flex items-center gap-2`}>
-                    <Palette className="h-6 w-6 text-blue-600" />
-                    Choose Your Aesthetic
-                  </CardTitle>
-                  <CardDescription className={`${themeKey === 'dark' ? 'text-white/60' : 'text-slate-500'}`}>
-                    Select a studio theme to make your media kit stand out
+                  <CardTitle className="text-white">Publish your media kit</CardTitle>
+                  <CardDescription className="text-white/60">
+                    Publish your profile, portfolio, and services so you can share your media-kit link with brands.
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-8">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {(Object.keys(PORTFOLIO_THEMES) as PortfolioThemeKey[]).map((themeKeyOption) => {
-                      const themeOption = PORTFOLIO_THEMES[themeKeyOption];
-                      const isSelected = selectedPortfolioTheme === themeKeyOption;
-                      
-                      return (
-                        <button
-                          key={themeKeyOption}
-                          onClick={() => setSelectedPortfolioTheme(themeKeyOption)}
-                          className={`relative text-left p-6 rounded-2xl border-2 transition-all group overflow-hidden ${
-                            isSelected 
-                              ? 'border-blue-600 bg-blue-600/5 ring-1 ring-blue-600/50' 
-                              : themeKey === 'dark' 
-                                ? 'border-white/10 bg-white/5 hover:border-white/20' 
-                                : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-                          }`}
-                        >
-                          {/* Theme Preview Color Chips */}
-                          <div className="flex gap-1 mb-4">
-                            <div className="w-4 h-4 rounded-full border border-white/10" style={{ background: themeOption.background }} />
-                            <div className="w-4 h-4 rounded-full border border-white/10" style={{ background: themeOption.accent.replace('text-', '') }} />
-                          </div>
-                          
-                          <h4 className={`text-lg font-black mb-1 ${isSelected ? 'text-blue-500' : themeKey === 'dark' ? 'text-white' : 'text-black'}`}>
-                            {themeOption.name}
-                          </h4>
-                          <p className={`text-xs ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-500'}`}>
-                            {themeKeyOption === 'cyberpunk' && "High-contrast neon design for bold creators."}
-                            {themeKeyOption === 'minimal_studio' && "Clean, professional, and timeless studio look."}
-                            {themeKeyOption === 'editorial_vogue' && "Magazine-style elegance with premium typography."}
-                            {themeKeyOption === 'default' && "The classic Dotfluence dark minimalist look."}
-                          </p>
-
-                          {isSelected && (
-                            <div className="absolute top-4 right-4 bg-blue-600 rounded-full p-1 shadow-lg">
-                              <Check className="h-4 w-4 text-white" />
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Theme Preview Image Area (Mockup) */}
-                  <div className={`rounded-2xl border ${themeKey === 'dark' ? 'border-white/10 bg-black/40' : 'border-slate-200 bg-slate-100'} p-4 text-center`}>
-                    <div className="flex items-center justify-center gap-2 mb-2">
-                       <Sparkles size={16} className="text-blue-500" />
-                       <span className={`text-[10px] font-bold uppercase tracking-widest ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-500'}`}>Real-time Preview Soon</span>
-                    </div>
-                    <p className={`text-xs italic ${themeKey === 'dark' ? 'text-white/30' : 'text-slate-400'}`}>
-                      Theme applied: <span className="font-bold text-blue-500 capitalize">{selectedPortfolioTheme.replace('_', ' ')}</span>
-                    </p>
-                  </div>
-
-                  <div className="flex gap-3">
-                    <Button
-                      onClick={() => setStep(4)}
-                      className={`flex-1 py-6 rounded-xl bg-transparent border border-solid transition-all ${themeKey === 'dark' ? 'border-white/20 text-white hover:bg-white/10' : 'border-slate-300 text-slate-700 hover:bg-slate-100'}`}
-                    >
-                      Back
-                    </Button>
-                    <Button
-                      onClick={handleFinalSubmit}
-                      disabled={loading}
-                      className={`flex-1 text-white font-black py-6 rounded-xl transition-all border border-transparent ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-lg' : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-[0_0_20px_rgba(37,99,235,0.4)]'}`}
-                    >
-                      {loading ? "Publishing..." : "Finalize & Publish"}
-                      <ArrowRight className="h-5 w-5 ml-2" />
-                    </Button>
-                  </div>
+                <CardContent className="flex flex-wrap gap-3">
+                  <Button variant="outline" onClick={() => setStep(4)}>Back</Button>
+                  <Button onClick={handleFinalSubmit} disabled={loading} className="bg-blue-600 text-white hover:bg-blue-500">
+                    {loading ? "Publishing…" : "Publish media kit"}
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
                 </CardContent>
               </Card>
             </motion.div>

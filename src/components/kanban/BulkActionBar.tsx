@@ -31,7 +31,7 @@ interface BulkActionBarProps {
   onDeselectAll: () => void;
   onBulkMove: (targetStatus: string) => Promise<void>;
   onBulkRemove: () => Promise<void>;
-  onWhatsAppAll: (ids: string[]) => void;
+  onWhatsAppAll?: (ids: string[]) => void;
   getApplicantPhone: (id: string) => string | null;
   getApplicantName: (id: string) => string;
 }
@@ -124,8 +124,7 @@ export const BulkActionBar = ({
               </DropdownMenu>
             )}
 
-            {/* WhatsApp All */}
-            <Button
+            {onWhatsAppAll && <Button
               size="sm"
               variant="outline"
               className="h-8 rounded-xl border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 text-xs font-bold gap-1.5"
@@ -133,7 +132,7 @@ export const BulkActionBar = ({
             >
               <MessageSquare className="h-3.5 w-3.5" />
               WhatsApp All
-            </Button>
+            </Button>}
 
             {/* AI Call All (placeholder) */}
             <Button

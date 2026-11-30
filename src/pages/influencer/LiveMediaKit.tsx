@@ -21,7 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
 import { ThemeKey } from "@/theme/themes";
-import { PORTFOLIO_THEMES, PortfolioThemeKey } from "@/theme/portfolioThemes";
+import { PORTFOLIO_THEMES } from "@/theme/portfolioThemes";
 import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackground";
 import { HireMeModal } from "@/components/influencer/HireMeModal";
 
@@ -37,7 +37,6 @@ interface CreatorProfile {
   city: string | null;
   state: string | null;
   full_name: string;
-  portfolio_theme?: string;
   services?: Array<{
     name: string;
     description: string;
@@ -88,8 +87,7 @@ const LiveMediaKit = () => {
   const [scrolled, setScrolled] = useState(false);
   const [hireMeOpen, setHireMeOpen] = useState(false);
   // PORTFOLIO THEME RESOLUTION
-  const selectedThemeKey = (profile?.portfolio_theme as PortfolioThemeKey) || "default";
-  const themeValues = PORTFOLIO_THEMES[selectedThemeKey] || PORTFOLIO_THEMES.default;
+  const themeValues = PORTFOLIO_THEMES.default;
   const themeKey = themeValues.uiThemeKey as ThemeKey;
   const theme = themeValues;
 
@@ -109,7 +107,7 @@ const LiveMediaKit = () => {
     try {
       const { data: influencerData, error: influencerError } = await supabase
         .from("influencer_profiles")
-        .select("id, instagram_handle, followers_count, niches, bio, profile_image_url, media_kit_bio, city, state, full_name, services, portfolio_theme")
+        .select("id, instagram_handle, followers_count, niches, bio, profile_image_url, media_kit_bio, city, state, full_name, services")
         .eq("instagram_handle", handle)
         .eq("media_kit_enabled", true)
         .single<CreatorProfile>();

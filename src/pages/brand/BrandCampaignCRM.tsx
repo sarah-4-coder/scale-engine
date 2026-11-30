@@ -1,6 +1,9 @@
+import { directWhatsAppEnabled } from "@/components/influencer/WhatsAppPreference";
+import { workspaceCampaignChanged, workspaceCampaignChangeAffects } from "@/hooks/useWorkspaceRealtime";
+import { razorpayEnabled, razorpayTestEnabled } from "@/lib/razorpayCheckout";
+import { useQueryClient } from "@tanstack/react-query";
+import { campaignHandoverLocked, readWorkspaceCampaign } from "@/lib/workspaceCampaigns";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { readCreatorContacts } from "@/lib/creatorContacts";
-import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -47,6 +50,7 @@ import { usePayment } from "@/hooks/usePayment";
 
 interface Campaign {
   id: string;
+  brand_id: string;
   name: string;
   description: string | null;
   niches: string[] | null;
@@ -259,6 +263,10 @@ const BrandCampaignCRM = () => {
   } = useKanbanFilters(applicants, allStageIds);
 
   const handleBulkMove = useCallback(async (targetStatus: string) => {
+    if (campaignHandoverLocked(campaign)) {
+      toast.error("Dotfluence is managing this campaign.");
+      return;
+    }
     if (!selectedIds.length) return;
     const dbStatus =
       targetStatus === "negotiation" ? "admin_negotiated" :
@@ -273,29 +281,57 @@ const BrandCampaignCRM = () => {
     setApplicants(prev => prev.map(a => selectedIds.includes(a.id) ? { ...a, status: dbStatus } : a));
     setSelectedIds([]);
     toast.success(`Moved ${selectedIds.length} influencer${selectedIds.length !== 1 ? "s" : ""} to ${COLUMNS.find(c => c.id === targetStatus)?.label || targetStatus}`);
-  }, [selectedIds, COLUMNS]);
+  }, [selectedIds, COLUMNS, campaign]);
 
   const handleBulkRemove = useCallback(async () => {
+    if (campaignHandoverLocked(campaign)) {
+      toast.error("Dotfluence is managing this campaign.");
+      return;
+    }
     if (!selectedIds.length) return;
     const { error } = await supabase.from("campaign_influencers").delete().in("id", selectedIds);
     if (error) throw error;
     setApplicants(prev => prev.filter(a => !selectedIds.includes(a.id)));
     setSelectedIds([]);
     toast.success(`Removed ${selectedIds.length} influencer${selectedIds.length !== 1 ? "s" : ""} from campaign`);
-  }, [selectedIds]);
+  }, [selectedIds, campaign]);
 
-  const handleWhatsAppAll = useCallback((ids: string[]) => {
-    const targets = applicants.filter(a => ids.includes(a.id));
-    targets.forEach((a, i) => {
-      setTimeout(() => {
-        const phone = a.influencer_profiles.phone_number;
-        if (!phone) return;
-        const text = `Hi! Check out the campaign "${campaign?.name}" on DotFluence: ${window.location.origin}/i/${campaign?.slug}`;
-        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank");
-      }, i * 1000);
-    });
-    toast.success(`Opening WhatsApp for ${targets.length} influencer${targets.length !== 1 ? "s" : ""}...`);
-  }, [applicants, campaign]);
+  const [whatsAppTargets, setWhatsAppTargets] = useState<string[]>([]);
+  const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
+  const [whatsAppResult, setWhatsAppResult] = useState("");
+
+  function handleWhatsAppAll(ids: string[]) {
+    if (campaignHandoverLocked(campaign) || campaign?.status !== "active") {
+      toast.info("Select an active campaign managed by your workspace.");
+      return;
+    }
+    if (ids.length > 10) {
+      toast.info("Select up to 10 creators per WhatsApp send.");
+      return;
+    }
+    setWhatsAppResult("");
+    setWhatsAppTargets(ids);
+  }
+
+  async function sendWhatsApp() {
+    if (!campaign || !whatsAppTargets.length || sendingWhatsApp || whatsAppResult) return;
+    setSendingWhatsApp(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-campaign-whatsapp", {
+        body: { campaignId: campaign.id, applicationIds: whatsAppTargets },
+      });
+      if (error) {
+        const details = await error.context?.json?.().catch(() => null);
+        throw new Error(details?.error || "Couldn’t confirm the WhatsApp send.");
+      }
+      setWhatsAppResult(data.accepted + " accepted by WhatsApp, " + data.skipped
+        + " skipped (ineligible or previously attempted), " + data.rejected + " rejected, " + data.unknown + " unconfirmed.");
+    } catch (error) {
+      setWhatsAppResult(error instanceof Error ? error.message : "Couldn’t confirm the WhatsApp send.");
+    } finally {
+      setSendingWhatsApp(false);
+    }
+  }
 
   // onDragEnd — stop auto-scroll then persist the move (DO NOT change DnD logic)
   const onDragEnd = async (result: any) => {
@@ -304,7 +340,7 @@ const BrandCampaignCRM = () => {
     window.removeEventListener("mousemove", onMouseMove as any, { capture: true });
     window.removeEventListener("pointermove", onMouseMove as any, { capture: true });
 
-    if (campaign?.managed_by_dotfluence || campaign?.transfer_request_status === "pending") {
+    if (campaignHandoverLocked(campaign)) {
       toast.error("Kanban is locked during Admin Handover.");
       return;
     }
@@ -332,7 +368,7 @@ const BrandCampaignCRM = () => {
   };
 
   const handleNegotiation = async (applicant: Applicant, action: "accept" | "counter") => {
-    if (campaign?.managed_by_dotfluence || campaign?.transfer_request_status === "pending") {
+    if (campaignHandoverLocked(campaign)) {
       toast.error("Action restricted during handover.");
       return;
     }
@@ -359,59 +395,61 @@ const BrandCampaignCRM = () => {
     }
   };
 
+  const queryClient = useQueryClient();
+  const scopeKey = [user?.id, activeBrandId, id].join(":");
+  const currentScope = useRef(scopeKey);
+  currentScope.current = scopeKey;
+
   useEffect(() => {
-    if (id && user && !workspaceLoading && activeBrandId) fetchData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user, workspaceLoading, activeBrandId]);
-
-  const fetchData = async () => {
-    if (!activeBrandId) return;
-    try {
-      const { data: campaignData, error: campaignError } = await supabase
-        .from("campaigns")
-        .select("*, brand_profiles!brand_id(company_name, is_verified)")
-        .eq("id", id)
-        .eq("brand_id", activeBrandId)
-        .maybeSingle();
-      if (campaignError) throw campaignError;
-      if (!campaignData) { navigate("/company/campaigns"); return; }
-      setCampaign(campaignData as any);
-      setIsVerified(campaignData.brand_profiles?.is_verified || false);
-
-      const { data: applicantsData, error: applicantsError } = await supabase
-        .from("campaign_influencers")
-        .select(`*, influencer_profiles(id, user_id, full_name, instagram_handle, followers_count, niches, city, state, gender, profile_image_url)`)
-        .eq("campaign_id", id)
-        .order("created_at", { ascending: false });
-      if (applicantsError) throw applicantsError;
-
-      const { data: contractsData } = await supabase
-        .from("contracts")
-        .select("influencer_id, contract_text, status, signed_at")
-        .eq("campaign_id", id);
-
-      const contacts = await readCreatorContacts({
-        creatorIds: (applicantsData ?? []).map(row => row.influencer_profiles?.id).filter(Boolean) as string[],
-        campaignId: id,
-      }).catch(() => []);
-      const phones = new Map(contacts.map(contact => [contact.id, contact.phone_number]));
-      const merged = (applicantsData || []).map(row => ({
-        ...row,
-        influencer_profiles: {
-          ...row.influencer_profiles,
-          phone_number: phones.get(row.influencer_profiles?.id ?? "") ?? null,
-        },
-        contracts: (contractsData || []).filter((c: any) => c.influencer_id === row.influencer_profiles?.id || c.influencer_id === row.influencer_profiles?.user_id),
-      }));
-      setApplicants(merged as any);
-    } catch (err: any) {
-      toast.error("Failed to load CRM data");
-    } finally {
+    if (workspaceLoading) return;
+    setCampaign(null);
+    setApplicants([]);
+    if (!id || !user?.id || !activeBrandId) {
       setLoading(false);
+      return;
+    }
+    setLoading(true);
+    void fetchData(false);
+  }, [id, user?.id, workspaceLoading, activeBrandId]);
+
+  useEffect(() => {
+    if (!activeBrandId || !id || !user?.id || workspaceLoading) return;
+    const refresh = (event: Event) => {
+      if (workspaceCampaignChangeAffects(event, id)) void fetchData();
+    };
+    window.addEventListener(workspaceCampaignChanged, refresh);
+    return () => window.removeEventListener(workspaceCampaignChanged, refresh);
+  }, [activeBrandId, id, user?.id, workspaceLoading]);
+
+  const fetchData = async (refresh = true) => {
+    if (!activeBrandId || !id || !user?.id) return;
+    const startedScope = scopeKey;
+    try {
+      const data = await queryClient.fetchQuery({
+        queryKey: ["workspace-brief", user.id, activeBrandId, id],
+        staleTime: refresh ? 0 : 15_000,
+        queryFn: () => readWorkspaceCampaign(activeBrandId, id),
+      });
+      if (currentScope.current !== startedScope) return;
+      if (!data) {
+        navigate("/company/campaigns", { replace: true });
+        return;
+      }
+      setCampaign(data.campaign as any);
+      setApplicants(data.applications as any);
+      setIsVerified(data.campaign.brand_profiles?.is_verified === true);
+    } catch {
+      if (currentScope.current === startedScope) toast.error("Couldn’t load this campaign.");
+    } finally {
+      if (currentScope.current === startedScope) setLoading(false);
     }
   };
 
   const handleRejectContent = async (applicant: Applicant) => {
+    if (campaignHandoverLocked(campaign)) {
+      toast.error("Dotfluence is managing this campaign.");
+      return;
+    }
     const { error } = await supabase
       .from("campaign_influencers")
       .update({ status: "content_rejected" })
@@ -420,7 +458,7 @@ const BrandCampaignCRM = () => {
     else { toast.success("Content rejected. Influencer notified to resubmit."); fetchData(); }
   };
 
-  if (loading) {
+  if (workspaceLoading || (loading && activeBrandId)) {
     return (
       <div className="min-h-screen bg-background">
         <BrandNavbar />
@@ -431,7 +469,7 @@ const BrandCampaignCRM = () => {
     );
   }
 
-  if (!campaign) {
+  if (!campaign || campaign.brand_id !== activeBrandId || campaign.id !== id) {
     return (
       <div className="min-h-screen bg-background">
         <BrandNavbar />
@@ -444,18 +482,13 @@ const BrandCampaignCRM = () => {
     );
   }
 
-  const isLocked = !!(campaign.managed_by_dotfluence || campaign.transfer_request_status === "pending");
+  const isLocked = campaignHandoverLocked(campaign);
 
   return (
     <div className="min-h-screen bg-background">
       <BrandNavbar />
 
       <main className="w-full px-4 py-6">
-        {!razorpayEnabled && (
-          <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
-            {razorpayUnavailableMessage}
-          </p>
-        )}
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 max-w-screen-2xl mx-auto">
           <div className="flex items-center gap-3">
@@ -555,7 +588,7 @@ const BrandCampaignCRM = () => {
                           <button
                             onClick={() => handleBatchMerchantFunding(id!, applicants.filter(a => a.status === 'completed' && a.funding_status === 'unfunded'))}
                             className="text-[10px] text-primary hover:underline font-bold uppercase ml-2"
-                            disabled={!!isProcessingPayment || !isVerified}
+                            disabled={!!isProcessingPayment || (razorpayEnabled && !isVerified)}
                           >
                             {isProcessingPayment?.toString().startsWith('batch') ? "..." : "Fund All"}
                           </button>
@@ -661,10 +694,29 @@ const BrandCampaignCRM = () => {
         onDeselectAll={() => setSelectedIds([])}
         onBulkMove={handleBulkMove}
         onBulkRemove={handleBulkRemove}
-        onWhatsAppAll={handleWhatsAppAll}
+        onWhatsAppAll={directWhatsAppEnabled ? handleWhatsAppAll : undefined}
         getApplicantPhone={aid => applicants.find(a => a.id === aid)?.influencer_profiles.phone_number || null}
         getApplicantName={aid => applicants.find(a => a.id === aid)?.influencer_profiles.full_name || ""}
       />
+
+      <Dialog open={whatsAppTargets.length > 0} onOpenChange={open => { if (!open && !sendingWhatsApp) setWhatsAppTargets([]); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send WhatsApp campaign invitations</DialogTitle>
+            <DialogDescription>
+              Send the approved Dotfluence template for {campaign.name} to selected creators who opted in.
+              {whatsAppTargets.length} selected.
+            </DialogDescription>
+          </DialogHeader>
+          {whatsAppResult && <p role="status" className="text-sm">{whatsAppResult}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={sendingWhatsApp} onClick={() => setWhatsAppTargets([])}>Close</Button>
+            {!whatsAppResult && <Button disabled={sendingWhatsApp} onClick={() => void sendWhatsApp()}>
+              {sendingWhatsApp ? "Sending…" : "Send WhatsApp invitations"}
+            </Button>}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Applicant Details Dialog — pixel-for-pixel match with BrandCampaignDetails */}
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
@@ -1053,8 +1105,8 @@ const KanbanCard = ({
           )}
 
           {columnId === "completed" && applicant.funding_status === "unfunded" && (
-            <Button size="sm" className="w-full h-7 text-[10px] mt-2 bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/10" onClick={onFundCreator} disabled={isProcessingPayment || !isVerified}>
-              {isProcessingPayment ? "Processing..." : "Fund & Settle"}
+            <Button size="sm" className="w-full h-7 text-[10px] mt-2 bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/10" onClick={onFundCreator} disabled={isProcessingPayment || (razorpayEnabled && !isVerified)}>
+              {isProcessingPayment ? "Processing..." : razorpayTestEnabled ? "Fund with Razorpay (test)" : "Fund campaign"}
             </Button>
           )}
 

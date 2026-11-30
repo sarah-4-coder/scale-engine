@@ -1,4 +1,4 @@
-import { loadRazorpayCheckout, razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
+import { loadRazorpayCheckout, razorpayEnabled, razorpayPayoutsEnabled, razorpayTestEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ export interface PaymentApplicant {
   influencer_id: string;
   status: string;
   final_payout: number | null;
+  platform_fee_amount?: number | null;
   requested_payout?: number | null;
   influencer_profiles: {
     user_id: string;
@@ -151,128 +152,78 @@ export const usePayment = (onSuccess?: () => void) => {
     }
   };
 
-  const handleMerchantFunding = async (applicant: any, campaign: any) => {
-    if (!razorpayEnabled) {
+  const openFundingCheckout = async (applicationIds: string[], processingId: string, description: string, testAmount?: number) => {
+    if (!applicationIds.length) return;
+    if (!razorpayEnabled && !razorpayTestEnabled) {
       toast.info(razorpayUnavailableMessage);
       return;
     }
-
-    if (!campaign || !applicant.influencer_profiles.user_id) {
-      toast.error("Missing campaign or influencer details");
-      return;
-    }
-
-    setIsProcessingPayment(applicant.id);
-
-    try {
-      const payout = applicant.final_payout || campaign.base_payout;
-      const { platformFee } = calculateFeesAndTax(payout, campaign.execution_model, campaign.platform_fee_percent);
-      const totalAmount = payout + platformFee;
-
-      const Checkout = await loadRazorpayCheckout();
-
-      // Create Razorpay Order for Merchant Funding
-      const { data, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
-        body: { amount: totalAmount, contractId: applicant.id, type: 'merchant_funding' }
-      });
-
-      if (orderError) throw orderError;
-      if (data?.error) throw new Error(data.error);
-
-      const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
-      const options = {
-        key: razorpayKey,
-        amount: data.amount,
-        currency: data.currency,
-        name: "DotFluence Merchant",
-        description: `Fund Campaign: ${campaign.name}`,
-        order_id: data.id,
-        handler: async function (response: any) {
-          // Once funded, update funding_status to 'funded'
-          await supabase
-            .from("campaign_influencers")
-            .update({ funding_status: 'funded' })
-            .eq("id", applicant.id);
-          
-          // Store the funding transaction in ledger
-          await supabase.from("transactions").insert({
-            campaign_id: campaign.id,
-            amount: totalAmount,
-            type: "brand_inflow",
-            status: "completed",
-            provider_tx_id: response.razorpay_payment_id,
-            description: `Merchant Funding Received from ${campaign.brand_profiles?.company_name || 'Partner'}`
-          } as any);
-
-          toast.success("Merchant Account Funded! Ready for distribution.");
-          if (onSuccess) onSuccess();
-        },
-        prefill: { 
-          name: campaign.brand_profiles?.company_name || "", 
-          email: campaign.brand_profiles?.work_email || "" 
-        },
-        theme: { color: "#7C3AED" }
-      };
-
-      const razorpay = new Checkout(options);
-      razorpay.open();
-    } catch (error: any) {
-      toast.error(error.message || "Funding failed");
-    } finally {
-      setIsProcessingPayment(null);
-    }
-  };
-
-  const handleBatchMerchantFunding = async (campaignId: string, influencers: any[]) => {
-    if (!razorpayEnabled) {
-      toast.info(razorpayUnavailableMessage);
-      return;
-    }
-
-    setIsProcessingPayment('batch-fund-' + campaignId);
+    if (isProcessingPayment) return;
+    setIsProcessingPayment(processingId);
+    const orderFunction = razorpayTestEnabled ? "create-razorpay-test-order" : "create-razorpay-order";
     try {
       const Checkout = await loadRazorpayCheckout();
-      const totalAmount = influencers.reduce((acc, i) => acc + (i.final_payout || 0) + (i.platform_fee_amount || 0), 0);
-      
-      const { data, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
-        body: { amount: totalAmount, campaignId, type: 'merchant_funding_batch' }
+      const { data, error } = await supabase.functions.invoke(orderFunction, {
+        body: razorpayTestEnabled
+          ? { amountPaise: Math.round((testAmount || 5000) * 100) }
+          : { applicationIds },
       });
-
-      if (orderError) throw orderError;
-
-      const options = {
+      if (error) {
+        const details = await error.context?.json?.().catch(() => null);
+        throw new Error(details?.error || "Couldn’t prepare online funding.");
+      }
+      if (!data?.id || !data?.amount) throw new Error("Funding order was incomplete.");
+      const checkout = new Checkout({
         key: import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount: data.amount,
+        currency: data.currency,
+        name: razorpayTestEnabled ? "Dotfluence · Test Mode" : "Dotfluence",
+        description,
         order_id: data.id,
-        name: "DotFluence Merchant",
-        description: `Batch Fund: ${influencers.length} Creators`,
-        handler: async function (response: any) {
-          const ids = influencers.map(i => i.id);
-          await supabase.from("campaign_influencers").update({ funding_status: 'funded' }).in("id", ids);
-          
-          await supabase.from("transactions").insert({
-            campaign_id: campaignId,
-            amount: totalAmount,
-            type: "brand_inflow",
-            status: "completed",
-            provider_tx_id: response.razorpay_payment_id,
-            description: `Batch Merchant Funding Received (${influencers.length} Creators)`
-          } as any);
-
-          toast.success("Merchant Account Funded in Batch!");
-          if (onSuccess) onSuccess();
+        handler: async (response: {
+          razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string;
+        }) => {
+          try {
+            const confirmation = await supabase.functions.invoke(orderFunction, {
+              body: { action: "confirm", orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature },
+            });
+            if (razorpayTestEnabled) {
+              if (!confirmation.error && confirmation.data?.status === "test_confirmed") {
+                toast.success("Razorpay test payment confirmed. Campaign balances are unchanged.");
+              } else {
+                toast.info("Razorpay has yet to confirm the test payment.");
+              }
+              return;
+            }
+            if (confirmation.error || confirmation.data?.status !== "funded") {
+              toast.info("Waiting for Razorpay to confirm the payment. Check the campaign before paying again.");
+            } else {
+              toast.success("Campaign funding confirmed.");
+            }
+            onSuccess?.();
+          } finally {
+            setIsProcessingPayment(null);
+          }
         },
-        theme: { color: "#7C3AED" }
-      };
-
-      const razorpay = new Checkout(options);
-      razorpay.open();
-    } catch (error: any) {
-      toast.error("Batch funding failed");
-    } finally {
+        modal: { ondismiss: () => setIsProcessingPayment(null) },
+        theme: { color: "#7C3AED" },
+      });
+      checkout.open();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn’t open checkout.");
       setIsProcessingPayment(null);
     }
   };
+
+  const handleMerchantFunding = (applicant: PaymentApplicant, campaign: PaymentCampaign) =>
+    openFundingCheckout([applicant.id], applicant.id, campaign.name, (applicant.final_payout || campaign.base_payout || 0) + (applicant.platform_fee_amount ?? 0));
+
+  const handleBatchMerchantFunding = (campaignId: string, influencers: PaymentApplicant[]) =>
+    openFundingCheckout(influencers.map(applicant => applicant.id), "batch-fund-" + campaignId,
+      influencers.length + " creator applications", influencers.every(applicant => (applicant.final_payout ?? 0) > 0)
+        ? influencers.reduce((total, applicant) => total + (applicant.final_payout ?? 0) + (applicant.platform_fee_amount ?? 0), 0)
+        : undefined);
 
   const handleManualPayout = async (applicant: any, campaign: any) => {
     setIsProcessingPayment('manual-payout-' + applicant.id);
@@ -295,8 +246,8 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleSystemPayoutDistribution = async (applicant: any, campaign: any) => {
-    if (!razorpayEnabled) {
-      toast.info(razorpayUnavailableMessage);
+    if (!razorpayPayoutsEnabled) {
+      toast.info("Automatic payouts are unavailable. Use the authorized manual payout workflow.");
       return;
     }
 
@@ -321,8 +272,8 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleBatchSystemPayoutDistribution = async (campaignId: string, influencers: any[]) => {
-    if (!razorpayEnabled) {
-      toast.info(razorpayUnavailableMessage);
+    if (!razorpayPayoutsEnabled) {
+      toast.info("Automatic payouts are unavailable. Use the authorized manual payout workflow.");
       return;
     }
 

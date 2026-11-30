@@ -1,3 +1,5 @@
+import { workspaceCampaignListChanged } from "@/hooks/useWorkspaceRealtime";
+import { assignWorkspaceCreators, campaignHandoverLocked, describeWorkspaceAssignment } from "@/lib/workspaceCampaigns";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -212,16 +214,20 @@ const RosterManagement = () => {
     let active = true;
     setCampaigns([]);
     const brandIds = userRole === "brand" ? (activeBrandId ? [activeBrandId] : []) : brands.map(brand => brand.id);
-    if (profileId && brandIds.length) {
-      void (async () => {
-        const { data, error } = await supabase.from("campaigns").select("id, name, slug")
+    const loadCampaigns = async () => {
+      if (!profileId || !brandIds.length) return;
+        const { data, error } = await supabase.from("campaigns").select("id, name, slug, managed_by_dotfluence, transfer_request_status")
           .eq("status", "active").in("brand_id", brandIds).order("name");
         if (!active) return;
         if (error) toast.error("Couldn’t load campaigns for this workspace");
         else setCampaigns(data ?? []);
-      })();
-    }
-    return () => { active = false; };
+    };
+    void loadCampaigns();
+    window.addEventListener(workspaceCampaignListChanged, loadCampaigns);
+    return () => {
+      active = false;
+      window.removeEventListener(workspaceCampaignListChanged, loadCampaigns);
+    };
   }, [profileId, userRole, activeBrandId, brands]);
 
   const fetchSessionKey = async (userId: string) => {
@@ -261,16 +267,6 @@ const RosterManagement = () => {
         const encrypted = await security.encryptRoster(compressed, sessionKey);
         const b64 = security.uint8ToBase64(encrypted);
 
-        // Round-trip verification test
-        const testDecrypted = await security.decryptRoster(b64, sessionKey);
-        const originalSnippet = JSON.stringify(roster).slice(0, 50);
-        const testSnippet = JSON.stringify(await security.decompressRoster(testDecrypted)).slice(0, 50);
-        
-        if (originalSnippet.slice(0, 10) !== testSnippet.slice(0, 10)) {
-          console.error("[RosterSecurity] ROUND-TRIP FAILED during session save!", { originalSnippet, testSnippet });
-          throw new Error("Integrity check failed: Encrypted data does not match original.");
-        }
-        
         const expiresAt = new Date();
         expiresAt.setDate(expiresAt.getDate() + 7);
 
@@ -283,24 +279,10 @@ const RosterManagement = () => {
         if (userRole === 'agency') payload.agency_id = profileId;
         else payload.brand_id = profileId;
 
-        // Step 1: Upsert to roster_sessions
-        // @ts-ignore
-        const { data: upsertData, error } = await supabase
-          .from('roster_sessions')
-          .upsert(payload, { 
-            onConflict: userRole === 'agency' ? 'agency_id' : 'brand_id' 
-          })
-          .select('encrypted_blob')
-          .single();
-
-        if (error) {
-          console.error("Session upsert error:", error);
-        } else if (upsertData) {
-          const returnedB64 = upsertData.encrypted_blob;
-          if (returnedB64 !== b64) {
-            console.error("[RosterSecurity] DATA CORRUPTION DETECTED during database transport!");
-          }
-        }
+        const { error } = await supabase.from("roster_sessions").upsert(payload, {
+          onConflict: userRole === "agency" ? "agency_id" : "brand_id",
+        });
+        if (error) throw error;
       } catch (error) {
         console.error("Snapshot save failed:", error);
       }
@@ -484,6 +466,7 @@ const RosterManagement = () => {
     }
   };
 
+  const selectionIds = useMemo(() => new Set(selected.map(creator => creator.id)), [selected]);
   const isAllSelected = filteredRoster.length > 0 && selected.length === filteredRoster.length;
   const isPartialSelected = selected.length > 0 && selected.length < filteredRoster.length;
 
@@ -501,7 +484,7 @@ const RosterManagement = () => {
       const testSnippet = JSON.stringify(await security.decompressRoster(testDecrypted)).slice(0, 50);
       
       if (originalSnippet.slice(0, 10) !== testSnippet.slice(0, 10)) {
-        console.error("[RosterSecurity] ROUND-TRIP FAILED during passport save!", { originalSnippet, testSnippet });
+        console.error("[RosterSecurity] ROUND-TRIP FAILED during passport save!");
         throw new Error("Integrity check failed: Encrypted data does not match original.");
       }
 
@@ -581,32 +564,30 @@ const RosterManagement = () => {
     setShowCampaignDialog(true);
   };
 
+  const rosterCreatorSelection = (creators: { phone_number?: string; instagram_handle?: string }[]) => ({
+    roster_phones: creators.map(creator => creator.phone_number || ""),
+    roster_handles: creators.map(creator => (creator.instagram_handle || "").trim()
+      .replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, "").split(/[/?#]/)[0]),
+  });
+
   const confirmAddToCampaign = async (campaignId: string) => {
     if (!selectedInfluencerForCampaign) return;
     setIsAssigning(true);
     try {
-      const { error } = await supabase.from('campaign_influencers').insert({
-        campaign_id: campaignId,
-        full_name: selectedInfluencerForCampaign.full_name,
-        instagram_handle: selectedInfluencerForCampaign.instagram_handle,
-        phone_number: selectedInfluencerForCampaign.phone_number,
-        status: 'pending'
-      });
-      if (error) throw error;
-      toast.success("Added to campaign!");
-      setShowCampaignDialog(false);
+      const outcome = await assignWorkspaceCreators(campaignId, rosterCreatorSelection([selectedInfluencerForCampaign]));
+      toast.info(describeWorkspaceAssignment(outcome));
+      if (!outcome.unmatched) setShowCampaignDialog(false);
     } catch (error) {
-      toast.error("Failed to add to campaign");
+      toast.error(error instanceof Error ? error.message : "Failed to add to campaign");
     } finally {
       setIsAssigning(false);
     }
   };
 
-  const handleDelete = (index: number) => {
-    const newData = [...roster];
-    newData.splice(index, 1);
-    setRoster(newData);
-    toast.success("Influencer removed from workspace");
+  const handleDelete = (creatorId: string) => {
+    setRoster(roster.filter(creator => creator.id !== creatorId));
+    setSelected(selected.filter(creator => creator.id !== creatorId));
+    toast.success("Creator removed from roster");
   };
 
   const handleDeleteAll = () => {
@@ -617,97 +598,35 @@ const RosterManagement = () => {
   };
 
   // Step 2 & 3: Bulk Actions Logic
-  const ensureInfluencersInDb = async (influencers: any[]) => {
-    const influencersToSync = influencers.map(inf => ({
-      full_name: inf.full_name,
-      instagram_handle: inf.instagram_handle,
-      phone_number: inf.phone_number,
-      email: inf.email,
-      gender: inf.gender,
-      city: inf.city,
-      state: inf.state,
-      followers_count: parseFollowerValue(inf.followers_count),
-      niches: Array.isArray(inf.niches) ? inf.niches : [],
-      category: inf.category
-    }));
-
-    // Lazy persistence: Upsert into influencer_profiles
-    const { error } = await supabase
-      .from('influencer_profiles')
-      .upsert(influencersToSync, { onConflict: 'phone_number' });
-    
-    if (error) {
-      console.error("Lazy persistence failed:", error);
-      throw new Error("Failed to sync influencers to database");
-    }
-  };
-
+  const assignableCampaigns = campaigns.filter(campaign => !campaignHandoverLocked(campaign));
+  const assignmentCampaign = assignableCampaigns.find(campaign => campaign.id === targetCampaignId);
   const outreachCampaign = campaigns.find(campaign => campaign.id === targetCampaignId && campaign.slug);
 
+  const [bulkAssignmentMessage, setBulkAssignmentMessage] = useState("");
+
   const handleBulkPushToCampaign = async () => {
-    if (!targetCampaignId) return;
+    if (!assignmentCampaign || !selected.length || isBulkProcessing) return;
+    setBulkAssignmentMessage("");
     setIsBulkProcessing(true);
     try {
-      // Slot validation
-      const { data: campaign } = await supabase
-        .from('campaigns')
-        .select('total_slots')
-        .eq('id', targetCampaignId)
-        .single();
-      
-      const { count } = await supabase
-        .from('campaign_influencers')
-        .select('*', { count: 'exact', head: true })
-        .eq('campaign_id', targetCampaignId);
-      
-      const existingCount = count || 0;
-      const totalSlots = campaign?.total_slots || Infinity;
-      const remainingSlots = totalSlots - existingCount;
-
-      let influencersToPush = selected;
-      if (selected.length > remainingSlots) {
-        if (!confirm(`This campaign has ${remainingSlots} slots remaining. You are pushing ${selected.length} influencers. Only the first ${remainingSlots} will be added. Continue?`)) {
-          setIsBulkProcessing(false);
-          return;
-        }
-        influencersToPush = selected.slice(0, remainingSlots);
+      const outcome = await assignWorkspaceCreators(assignmentCampaign.id, rosterCreatorSelection(selected));
+      const message = describeWorkspaceAssignment(outcome);
+      if (outcome.unmatched) {
+        setBulkAssignmentMessage(message);
+        return;
       }
-
-      await ensureInfluencersInDb(influencersToPush);
-
-      const { data: syncedInfluencers } = await supabase.rpc('match_agency_roster_creators', {
-        phones: influencersToPush.map(influencer => influencer.phone_number),
-      });
-
-      if (!syncedInfluencers) throw new Error("Failed to retrieve synced IDs");
-
-      const applications = syncedInfluencers.map(inf => ({
-        campaign_id: targetCampaignId,
-        influencer_id: inf.id,
-        status: 'applied', // Correct status for the Kanban Applied column
-        payout_agreed: 0
-      }));
-
-      const { error: pushError } = await supabase
-        .from('campaign_influencers')
-        .insert(applications);
-
-      if (pushError && pushError.code !== '23505') throw pushError; // Ignore duplicates
-
-      const targetCampaign = campaigns.find(c => c.id === targetCampaignId);
-      toast.success(`${influencersToPush.length} influencers added to ${targetCampaign?.name || 'campaign'}`);
+      toast.success(message);
       setShowBulkPushDialog(false);
       clearSelection();
     } catch (error) {
-      console.error("Bulk push failed:", error);
-      toast.error("Failed to push influencers to campaign");
+      setBulkAssignmentMessage(error instanceof Error ? error.message : "Could not assign creators. Please try again.");
     } finally {
       setIsBulkProcessing(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 p-2 md:p-4 pt-16 text-slate-200">
+    <div className="workspace-roster min-h-screen bg-slate-950 p-2 md:p-4 pt-16 text-slate-200">
       <div className={`w-full ${currentStep === 'view' ? 'max-w-none px-2 lg:px-6' : 'max-w-[1600px] mx-auto'} space-y-6 transition-all duration-500`}>
         <div className="flex items-center gap-4">
           <Button 
@@ -731,12 +650,12 @@ const RosterManagement = () => {
             >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-4xl font-bold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
-                    Private Roster Workspace
+                  <h1 className="roster-heading text-3xl sm:text-4xl font-bold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+                    Creator roster
                   </h1>
-                  <p className="text-slate-400">Stateless Creator Hub • Active Profile Management</p>
+                  <p className="text-slate-400">Import and organize creators, then assign them to campaigns.</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={handleDeleteAll} className="bg-white/5 border-white/10 hover:bg-red-500/10 hover:text-red-400">
                     Clear Workspace
                   </Button>
@@ -794,7 +713,7 @@ const RosterManagement = () => {
                           <ChevronDown className="h-4 w-4 opacity-50" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent className="bg-slate-900 border-white/10 text-white max-h-[300px] overflow-y-auto w-56">
+                      <DropdownMenuContent className="roster-overlay bg-slate-900 border-white/10 text-white max-h-[300px] overflow-y-auto w-56">
                         {availableNiches.map(n => (
                           <DropdownMenuCheckboxItem
                             key={n}
@@ -819,7 +738,7 @@ const RosterManagement = () => {
                           <ChevronDown className="h-4 w-4 opacity-50" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent className="bg-slate-900 border-white/10 text-white max-h-[300px] overflow-y-auto w-56">
+                      <DropdownMenuContent className="roster-overlay bg-slate-900 border-white/10 text-white max-h-[300px] overflow-y-auto w-56">
                         {availableStates.map(s => (
                           <DropdownMenuCheckboxItem
                             key={s}
@@ -844,7 +763,7 @@ const RosterManagement = () => {
                           <ChevronDown className="h-4 w-4 opacity-50" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent className="bg-slate-900 border-white/10 text-white max-h-[300px] overflow-y-auto w-56">
+                      <DropdownMenuContent className="roster-overlay bg-slate-900 border-white/10 text-white max-h-[300px] overflow-y-auto w-56">
                         {availableGenders.map(g => (
                           <DropdownMenuCheckboxItem
                             key={g}
@@ -887,8 +806,8 @@ const RosterManagement = () => {
 
                 <Card className="bg-slate-900 border-white/5 shadow-2xl relative overflow-hidden">
                   <CardContent className="p-0">
-                    <div className="w-full overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-purple-500/30">
-                      <Table className="min-w-[1400px]">
+                    <div className="w-full">
+                      <Table className="min-w-[960px]">
                         <TableHeader className="bg-slate-950/80 sticky top-0 z-10">
                           <TableRow className="border-white/10">
                             <TableHead className="w-12 px-4 py-4">
@@ -908,13 +827,13 @@ const RosterManagement = () => {
                         </TableHeader>
                         <TableBody>
                           {paginatedRoster.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="text-center py-20 text-slate-500">No creators found matching criteria.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={7} className="text-center py-20 text-slate-500">No creators found matching criteria.</TableCell></TableRow>
                           ) : (
-                            paginatedRoster.map((inf, i) => (
+                            paginatedRoster.map(inf => (
                               <TableRow key={inf.id} className="group border-white/5 hover:bg-white/5 transition-colors">
                                 <TableCell className="px-4 py-4">
                                   <Checkbox 
-                                    checked={selected.some(s => s.id === inf.id)}
+                                    checked={selectionIds.has(inf.id)}
                                     onCheckedChange={(checked) => handleSelectOne(inf, !!checked)}
                                     className="border-white/10 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
                                   />
@@ -930,10 +849,10 @@ const RosterManagement = () => {
                                 <TableCell className="px-6 py-4"><p className="text-sm font-bold text-emerald-400">{formatFollowers(inf.followers_count)}</p><Badge variant="outline" className="text-[10px] uppercase">{inf.gender || 'Unknown'}</Badge></TableCell>
                                 <TableCell className="px-6 py-4"><div className="flex flex-wrap gap-1">{inf.niches?.slice(0, 3).map((n: string) => (<Badge key={n} variant="secondary" className="text-[10px]">{n}</Badge>))}</div></TableCell>
                                 <TableCell className="text-right px-6 py-4">
-                                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                                    <Button variant="ghost" size="icon" className="text-emerald-500" onClick={() => handleWhatsApp(inf)}><MessageSquare size={16} /></Button>
-                                    {userRole === 'agency' && <Button variant="ghost" size="icon" className="text-amber-500" onClick={() => addToCampaign(inf)}><Plus size={16} /></Button>}
-                                    <Button variant="ghost" size="icon" className="text-slate-500 hover:text-red-400" onClick={() => handleDelete(i)}><Trash2 size={16} /></Button>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button variant="ghost" size="icon" className="roster-contact text-emerald-500" aria-label={"Send WhatsApp invitation to " + inf.full_name} onClick={() => handleWhatsApp(inf)}><MessageSquare size={16} /></Button>
+                                    {userRole && <Button variant="ghost" size="icon" className="roster-assign text-amber-500" aria-label={"Assign " + inf.full_name + " to a campaign"} onClick={() => addToCampaign(inf)}><Plus size={16} /></Button>}
+                                    <Button variant="ghost" size="icon" className="text-slate-500 hover:text-red-400" aria-label={"Remove " + inf.full_name + " from roster"} onClick={() => handleDelete(inf.id)}><Trash2 size={16} /></Button>
                                   </div>
                                 </TableCell>
                               </TableRow>
@@ -987,7 +906,7 @@ const RosterManagement = () => {
                         <Label className="text-slate-300">{f.label}{f.required && <span className="text-red-400 ml-1">*</span>}</Label>
                         <Select value={mapping[f.key] || ""} onValueChange={(val) => setMapping({...mapping, [f.key]: val})}>
                           <SelectTrigger className="bg-white/5 border-white/10 h-10"><SelectValue placeholder="Skip Field" /></SelectTrigger>
-                          <SelectContent className="bg-slate-900 border-white/10 text-white">{csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
+                          <SelectContent className="roster-overlay bg-slate-900 border-white/10 text-white">{csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
                         </Select>
                       </div>
                     ))}
@@ -1029,7 +948,7 @@ const RosterManagement = () => {
         </AnimatePresence>
 
         <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
-          <DialogContent className="bg-slate-900 border-white/10 text-white">
+          <DialogContent className="roster-overlay bg-slate-900 border-white/10 text-white">
             <DialogHeader><DialogTitle>Save Workspace Passport</DialogTitle><DialogDescription>Securely store this roster for later use.</DialogDescription></DialogHeader>
             <div className="py-4 space-y-2">
               <Label>Passport Name</Label>
@@ -1043,10 +962,10 @@ const RosterManagement = () => {
         </Dialog>
 
         <Dialog open={showCampaignDialog} onOpenChange={setShowCampaignDialog}>
-          <DialogContent className="bg-slate-900 border-white/10 text-white">
+          <DialogContent className="roster-overlay bg-slate-900 border-white/10 text-white">
             <DialogHeader><DialogTitle>Assign to Campaign</DialogTitle></DialogHeader>
             <div className="space-y-4 py-4 max-h-[300px] overflow-y-auto">
-              {campaigns.length === 0 ? <p className="text-center text-slate-500">No active campaigns.</p> : campaigns.map(c => (
+              {assignableCampaigns.length === 0 ? <p className="text-center text-slate-500">No assignable campaigns.</p> : assignableCampaigns.map(c => (
                 <Button key={c.id} variant="outline" className="w-full justify-start text-left bg-white/5 border-white/10 hover:border-purple-500/50" onClick={() => confirmAddToCampaign(c.id)} disabled={isAssigning}>
                   <div><p className="font-medium">{c.name}</p><p className="text-xs text-slate-500">Click to assign</p></div>
                 </Button>
@@ -1058,7 +977,7 @@ const RosterManagement = () => {
 
         {/* Bulk Actions Dialogs */}
         <Dialog open={showBulkWhatsAppDialog} onOpenChange={setShowBulkWhatsAppDialog}>
-          <DialogContent className="bg-slate-900 border-white/10 text-white">
+          <DialogContent className="roster-overlay bg-slate-900 border-white/10 text-white">
             <DialogHeader>
               <DialogTitle>WhatsApp invitations</DialogTitle>
               <DialogDescription>Choose a campaign and open each creator’s message draft.</DialogDescription>
@@ -1099,26 +1018,35 @@ const RosterManagement = () => {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={showBulkPushDialog} onOpenChange={setShowBulkPushDialog}>
-          <DialogContent className="bg-slate-900 border-white/10 text-white">
+        <Dialog open={showBulkPushDialog} onOpenChange={open => {
+          setShowBulkPushDialog(open);
+          if (!open) setBulkAssignmentMessage("");
+        }}>
+          <DialogContent className="roster-overlay bg-slate-900 border-white/10 text-white">
             <DialogHeader>
               <DialogTitle>Push to Campaign</DialogTitle>
               <DialogDescription>Select which campaign to add {selected.length} influencers to.</DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-4">
-              <Select value={targetCampaignId} onValueChange={setTargetCampaignId}>
+              <Select value={assignmentCampaign?.id ?? ""} onValueChange={campaignId => {
+                setTargetCampaignId(campaignId);
+                setBulkAssignmentMessage("");
+              }}>
                 <SelectTrigger className="bg-white/5 border-white/10 text-white">
-                  <SelectValue placeholder="Select a Campaign" />
+                  <SelectValue placeholder={assignableCampaigns.length ? "Select a campaign" : "No assignable campaigns"} />
                 </SelectTrigger>
-                <SelectContent className="bg-slate-900 border-white/10 text-white">
-                  {campaigns.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                <SelectContent className="roster-overlay bg-slate-900 border-white/10 text-white">
+                  {assignableCampaigns.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
+            {bulkAssignmentMessage && (
+              <p role="status" className="rounded-md border bg-muted px-3 py-2 text-sm text-foreground">{bulkAssignmentMessage}</p>
+            )}
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setShowBulkPushDialog(false)}>Cancel</Button>
-              <Button onClick={handleBulkPushToCampaign} disabled={!targetCampaignId || isBulkProcessing} className="bg-purple-600 hover:bg-purple-500">
-                {isBulkProcessing ? "Pushing..." : "Push Now"}
+              <Button variant="ghost" onClick={() => { setShowBulkPushDialog(false); setBulkAssignmentMessage(""); }}>Close</Button>
+              <Button onClick={handleBulkPushToCampaign} disabled={!assignmentCampaign || !selected.length || isBulkProcessing} className="bg-purple-600 hover:bg-purple-500">
+                {isBulkProcessing ? "Assigning…" : "Assign creators"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1128,7 +1056,7 @@ const RosterManagement = () => {
         {selected.length > 0 && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-[90%] max-w-2xl animate-in slide-in-from-bottom duration-500">
             <Card className="bg-slate-900/90 backdrop-blur-xl border-purple-500/30 shadow-2xl shadow-purple-500/20 p-4 border-2">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-4">
                   <div className="h-10 w-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400 font-bold border border-purple-500/30 animate-pulse">
                     {selected.length}
@@ -1139,7 +1067,7 @@ const RosterManagement = () => {
                   </div>
                 </div>
                 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" className="bg-white/5 border-white/10 hover:bg-emerald-500/10 hover:text-emerald-400 h-9" onClick={() => {
                     setTargetCampaignId("");
                     setShowBulkWhatsAppDialog(true);
@@ -1153,7 +1081,7 @@ const RosterManagement = () => {
                     <Plus className="h-4 w-4 mr-2" /> Push to Campaign
                   </Button>
                   <div className="h-6 w-px bg-white/10 mx-2" />
-                  <Button variant="ghost" size="icon" className="text-slate-500 hover:text-white" onClick={clearSelection}>
+                  <Button variant="ghost" size="icon" className="text-slate-500 hover:text-white" aria-label="Clear roster selection" onClick={clearSelection}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>

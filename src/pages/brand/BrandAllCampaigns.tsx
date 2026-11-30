@@ -1,7 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -45,76 +45,53 @@ interface Campaign {
 
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
+const CAMPAIGNS_PER_PAGE = 20;
+
 const BrandAllCampaigns = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { activeBrandId, isLoading: workspaceLoading } = useWorkspace();
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [loading, setLoading] = useState(true);
+  const campaignQuery = useQuery({
+    queryKey: ["workspace-campaigns", user?.id, activeBrandId],
+    enabled: !!user && !!activeBrandId && !workspaceLoading,
+    staleTime: 30_000,
+    queryFn: async () => {
+      if (!activeBrandId) return [];
+      const [campaigns, counts] = await Promise.all([
+        supabase.from("campaigns")
+          .select("id, name, description, niches, deliverables, timeline, base_payout, status, created_at")
+          .eq("brand_id", activeBrandId).order("created_at", { ascending: false }).returns<Campaign[]>(),
+        supabase.rpc("read_workspace_campaign_counts", { workspace_id: activeBrandId }),
+      ]);
+      if (campaigns.error) throw campaigns.error;
+      if (counts.error && counts.error.code !== "PGRST202") throw counts.error;
+      const byCampaign = new Map(counts.data?.map(count => [count.campaign_id, count]));
+      return (campaigns.data ?? []).map(row => ({ ...row, _count: byCampaign.get(row.id) }));
+    },
+  });
+  const [pageSelection, setPageSelection] = useState<{ workspaceId: string | null; page: number }>();
+  const campaigns = campaignQuery.data;
+  const campaignCount = campaigns?.length ?? 0;
+  const lastPage = Math.max(0, Math.ceil(campaignCount / CAMPAIGNS_PER_PAGE) - 1);
+  const page = Math.min(lastPage, pageSelection?.workspaceId === activeBrandId ? pageSelection.page : 0);
+  const visibleCampaigns = campaigns?.slice(page * CAMPAIGNS_PER_PAGE, (page + 1) * CAMPAIGNS_PER_PAGE) ?? [];
+  const totals = useMemo(() => (campaigns ?? []).reduce((result, campaign) => {
+    result.active += Number(campaign.status === "active");
+    result.applicants += campaign._count?.applicants ?? 0;
+    result.accepted += campaign._count?.accepted ?? 0;
+    return result;
+  }, { active: 0, applicants: 0, accepted: 0 }), [campaigns]);
+  const loading = workspaceLoading || campaignQuery.isLoading;
 
-  useEffect(() => {
-    const fetchCampaigns = async () => {
-      if (!user || !activeBrandId) return;
-
-      try {
-        setLoading(true);
-        // Fetch campaigns created by THIS brand only
-        const { data: campaignsData, error } = await supabase
-          .from("campaigns")
-          .select("*")
-          .eq("brand_id", activeBrandId)
-          .order("created_at", { ascending: false })
-          .returns<Campaign[]>();
-
-        if (error) throw error;
-
-        // Fetch applicant counts for each campaign
-        const campaignsWithCounts = await Promise.all(
-          (campaignsData || []).map(async (campaign) => {
-            // Total applicants
-            const { count: applicantCount } = await supabase
-              .from("campaign_influencers")
-              .select("*", { count: "exact", head: true })
-              .eq("campaign_id", campaign.id);
-
-            // Accepted influencers
-            const { count: acceptedCount } = await supabase
-              .from("campaign_influencers")
-              .select("*", { count: "exact", head: true })
-              .eq("campaign_id", campaign.id)
-              .eq("status", "accepted");
-
-            // Completed influencers
-            const { count: completedCount } = await supabase
-              .from("campaign_influencers")
-              .select("*", { count: "exact", head: true })
-              .eq("campaign_id", campaign.id)
-              .eq("status", "completed");
-
-            return {
-              ...campaign,
-              _count: {
-                applicants: applicantCount || 0,
-                accepted: acceptedCount || 0,
-                completed: completedCount || 0,
-              },
-            };
-          })
-        );
-
-        setCampaigns(campaignsWithCounts);
-      } catch (error: any) {
-        console.error("Error fetching campaigns:", error);
-        toast.error("Failed to load campaigns");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (!workspaceLoading) {
-      fetchCampaigns();
-    }
-  }, [user, activeBrandId, workspaceLoading]);
+  if (campaignQuery.isError) return (
+    <div className="min-h-screen bg-background">
+      <BrandNavbar />
+      <main className="space-y-3 p-8 text-center" role="alert">
+        <p>Couldn’t load campaigns for this workspace.</p>
+        <Button onClick={() => void campaignQuery.refetch()}>Try again</Button>
+      </main>
+    </div>
+  );
 
   const getStatusColor = (status: string | null) => {
     switch (status) {
@@ -145,10 +122,7 @@ const BrandAllCampaigns = () => {
       <BrandNavbar />
 
       <main className="container mx-auto px-4 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
+        <div>
           {/* Header */}
           <div className="flex flex-col items-center justify-between mb-8">
             <div>
@@ -171,18 +145,18 @@ const BrandAllCampaigns = () => {
 
           {/* Summary Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <Card className="bg-card/50 backdrop-blur-xl">
+            <Card className="bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Total Campaigns
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-bold">{campaigns.length}</p>
+                <p className="text-3xl font-bold">{campaignCount}</p>
               </CardContent>
             </Card>
 
-            <Card className="bg-card/50 backdrop-blur-xl">
+            <Card className="bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Active Campaigns
@@ -190,12 +164,12 @@ const BrandAllCampaigns = () => {
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">
-                  {campaigns.filter((c) => c.status === "active").length}
+                  {totals.active}
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="bg-card/50 backdrop-blur-xl">
+            <Card className="bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Total Applicants
@@ -203,15 +177,12 @@ const BrandAllCampaigns = () => {
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">
-                  {campaigns.reduce(
-                    (sum, c) => sum + (c._count?.applicants || 0),
-                    0
-                  )}
+                  {totals.applicants}
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="bg-card/50 backdrop-blur-xl">
+            <Card className="bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Accepted
@@ -219,18 +190,15 @@ const BrandAllCampaigns = () => {
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">
-                  {campaigns.reduce(
-                    (sum, c) => sum + (c._count?.accepted || 0),
-                    0
-                  )}
+                  {totals.accepted}
                 </p>
               </CardContent>
             </Card>
           </div>
 
           {/* Campaigns List */}
-          {campaigns.length === 0 ? (
-            <Card className="glass">
+          {campaignCount === 0 ? (
+            <Card className="bg-card">
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <BarChart3 className="h-16 w-16 text-muted-foreground mb-4" />
                 <h3 className="text-xl font-semibold mb-2">
@@ -251,14 +219,8 @@ const BrandAllCampaigns = () => {
             </Card>
           ) : (
             <div className="space-y-4">
-              {campaigns.map((campaign, index) => (
-                <motion.div
-                  key={campaign.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                >
-                  <Card className="glass hover:border-primary/30 transition-colors">
+              {visibleCampaigns.map(campaign => (
+                  <Card key={campaign.id} className="bg-card hover:border-primary/30 transition-colors">
                     <CardHeader>
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
@@ -374,11 +336,21 @@ const BrandAllCampaigns = () => {
                       </Button>
                     </CardContent>
                   </Card>
-                </motion.div>
               ))}
+              {lastPage > 0 && (
+                <nav aria-label="Campaign pages" className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {page * CAMPAIGNS_PER_PAGE + 1}–{Math.min(campaignCount, (page + 1) * CAMPAIGNS_PER_PAGE)} of {campaignCount} campaigns
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" disabled={page === 0} onClick={() => setPageSelection({ workspaceId: activeBrandId, page: page - 1 })}>Previous</Button>
+                    <Button variant="outline" disabled={page === lastPage} onClick={() => setPageSelection({ workspaceId: activeBrandId, page: page + 1 })}>Next</Button>
+                  </div>
+                </nav>
+              )}
             </div>
           )}
-        </motion.div>
+        </div>
       </main>
     </div>
   );

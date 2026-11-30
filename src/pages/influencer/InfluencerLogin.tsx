@@ -13,7 +13,7 @@ import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackgrou
 
 const InfluencerLogin = () => {
   const navigate = useNavigate();
-  const { theme, themeKey, setTheme } = useInfluencerTheme();
+  const { theme, themeKey } = useInfluencerTheme();
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<'phone' | 'otp'>('phone');

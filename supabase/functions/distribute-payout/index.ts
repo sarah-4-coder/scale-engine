@@ -11,7 +11,7 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  if (Deno.env.get('ENABLE_RAZORPAY') !== 'true' || !Deno.env.get('RAZORPAY_KEY_ID')?.startsWith('rzp_live_')) {
+  if (Deno.env.get('ENABLE_RAZORPAY_PAYOUTS') !== 'true' || !Deno.env.get('RAZORPAY_KEY_ID')?.startsWith('rzp_live_')) {
     return Response.json({ error: 'Online payments are unavailable' }, { status: 503, headers: corsHeaders });
   }
 

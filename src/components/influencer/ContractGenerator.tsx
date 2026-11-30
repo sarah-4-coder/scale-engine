@@ -7,8 +7,6 @@ import {
   Download,
   Check,
   Loader2,
-  Shield,
-  AlertCircle,
 } from "lucide-react";
 import {
   Card,
@@ -29,11 +27,6 @@ interface ContractGeneratorProps {
   influencerId: string;
   campaignInfluencerId: string;
   campaignName: string;
-  finalPayout: number;
-  deliverables: string;
-  timeline: string;
-  brandName?: string;
-  barter?: boolean;
 }
 
 export const ContractGenerator = ({
@@ -41,11 +34,6 @@ export const ContractGenerator = ({
   influencerId,
   campaignInfluencerId,
   campaignName,
-  finalPayout,
-  deliverables,
-  timeline,
-  brandName = "the Brand",
-  barter = false,
 }: ContractGeneratorProps) => {
   const { theme, themeKey } = useInfluencerTheme();
   const queryClient = useQueryClient();
@@ -53,122 +41,64 @@ export const ContractGenerator = ({
   const [contract, setContract] = useState<string | null>(null);
   const [signed, setSigned] = useState(false);
 
-  // Fetch existing contract if available
-  const { data: existingContract } = useContract(campaignId, influencerId) as {
-    data: { contract_text: string; status: string; metadata?: any; signed_at?: string; created_at?: string } | null;
-  };
+  const { data: existingContract, isPending, isError, refetch } = useContract(campaignId, influencerId);
+  const [signedAt, setSignedAt] = useState<string | null>(null);
 
-  // Load existing contract on mount
   useEffect(() => {
-    if (existingContract) {
-      const signature = existingContract.status === "signed" && existingContract.signed_at
-        ? "\n\nSigned on " + new Date(existingContract.signed_at).toLocaleString("en-IN") : "";
-      setContract(existingContract.contract_text + signature);
-      setSigned(existingContract.status === "signed");
-    }
-  }, [existingContract]);
+    setContract(existingContract?.contract_text ?? null);
+    setSigned(existingContract?.status === "signed");
+    setSignedAt(existingContract?.signed_at ?? null);
+  }, [existingContract, campaignInfluencerId]);
 
   const generateContract = async () => {
     setLoading(true);
     try {
-      // Fetch influencer profile data
-      const { data: profile, error: profileError } = (await supabase
-        .from("influencer_profiles")
-        .select("full_name, instagram_handle")
-        .eq("id", influencerId)
-        .single()) as { data: any; error: any };
-
-      if (profileError || !profile) {
-        console.error("Profile error:", profileError);
-        throw new Error("Influencer profile not found");
-      }
-
-      // Get user email from auth
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        console.error("User error:", userError);
-        throw new Error("User not found");
-      }
-
-      const creator = [profile.full_name || user.email, profile.instagram_handle && "@" + profile.instagram_handle]
-        .filter(Boolean).join(" ");
-      const contractText = [
-        "CAMPAIGN AGREEMENT",
-        "Campaign: " + campaignName,
-        "Brand: " + brandName,
-        "Creator: " + creator,
-        "",
-        "Deliverables: " + (deliverables || "See campaign brief"),
-        "Timeline: " + (timeline || "See campaign brief"),
-        "Compensation: " + (barter ? "Barter collaboration per campaign brief" : "₹" + finalPayout.toLocaleString("en-IN")),
-      ].join("\n");
-
-      const { error: insertError } = await supabase.from("contracts").insert({
-        campaign_influencer_id: campaignInfluencerId,
-        campaign_id: campaignId,
-        influencer_id: influencerId,
-        contract_text: contractText,
-        status: "pending_signature",
-        created_at: existingContract?.created_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      } as any);
-
-      if (insertError) {
-        console.error("Database insert error:", insertError);
-        throw new Error("Failed to save contract to database");
-      }
-
-      setContract(contractText);
-      toast.success("Agreement prepared for review");
+      const { data: agreement, error } = await supabase.rpc("prepare_creator_agreement", {
+        application_id: campaignInfluencerId,
+      }).single();
+      if (error) throw error;
+      setContract(agreement.contract_text);
+      setSigned(Boolean(agreement.signed_at));
+      setSignedAt(agreement.signed_at);
+      void queryClient.invalidateQueries({ queryKey: ["contract", campaignId, influencerId] });
     } catch (error) {
-      console.error("Error generating contract:", error);
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Failed to generate contract. Please try again.";
-      toast.error(errorMessage, {
-        duration: 5000,
-        description:
-          error instanceof Error && error.message.includes("API key")
-            ? "Contact your administrator to configure the API key."
-            : undefined,
-      });
+      toast.error(error && typeof error === "object" && "message" in error
+        ? String(error.message) : "Couldn’t prepare this agreement.");
     } finally {
       setLoading(false);
     }
   };
 
   const signContract = async () => {
-    if (!contract) return;
+    if (!contract || loading || signed) return;
+    setLoading(true);
     try {
       const { data: agreement, error } = await supabase.rpc("sign_creator_agreement", {
         application_id: campaignInfluencerId,
         expected_text: contract,
       }).single();
       if (error) throw error;
-      const recordedSignature = agreement.signed_at
-        ? "\n\nSigned on " + new Date(agreement.signed_at).toLocaleString("en-IN")
-        : "";
-      setContract(agreement.contract_text + recordedSignature);
+      setContract(agreement.contract_text);
+      setSignedAt(agreement.signed_at);
       setSigned(true);
       void queryClient.invalidateQueries({ queryKey: ["contract", campaignId, influencerId] });
       void queryClient.invalidateQueries({ queryKey: ["campaign-application", campaignId, influencerId] });
       void queryClient.invalidateQueries({ queryKey: ["creator-agreement-status", influencerId] });
       toast.success("Agreement signed");
     } catch (error) {
-      console.error("Error signing agreement:", error);
-      toast.error("Couldn’t sign this agreement. Reload the campaign and try again.");
+      toast.error(error && typeof error === "object" && "message" in error
+        ? String(error.message) : "Couldn’t sign this agreement. Please try again.");
+      void refetch();
+    } finally {
+      setLoading(false);
     }
   };
 
   const downloadContract = () => {
     if (!contract) return;
 
-    const blob = new Blob([contract], { type: "text/plain" });
+    const signedCopy = signedAt ? contract + "\n\nSigned on " + new Date(signedAt).toLocaleString("en-IN") : contract;
+    const blob = new Blob([signedCopy], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -199,7 +129,9 @@ export const ContractGenerator = ({
       <CardContent className="space-y-4">
         {/* API Key Warning */}
         {/* Contract Display */}
-        {contract ? (
+        {isPending ? <p role="status">Loading agreement…</p> : isError ? (
+          <Button variant="outline" onClick={() => void refetch()}>Retry loading agreement</Button>
+        ) : contract ? (
           <div className="space-y-4">
             <motion.div 
               initial={{ opacity: 0, scale: 0.98 }}
@@ -233,7 +165,7 @@ export const ContractGenerator = ({
                       <p className="text-xs font-sans text-slate-400 uppercase mb-2">Digitally Signed By</p>
                       <p className="font-serif italic text-lg leading-none text-slate-900">/ e-Signed Digitally /</p>
                       <p className="text-[10px] font-sans text-slate-400 mt-1">
-                        IP: {existingContract?.metadata?.ip || 'Verified Remote'} • {new Date(existingContract?.signed_at || '').toLocaleString()}
+                        {signedAt ? new Date(signedAt).toLocaleString("en-IN") : "Signature recorded"}
                       </p>
                     </div>
                   </motion.div>
@@ -252,13 +184,14 @@ export const ContractGenerator = ({
                 Download
               </Button>
 
-              {!signed ? (
+              {existingContract?.status === "cancelled" ? <p role="status">Agreement cancelled</p> : !signed ? (
                 <Button
                   onClick={signContract}
+                  disabled={loading}
                   className={`flex-1 h-11 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'}`}
                 >
                   <Check className="h-3 w-3 md:h-4 md:w-4 mr-1.5 md:mr-2" />
-                  Sign Contract
+                  {loading ? "Signing…" : "Sign agreement"}
                 </Button>
               ) : (
                 <div className="flex-1 flex items-center justify-center gap-1.5 md:gap-2 px-3 md:px-4 h-11 md:h-14 rounded-xl md:rounded-2xl bg-blue-500/10 text-blue-600 border border-blue-500/20">

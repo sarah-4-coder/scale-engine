@@ -9,15 +9,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User, Building2, BarChart3, Users, Settings, Moon, Sun } from "lucide-react";
-import { useBrandTheme } from "@/contexts/BrandThemeContext";
+import { LogOut, User, Building2, BarChart3, Users, Settings } from "lucide-react";
 
 import { WorkspaceSwitcher } from "./brand/WorkspaceSwitcher";
 
 const BrandNavbar = () => {
   const { user, role, signOut } = useAuth();
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useBrandTheme();
 
   const handleSignOut = async () => {
     await signOut();
@@ -25,7 +23,7 @@ const BrandNavbar = () => {
   };
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <nav className="workspace-navigation sticky top-0 z-50 w-full border-b border-border/40 bg-background">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-4">
@@ -39,7 +37,7 @@ const BrandNavbar = () => {
             </div>
 
             {/* Workspace Switcher */}
-            <div className="hidden sm:block pt-6">
+            <div className="min-w-0 max-w-[40vw] pt-6">
               <WorkspaceSwitcher />
             </div>
           </div>
@@ -73,19 +71,7 @@ const BrandNavbar = () => {
 
           {/* Right Section */}
           <div className="flex items-center gap-3">
-            {/* Theme Toggle */}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              className="h-9 w-9 relative"
-              aria-label="Toggle theme"
-            >
-              <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-              <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-            </Button>
-
-            <NotificationBell />
+            <NotificationBell workspace />
 
             {/* User Menu */}
             <DropdownMenu>
@@ -120,6 +106,19 @@ const BrandNavbar = () => {
                   Dashboard
                 </DropdownMenuItem>
                 
+                <DropdownMenuItem onClick={() => navigate("/company/campaigns")} className="md:hidden">
+                  <BarChart3 className="mr-2 h-4 w-4" />
+                  Campaigns
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate("/company/influencers")} className="md:hidden">
+                  <Users className="mr-2 h-4 w-4" />
+                  Influencers
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate(role === "agency" ? "/agency/roster" : "/company/roster")}>
+                  <Users className="mr-2 h-4 w-4" />
+                  Roster
+                </DropdownMenuItem>
+
                 {role === "agency" && (
                   <DropdownMenuItem onClick={() => navigate("/agency/dashboard")} className="text-purple-400 font-medium">
                     <Building2 className="mr-2 h-4 w-4" />

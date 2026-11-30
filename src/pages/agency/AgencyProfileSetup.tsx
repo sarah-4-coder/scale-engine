@@ -14,6 +14,8 @@ const AgencyProfileSetup = () => {
   const [agencyName, setAgencyName] = useState("");
   const [description, setDescription] = useState("");
   const [website, setWebsite] = useState("");
+  const [signupName, setSignupName] = useState("");
+  const [nameEdited, setNameEdited] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const navigate = useNavigate();
@@ -30,18 +32,19 @@ const AgencyProfileSetup = () => {
 
         const { data: profile, error } = await supabase
           .from("agency_profiles")
-          .select("*")
+          .select("agency_name, description, website, profile_completed")
           .eq("user_id", user.id)
           .maybeSingle();
 
         if (error) throw error;
-        if (profile) {
-          setAgencyName(profile.agency_name || "");
-          setDescription(profile.description || "");
-          setWebsite(profile.website || "");
-        } else {
-          setAgencyName(user.user_metadata?.agency_name || "");
-        }
+        const metadataName = typeof user.user_metadata?.agency_name === "string"
+          ? user.user_metadata.agency_name.trim() : "";
+        setSignupName(metadataName);
+        setAgencyName(profile?.profile_completed
+          ? profile.agency_name.trim() || metadataName
+          : metadataName || profile?.agency_name?.trim() || "");
+        setDescription(profile?.description || "");
+        setWebsite(profile?.website || "");
       } catch (error: any) {
         console.error("Error fetching agency profile:", error);
         toast.error("Failed to load profile data");
@@ -55,7 +58,23 @@ const AgencyProfileSetup = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agencyName.trim()) return;
+    const name = agencyName.trim() || (!nameEdited ? signupName : "");
+    if (!name) {
+      toast.error("Enter your agency name.");
+      return;
+    }
+    let websiteUrl = "";
+    if (website.trim()) {
+      try {
+        const value = website.trim();
+        const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : "https://" + value);
+        if (!["https:", "http:"].includes(url.protocol) || !url.hostname.includes(".")) throw new Error();
+        websiteUrl = url.toString();
+      } catch {
+        toast.error("Enter a valid agency website.");
+        return;
+      }
+    }
     setIsLoading(true);
 
     try {
@@ -66,16 +85,16 @@ const AgencyProfileSetup = () => {
         .from("agency_profiles")
         .upsert({
           user_id: user.id,
-          agency_name: agencyName.trim(),
+          agency_name: name,
           profile_completed: true,
-          description,
-          website,
+          description: description.trim(),
+          website: websiteUrl,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' }).select('id').single();
 
       if (error) throw error;
 
-      await queryClient.invalidateQueries({ queryKey: ["agencyProfileStatus", user.id] });
+      await queryClient.invalidateQueries({ queryKey: ["agency-profile", user.id] });
       toast.success("Profile saved successfully");
       navigate("/agency/dashboard", { replace: true });
     } catch (error: any) {
@@ -122,7 +141,7 @@ const AgencyProfileSetup = () => {
               <Input
                 id="agencyName"
                 value={agencyName}
-                onChange={(e) => setAgencyName(e.target.value)}
+                onChange={(e) => { setNameEdited(true); setAgencyName(e.target.value); }}
                 placeholder="DotFluence Talent Management"
                 required
                 className="bg-white/5 border-white/10 text-white placeholder:text-white/20"
@@ -135,7 +154,9 @@ const AgencyProfileSetup = () => {
                 <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                 <Input
                   id="website"
-                  type="url"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                   placeholder="https://youragency.com"

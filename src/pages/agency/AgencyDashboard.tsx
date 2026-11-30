@@ -1,7 +1,11 @@
+import { agencyProfileOptions } from "@/lib/agencyProfile";
+import { workspaceDashboardOptions } from "@/lib/workspaceCampaigns";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgencyStats } from "@/hooks/useAgencyStats";
-import { motion } from "framer-motion";
 import { 
   Building2, 
   Users, 
@@ -17,8 +21,6 @@ import {
 import { exportToCSV } from "@/utils/csvUtils";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import GlobalInbox from "@/components/agency/GlobalInbox";
 import GlobalActivityFeed from "@/components/agency/GlobalActivityFeed";
@@ -27,33 +29,34 @@ const AgencyDashboard = () => {
   const { brands, setActiveBrandId } = useWorkspace();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState("portfolio");
   const { 
     totalCampaigns, 
-    totalInfluencers, 
     activeCampaigns, 
     pendingApplications, 
-    inbox, 
+    inbox,
+    inboxLoading,
+    inboxError,
+    retryInbox,
     activities, 
-    isLoading: statsLoading,
-    refetch 
-  } = useAgencyStats();
+    activityLoading, activityError, retryActivity,
+    refetch, error
+  } = useAgencyStats(tab);
 
-  const [agencyProfile, setAgencyProfile] = useState<any>(null);
+  const { data: agencyProfile } = useQuery({
+    ...agencyProfileOptions(user?.id ?? ""),
+    enabled: !!user?.id,
+  });
 
-  useEffect(() => {
-    const fetchAgency = async () => {
-      if (!user) return;
-      const { data } = await supabase
-        .from('agency_profiles')
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      setAgencyProfile(data);
-    };
-    fetchAgency();
-  }, [user]);
+  function warmClientWorkspace(brandId: string) {
+    if (!user?.id) return;
+    void import("@/pages/brand/BrandDashboard");
+    void queryClient.prefetchQuery(workspaceDashboardOptions(user.id, brandId));
+  }
 
   const handleManageBrand = (brandId: string) => {
+    warmClientWorkspace(brandId);
     setActiveBrandId(brandId);
     navigate("/company/dashboard");
   };
@@ -64,11 +67,11 @@ const AgencyDashboard = () => {
     const exportData = inbox.map(item => ({
       campaign_name: item.campaigns?.name || 'N/A',
       influencer_name: item.influencer_profiles?.full_name || 'N/A',
-      influencer_phone: item.influencer_profiles?.phone || 'N/A',
+      influencer_phone: 'N/A',
       instagram_handle: item.influencer_profiles?.instagram_handle || 'N/A',
       status: item.status?.replace('_', ' ').toUpperCase() || 'N/A',
       posted_link: item.posted_link ? (item.posted_link[0]?.split(': ')[1] || item.posted_link[0]) : 'None',
-      payout: item.campaigns?.payout || '0',
+      payout: item.campaigns?.base_payout ?? 0,
       created_at: new Date(item.created_at).toLocaleDateString()
     }));
 
@@ -87,7 +90,10 @@ const AgencyDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 p-8 pt-24 text-slate-200">
+    <div className="min-h-screen bg-slate-950 p-4 pt-24 md:px-8 text-slate-200">
+      <div className="mx-auto mb-4 flex max-w-7xl items-center justify-end gap-2">
+        <NotificationBell workspace />
+      </div>
       <div className="max-w-6xl mx-auto space-y-8">
         {/* Welcome Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -97,7 +103,7 @@ const AgencyDashboard = () => {
             </h1>
             <p className="text-slate-400">Command Center • {brands.length} active client brands</p>
           </div>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-2 sm:gap-3">
             <Button 
                 onClick={() => navigate("/agency/roster")}
                 variant="outline"
@@ -121,8 +127,9 @@ const AgencyDashboard = () => {
           </div>
         </div>
 
+
         {/* Global Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title="Total Clients" value={brands.length} icon={Building2} color="blue" />
           <StatCard title="Portfolio Campaigns" value={totalCampaigns} icon={Briefcase} color="purple" />
           <StatCard title="Active Running" value={activeCampaigns} icon={Rocket} color="orange" />
@@ -130,7 +137,7 @@ const AgencyDashboard = () => {
         </div>
 
         {/* Unified Command Tabs */}
-        <Tabs defaultValue="portfolio" className="space-y-6">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
           <TabsList className="bg-slate-900 border border-white/5 p-1 rounded-xl">
             <TabsTrigger value="portfolio" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white rounded-lg px-6">
                Portfolio
@@ -151,13 +158,19 @@ const AgencyDashboard = () => {
           <TabsContent value="portfolio" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {brands.map((brand) => (
-                    <BrandCard key={brand.id} brand={brand} onManage={handleManageBrand} />
+                    <BrandCard key={brand.id} brand={brand} onManage={handleManageBrand} onWarm={warmClientWorkspace} />
                 ))}
                 <AddBrandCard onClick={() => navigate("/company/profile-setup?mode=new")} />
             </div>
           </TabsContent>
 
           <TabsContent value="crm" className="space-y-4">
+            {error && (
+              <div className="flex items-center gap-3" role="alert">
+                <p>Couldn’t load campaign activity.</p>
+                <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
+              </div>
+            )}
             <div className="bg-slate-900/30 border border-white/5 rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-6">
                     <div>
@@ -174,17 +187,21 @@ const AgencyDashboard = () => {
                         >
                             <Download className="h-4 w-4 mr-2" /> Export CRM CSV
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={refetch} className="text-slate-400">Refresh</Button>
+                        <Button variant="ghost" size="sm" onClick={() => { void refetch(); void retryInbox(); }} className="text-slate-400">Refresh</Button>
                     </div>
                 </div>
-                <GlobalInbox items={inbox} />
+                {inboxLoading ? <p role="status">Loading the agency inbox…</p> : inboxError ? (
+                  <Button variant="outline" onClick={() => void retryInbox()}>Couldn’t load the inbox. Retry</Button>
+                ) : <GlobalInbox items={inbox} />}
             </div>
           </TabsContent>
 
           <TabsContent value="activity">
             <div className="bg-slate-900/30 border border-white/5 rounded-2xl p-6">
                  <h2 className="text-xl font-bold text-white mb-6">Recent Status Changes</h2>
-                 <GlobalActivityFeed activities={activities} />
+                 {activityLoading ? <p role="status">Loading recent activity…</p> : activityError ? (
+                   <Button variant="outline" onClick={() => void retryActivity()}>Couldn’t load activity. Retry</Button>
+                 ) : <GlobalActivityFeed activities={activities} />}
             </div>
           </TabsContent>
         </Tabs>
@@ -207,16 +224,15 @@ const StatCard = ({ title, value, icon: Icon, color, highlight }: any) => (
     </div>
 );
 
-const BrandCard = ({ brand, onManage }: any) => (
-    <motion.div
-        whileHover={{ y: -5 }}
+const BrandCard = ({ brand, onManage, onWarm }: any) => (
+    <div
         className="bg-slate-900/50 border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500/50 transition-all group"
     >
         <div className="p-6">
             <div className="flex items-center justify-between mb-4">
                 <div className="h-14 w-14 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10 group-hover:bg-purple-500/10 group-hover:border-purple-500/30 transition-all">
                     {brand.logo_url ? (
-                        <img src={brand.logo_url} alt={brand.company_name} className="h-full w-full object-contain rounded-2xl" />
+                        <img src={brand.logo_url} alt={brand.company_name} loading="lazy" decoding="async" className="h-full w-full object-contain rounded-2xl" />
                     ) : (
                         <Building2 className="h-8 w-8 text-slate-500 group-hover:text-purple-400" />
                     )}
@@ -228,6 +244,8 @@ const BrandCard = ({ brand, onManage }: any) => (
             
             <div className="pt-4 border-t border-white/5 flex gap-3">
                 <Button 
+                    onPointerEnter={() => onWarm(brand.id)}
+                    onFocus={() => onWarm(brand.id)}
                     onClick={() => onManage(brand.id)}
                     className="flex-1 bg-white/5 hover:bg-white/10 text-white border-white/10 h-10"
                 >
@@ -235,7 +253,7 @@ const BrandCard = ({ brand, onManage }: any) => (
                 </Button>
             </div>
         </div>
-    </motion.div>
+    </div>
 );
 
 const AddBrandCard = ({ onClick }: any) => (

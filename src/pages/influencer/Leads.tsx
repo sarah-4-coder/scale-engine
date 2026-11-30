@@ -190,7 +190,7 @@ const LeadCard = ({
 
 const Leads = () => {
   const { user } = useAuth();
-  const { theme, themeKey, setTheme } = useInfluencerTheme();
+  const { theme, themeKey } = useInfluencerTheme();
   const { data: profile } = useInfluencerProfile(user?.id || "");
   const influencerId = profile?.id ?? null;
   const [params] = useSearchParams();
@@ -213,7 +213,7 @@ const Leads = () => {
       style={{ background: theme.background }}
     >
       <ThemedStudioBackground themeKey={themeKey} />
-      <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
+      <InfluencerNavbar currentTheme={themeKey} />
       <MobileBottomNav />
 
       <main className="relative z-10 px-4 md:px-8 pt-4 pb-12 md:py-12 max-w-4xl mx-auto">

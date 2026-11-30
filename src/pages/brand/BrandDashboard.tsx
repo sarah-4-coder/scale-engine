@@ -1,9 +1,9 @@
+import { workspaceDashboardOptions } from "@/lib/workspaceCampaigns";
+import { useQuery } from "@tanstack/react-query";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { supabase } from "@/integrations/supabase/client";
 import {
   Activity,
   BarChart3,
@@ -29,13 +28,6 @@ import { toast } from "sonner";
 import BrandNavbar from "@/components/BrandNavbar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-type ActivityItem = {
-  action: string;
-  details?: string;
-  time: string;
-  timestamp?: number;
-};
-
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 const BrandDashboard = () => {
@@ -43,119 +35,24 @@ const BrandDashboard = () => {
   const navigate = useNavigate();
   const { activeBrandId, brands, isLoading: workspaceLoading } = useWorkspace();
 
-  const [loading, setLoading] = useState(true);
-  const [activeBrand, setActiveBrand] = useState<any>(null);
-  const [campaignCount, setCampaignCount] = useState(0);
-  const [activeCampaigns, setActiveCampaigns] = useState(0);
-  const [totalApplicants, setTotalApplicants] = useState(0);
-  const [acceptedInfluencers, setAcceptedInfluencers] = useState(0);
-  const [recentActivities, setRecentActivities] = useState<ActivityItem[]>([]);
+  const activeBrand = brands.find(brand => brand.id === activeBrandId);
+  const summary = useQuery({
+    ...workspaceDashboardOptions(user?.id ?? "", activeBrandId ?? ""),
+    enabled: !!user && !!activeBrandId && !workspaceLoading,
+  });
+  const { campaignCount = 0, activeCampaigns = 0, totalApplicants = 0, acceptedInfluencers = 0,
+    recentActivities = [] } = summary.data ?? {};
+  const loading = workspaceLoading || summary.isLoading;
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      if (!user || !activeBrandId) return;
-
-      try {
-        setLoading(true);
-
-        // Get the active brand profile from our context list
-        const brand = brands.find(b => b.id === activeBrandId);
-        setActiveBrand(brand);
-
-        // Fetch campaign stats for THIS BRAND
-        const { count: totalCampaigns } = await supabase
-          .from("campaigns")
-          .select("*", { count: "exact", head: true })
-          .eq("brand_id", activeBrandId);
-
-        setCampaignCount(totalCampaigns || 0);
-
-        const { count: active } = await supabase
-          .from("campaigns")
-          .select("*", { count: "exact", head: true })
-          .eq("brand_id", activeBrandId)
-          .eq("status", "active");
-
-        setActiveCampaigns(active || 0);
-
-        // Fetch applicant stats for THIS BRAND's campaigns
-        const { data: campaigns } = await supabase
-          .from("campaigns")
-          .select("id")
-          .eq("brand_id", activeBrandId);
-
-        if (campaigns && campaigns.length > 0) {
-          const campaignIds = campaigns.map((c) => c.id);
-
-          const { count: applicants } = await supabase
-            .from("campaign_influencers")
-            .select("*", { count: "exact", head: true })
-            .in("campaign_id", campaignIds);
-
-          setTotalApplicants(applicants || 0);
-
-          const { count: accepted } = await supabase
-            .from("campaign_influencers")
-            .select("*", { count: "exact", head: true })
-            .in("campaign_id", campaignIds)
-            .eq("status", "accepted");
-
-          setAcceptedInfluencers(accepted || 0);
-
-          // Fetch recent activities
-          const { data: recentCampaigns } = await supabase
-            .from("campaigns")
-            .select("name, created_at")
-            .eq("brand_id", activeBrandId)
-            .order("created_at", { ascending: false })
-            .limit(3);
-
-          const activities: ActivityItem[] = [];
-
-          recentCampaigns?.forEach((c: any) => {
-            activities.push({
-              action: "Campaign created",
-              details: c.name,
-              time: timeAgo(c.created_at),
-              timestamp: new Date(c.created_at).getTime(),
-            });
-          });
-
-          const { data: recentApplicants } = await supabase
-            .from("campaign_influencers")
-            .select("created_at, campaigns(name)")
-            .in("campaign_id", campaignIds)
-            .order("created_at", { ascending: false })
-            .limit(3);
-
-          recentApplicants?.forEach((a: any) => {
-            activities.push({
-              action: "New applicant",
-              details: (a.campaigns as any)?.name,
-              time: timeAgo(a.created_at),
-              timestamp: new Date(a.created_at).getTime(),
-            });
-          });
-
-          activities.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-          setRecentActivities(activities.slice(0, 6));
-        } else {
-          setTotalApplicants(0);
-          setAcceptedInfluencers(0);
-          setRecentActivities([]);
-        }
-      } catch (error) {
-        console.error("Dashboard data fetch error:", error);
-        toast.error("Failed to load dashboard data");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (!workspaceLoading) {
-      fetchDashboardData();
-    }
-  }, [user, activeBrandId, brands, workspaceLoading]);
+  if (summary.isError) return (
+    <div className="min-h-screen bg-background">
+      <BrandNavbar />
+      <main className="space-y-3 p-8 text-center" role="alert">
+        <p>Couldn’t load this workspace’s dashboard.</p>
+        <Button onClick={() => void summary.refetch()}>Try again</Button>
+      </main>
+    </div>
+  );
 
   const stats = [
     {
@@ -202,11 +99,7 @@ const BrandDashboard = () => {
       <div className="min-h-screen bg-background">
         <BrandNavbar />
         <main className="container mx-auto px-4 py-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="max-w-2xl mx-auto"
-          >
+          <div>
             <Card className="border-yellow-500/30 bg-yellow-500/5">
               <CardHeader>
                 <div className="flex items-center gap-3 mb-2">
@@ -245,7 +138,7 @@ const BrandDashboard = () => {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
         </main>
       </div>
     );
@@ -256,11 +149,7 @@ const BrandDashboard = () => {
       <BrandNavbar />
 
       <main className="container mx-auto px-4 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
+        <div>
           {/* Welcome */}
           <div className="mb-8">
             <h2 className="text-3xl font-bold text-foreground">
@@ -271,16 +160,12 @@ const BrandDashboard = () => {
             </p>
           </div>
 
+
           {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            {stats.map((stat, index) => (
-              <motion.div
-                key={stat.title}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-              >
-                <Card className="bg-card/50 backdrop-blur-xl border-border/50 hover:border-primary/30 transition-colors">
+            {stats.map(stat => (
+              <div key={stat.title}>
+                <Card className="bg-card border-border/50 hover:border-primary/30 transition-colors">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">
                       {stat.title}
@@ -296,14 +181,14 @@ const BrandDashboard = () => {
                     </p>
                   </CardContent>
                 </Card>
-              </motion.div>
+              </div>
             ))}
           </div>
 
           {/* Main Content Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Quick Actions */}
-            <Card className="bg-card/50 backdrop-blur-xl border-border/50">
+            <Card className="bg-card border-border/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <PlusCircle className="h-5 w-5 text-primary" />
@@ -372,7 +257,7 @@ const BrandDashboard = () => {
             </Card>
 
             {/* Recent Activities */}
-            <Card className="bg-card/50 backdrop-blur-xl border-border/50">
+            <Card className="bg-card border-border/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Activity className="h-5 w-5 text-primary" />
@@ -398,7 +283,7 @@ const BrandDashboard = () => {
                         )}
                       </div>
                       <span className="text-xs text-muted-foreground">
-                        {activity.time}
+                        {activity.created_at ? timeAgo(activity.created_at) : "—"}
                       </span>
                     </div>
                   ))
@@ -411,7 +296,7 @@ const BrandDashboard = () => {
               </CardContent>
             </Card>
           </div>
-        </motion.div>
+        </div>
       </main>
     </div>
   );

@@ -1,217 +1,99 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCapturedPayment, validSignature } from "../_shared/razorpayFunding.ts";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+const json = (body: object, status = 200) => Response.json(body, { status, headers: corsHeaders });
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  if (Deno.env.get('ENABLE_RAZORPAY') !== 'true' || !Deno.env.get('RAZORPAY_KEY_ID')?.startsWith('rzp_live_')) {
-    return Response.json({ error: 'Online payments are unavailable' }, { status: 503, headers: corsHeaders });
+  const providerKey = Deno.env.get("RAZORPAY_KEY_ID");
+  const secret = Deno.env.get("RAZORPAY_KEY_SECRET");
+  if (Deno.env.get("ENABLE_RAZORPAY") !== "true" || !providerKey?.startsWith("rzp_live_") || !secret) {
+    return json({ error: "Online payments are unavailable" }, 503);
   }
+  const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) return json({ error: "Unauthorized" }, 401);
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceKey) return json({ error: "Payment services are unavailable" }, 503);
+
+  const server = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: { user }, error: authError } = await server.auth.getUser(token);
+  if (authError || !user) return json({ error: "Unauthorized" }, 401);
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return json({ error: "Invalid request" }, 400);
+  const headers = { Authorization: "Basic " + btoa(providerKey + ":" + secret), "Content-Type": "application/json" };
 
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
-    );
-
-    // Verify user is authenticated
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) {
-      throw new Error('Unauthorized');
-    }
-
-    // 1. Fetch Request Info
-    const { amount, contractId, type, campaignId } = await req.json();
-
-    if (!amount || (!contractId && type !== 'merchant_funding_batch')) {
-      throw new Error('Missing amount or contractId');
-    }
-
-    const serverKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    if (!serverKey) throw new Error('Payment service credentials are unavailable');
-    const server = createClient(Deno.env.get('SUPABASE_URL') ?? '', serverKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const { data: roles, error: roleError } = await server.from('user_roles').select('role').eq('user_id', user.id);
-    if (roleError) throw new Error('Could not verify funding access');
-    const isAdmin = roles?.some(row => row.role === 'admin');
-    const isAgency = roles?.some(row => row.role === 'agency');
-    const isBrand = roles?.some(row => row.role === 'brand');
-    if (!isAdmin && !isAgency && !isBrand) throw new Error('Unauthorized');
-
-    let fundingCampaignId = campaignId;
-    let influencerId: string | undefined;
-    let payoutAmount = 0;
-
-    if (contractId) {
-      const { data: application, error } = await server.from('campaign_influencers')
-        .select('campaign_id, influencer_id, final_payout').eq('id', contractId).single();
-      if (error || !application) throw new Error('Campaign funding record is unavailable');
-      fundingCampaignId = application.campaign_id;
-      influencerId = application.influencer_id;
-      payoutAmount = application.final_payout || 0;
-    }
-
-    if (!fundingCampaignId) throw new Error('Campaign is required');
-    const { data: campaign, error: campaignError } = await server.from('campaigns')
-      .select('id, brand_id, brand_user_id').eq('id', fundingCampaignId).single();
-    if (campaignError || !campaign) throw new Error('Campaign is unavailable');
-
-    if (!isAdmin) {
-      const { data: workspace, error } = campaign.brand_id
-        ? await server.from('brand_profiles').select('user_id, agency_id').eq('id', campaign.brand_id).maybeSingle()
-        : { data: null, error: null };
-      if (error) throw new Error('Could not verify funding access');
-      const ownsCampaign = (isBrand || isAgency) &&
-        (workspace?.user_id === user.id || (!workspace && campaign.brand_user_id === user.id));
-      if (!ownsCampaign) {
-        if (!isAgency || !workspace?.agency_id) throw new Error('Unauthorized');
-        const { data: agency, error: agencyError } = await server.from('agency_profiles')
-          .select('id').eq('id', workspace.agency_id).eq('user_id', user.id).maybeSingle();
-        if (agencyError || !agency) throw new Error('Unauthorized');
+    if (body.action === "confirm") {
+      const { orderId, paymentId, signature } = body;
+      if (typeof orderId !== "string" || !/^order_[A-Za-z0-9]+$/.test(orderId)
+          || typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) {
+        return json({ error: "Invalid payment reference" }, 400);
       }
-    }
-
-    let influencer = null;
-    if (influencerId) {
-      const { data, error } = await server.from('influencer_profiles')
-        .select('full_name, razorpay_account_id, account_number, ifsc_code, bank_account_name, upi_id, bank_account_number, bank_ifsc_code')
-        .eq('id', influencerId).maybeSingle();
-      if (error) throw new Error('Could not load payout details');
-      influencer = data ? {
-        ...data,
-        account_number: data.account_number || data.bank_account_number,
-        ifsc_code: data.ifsc_code || data.bank_ifsc_code,
-      } : null;
-    }
-
-    const receiptId = contractId
-      ? 'receipt_' + contractId.substring(0, 10)
-      : 'batch_' + fundingCampaignId.substring(0, 10) + '_' + Date.now();
-
-    // Razorpay Keys from edge function environment
-    const key_id = Deno.env.get('RAZORPAY_KEY_ID');
-    const key_secret = Deno.env.get('RAZORPAY_KEY_SECRET');
-
-    if (!key_id || !key_secret) {
-      throw new Error('Razorpay keys not configured');
-    }
-
-    const authHeader = 'Basic ' + btoa(`${key_id}:${key_secret}`);
-
-    let razorpayAccountId = influencer?.razorpay_account_id;
-
-    // 2. AUTOMATED ONBOARDING: Create Linked Account if missing
-    if (influencer && !razorpayAccountId && (influencer.account_number || influencer.upi_id)) {
-      console.log(`Creating Razorpay Linked Account for ${influencer.full_name}...`);
-      
-      const accountPayload: any = {
-        type: "route",
-        reference_id: `influencer_${influencerId?.substring(0, 8)}`,
-        business_type: "individual",
-        contact_name: influencer.bank_account_name || influencer.full_name,
-        profile: {
-          category: "entertainment",
-          subcategory: "social_media_influencer",
-          addresses: {
-             registered: {
-                street1: "Influencer Location",
-                city: "City",
-                state: "ST",
-                postal_code: "000000",
-                country: "IN"
-             }
-          }
-        }
-      };
-
-      // Add Bank Account OR UPI
-      if (influencer.account_number && influencer.ifsc_code) {
-        accountPayload.legal_name = influencer.bank_account_name || influencer.full_name;
+      const { data: funding, error } = await server.from("campaign_funding_orders")
+        .select("provider_order_id, amount_paise").eq("provider_order_id", orderId).eq("payer_id", user.id).maybeSingle();
+      if (error || !funding) return json({ error: "Funding order unavailable" }, 404);
+      if (!await validSignature(funding.provider_order_id + "|" + paymentId, signature, secret)) {
+        return json({ error: "Invalid payment signature" }, 400);
       }
-
-      const accResponse = await fetch('https://api.razorpay.com/v1/accounts', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': authHeader,
-        },
-        body: JSON.stringify(accountPayload)
+      const response = await fetch("https://api.razorpay.com/v1/payments/" + paymentId, {
+        headers, signal: AbortSignal.timeout(10_000),
       });
-
-      if (accResponse.ok) {
-        const accData = await accResponse.json();
-        razorpayAccountId = accData.id;
-
-        // Save to DB
-        await server.from('influencer_profiles').update({ razorpay_account_id: razorpayAccountId }).eq('id', influencerId);
-
-        // Link Stakeholder/Bank Account to the new account
-        // Note: In production, you'd call /accounts/{id}/stakeholders and /accounts/{id}/bank_accounts
-        // For now, we assume the account is created. Full KYC flow is deeper, but this starts the process.
-      } else {
-        console.error("Failed to create Razorpay account:", await accResponse.text());
+      if (!response.ok) return json({ error: "Payment verification is pending" }, 502);
+      const payment = await response.json();
+      if (!isCapturedPayment(payment) || payment.id !== paymentId
+        || payment.order_id !== funding.provider_order_id || payment.amount !== Number(funding.amount_paise)) {
+        return json({ status: "pending" });
       }
+      const { error: recordError } = await server.rpc("record_captured_campaign_funding", {
+        order_reference: payment.order_id, payment_reference: payment.id, captured_paise: payment.amount,
+      });
+      if (recordError) throw recordError;
+      return json({ status: "funded" });
     }
 
-    // 3. Create Order with Transfers (Split Payment)
-    const orderBody: any = {
-      amount: Math.round(amount * 100),
-      currency: 'INR',
-      receipt: receiptId,
-      notes: {
-        contractId: contractId || 'batch',
-        campaignId: fundingCampaignId,
-        userId: user.id
-      }
-    };
+    const ids = body.applicationIds ?? (body.contractId ? [body.contractId] : []);
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100
+      || ids.some(id => typeof id !== "string" || !uuid.test(id))) {
+      return json({ error: "Select between 1 and 100 approved applications" }, 400);
+    }
+    const { data: funding, error } = await server.rpc("prepare_campaign_funding", {
+      actor: user.id, application_ids: ids,
+    }).single();
+    if (error || !funding) return json({ error: error?.message ?? "Funding order unavailable" }, 400);
 
-    if (razorpayAccountId && payoutAmount > 0) {
-      orderBody.transfers = [
-        {
-          account: razorpayAccountId,
-          amount: Math.round(payoutAmount * 100),
-          currency: 'INR',
-          on_hold: false
-        }
-      ];
+    if (funding.provider_order_id) {
+      return json({ id: funding.provider_order_id, amount: Number(funding.amount_paise), currency: "INR" });
+    }
+    if (funding.reused) {
+      return json({ error: "An order is being prepared. If it does not appear, contact Dotfluence before trying to pay." }, 409);
     }
 
-    const razorpayResponse = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': authHeader,
-      },
-      body: JSON.stringify(orderBody)
+    const response = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST", headers, signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ amount: Number(funding.amount_paise), currency: "INR", receipt: funding.funding_id }),
     });
-
-    if (!razorpayResponse.ok) {
-      const errorData = await razorpayResponse.json();
-      throw new Error(`Razorpay error: ${JSON.stringify(errorData)}`);
+    if (!response.ok) throw new Error("Provider rejected the order");
+    const order = await response.json();
+    if (typeof order.id !== "string" || !/^order_[A-Za-z0-9]+$/.test(order.id)
+      || order.amount !== Number(funding.amount_paise) || order.currency !== "INR") {
+      throw new Error("Provider order did not match the reservation");
     }
-
-    const orderData = await razorpayResponse.json();
-
-    return new Response(JSON.stringify(orderData), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 200,
-    });
+    const { error: saveError } = await server.from("campaign_funding_orders")
+      .update({ provider_order_id: order.id }).eq("id", funding.funding_id).is("provider_order_id", null).select("id").single();
+    if (saveError) throw saveError;
+    return json({ id: order.id, amount: order.amount, currency: order.currency });
   } catch (error) {
-    console.error("Edge function error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 400,
-    });
+    console.error("Campaign funding request failed:", error instanceof Error ? error.message : "Database operation did not complete");
+    return json({ error: "The funding request couldn’t be confirmed. Check the campaign before retrying." }, 502);
   }
 });

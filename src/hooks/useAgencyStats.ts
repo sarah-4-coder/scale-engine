@@ -1,117 +1,77 @@
-import { useState, useEffect } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
-export const useAgencyStats = () => {
+const inboxStatuses = ["applied", "pending", "influencer_negotiated", "content_posted"];
+const activityColumns = "id, campaign_id, influencer_id, status, requested_payout, posted_link, created_at, campaigns!inner(name, brand_id, base_payout), influencer_profiles(full_name, instagram_handle, profile_image_url)";
+
+export const useAgencyStats = (tab: string) => {
   const { user } = useAuth();
   const { brands, isLoading: workspaceLoading } = useWorkspace();
-  const [stats, setStats] = useState({
-    totalCampaigns: 0,
-    totalInfluencers: 0,
-    activeCampaigns: 0,
-    pendingApplications: 0,
+  const brandIds = useMemo(() => brands.map(brand => brand.id).sort(), [brands]);
+  const query = useQuery({
+    queryKey: ["agency-summary", user?.id, brandIds],
+    enabled: !!user && !workspaceLoading && brandIds.length > 0,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("read_agency_campaign_summary", { workspace_ids: brandIds })
+        .abortSignal(signal).single();
+      if (error) throw error;
+      return data;
+    },
   });
-  const [inbox, setInbox] = useState<any[]>([]);
-  const [activities, setActivities] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const fetchAgencySummary = async () => {
-    if (!user || brands.length === 0) {
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      const brandIds = brands.map((b) => b.id);
-
-      // 1. Fetch Campaigns across all brands
-      const { data: campaigns } = await supabase
-        .from("campaigns")
-        .select("id, status, brand_id")
-        .in("brand_id", brandIds) as { data: any[] | null };
-
-      const campaignIds = campaigns?.map((c) => c.id) || [];
-      const activeCount = campaigns?.filter((c) => c.status === "active").length || 0;
-
-      // 2. Fetch Applications across those campaigns
-      let influencers: any[] = [];
-      if (campaignIds.length > 0) {
-        const { data } = await supabase
-          .from("campaign_influencers")
-          .select("*, campaigns(name, brand_id), influencer_profiles(full_name, profile_image_url)")
-          .in("campaign_id", campaignIds)
-          .order("created_at", { ascending: false }) as { data: any[] | null };
-        influencers = data || [];
-      }
-
-      // 3. Set Inbox (Filtered for Pending/Negotiating/Content Posted)
-      const pendingInbox = influencers.filter((i) => 
-        ["pending", "influencer_negotiated", "content_posted"].includes(i.status)
-      );
-
-      // 4. Set Activities (Recent 10 status changes)
-      const recentActivities = influencers.slice(0, 10).map(i => ({
-        id: i.id,
-        type: "application",
-        brandName: brands.find(b => b.id === i.campaigns?.brand_id)?.company_name,
-        campaignName: i.campaigns?.name ?? "Campaign",
-        influencerName: i.influencer_profiles?.full_name ?? "Creator",
-        avatar_url: i.influencer_profiles?.profile_image_url,
-        status: i.status,
-        timestamp: i.created_at
-      }));
-
-      setStats({
-        totalCampaigns: campaigns?.length || 0,
-        totalInfluencers: new Set(influencers.map(item => item.influencer_id).filter(Boolean)).size,
-        activeCampaigns: activeCount,
-        pendingApplications: pendingInbox.length,
-      });
-
-      setInbox(pendingInbox);
-      setActivities(recentActivities);
-    } catch (error) {
-      console.error("Error in useAgencyStats:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!workspaceLoading && user && brands.length > 0) {
-      fetchAgencySummary();
-
-      // 1. Automatic background refresh every 30 seconds
-      const pollInterval = setInterval(() => {
-        fetchAgencySummary();
-      }, 30000);
-
-      // 2. Real-time subscription for campaign_influencers
-      const channel = supabase
-        .channel('agency-realtime-v2')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'campaign_influencers' },
-          () => {
-            fetchAgencySummary();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        clearInterval(pollInterval);
-        supabase.removeChannel(channel);
-      };
-    }
-    if (!workspaceLoading) void fetchAgencySummary();
-  }, [user, brands, workspaceLoading]);
+  const activity = useQuery({
+    queryKey: ["agency-activity", user?.id, brandIds],
+    enabled: tab === "activity" && !!user && !workspaceLoading && brandIds.length > 0,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from("campaign_influencers")
+        .select("id, status, created_at, campaigns!inner(name, brand_id), influencer_profiles(full_name, profile_image_url)")
+        .in("campaigns.brand_id", brandIds).order("created_at", { ascending: false }).limit(10).abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const inbox = useQuery({
+    queryKey: ["agency-inbox", user?.id, brandIds],
+    enabled: tab === "crm" && !!user && !workspaceLoading && brandIds.length > 0,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from("campaign_influencers").select(activityColumns)
+        .in("campaigns.brand_id", brandIds).in("status", inboxStatuses)
+        .order("created_at", { ascending: false }).limit(100).abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   return {
-    ...stats,
-    inbox,
-    activities,
-    isLoading,
-    refetch: fetchAgencySummary
+    totalCampaigns: query.data?.campaigns ?? 0,
+    totalInfluencers: query.data?.creators ?? 0,
+    activeCampaigns: query.data?.active ?? 0,
+    pendingApplications: query.data?.pending ?? 0,
+    inbox: inbox.data ?? [],
+    inboxLoading: inbox.isLoading,
+    inboxError: inbox.error,
+    retryInbox: inbox.refetch,
+    activities: (activity.data ?? []).map(row => ({
+      id: row.id,
+      type: "application",
+      brandName: brands.find(brand => brand.id === row.campaigns?.brand_id)?.company_name,
+      campaignName: row.campaigns?.name ?? "Campaign",
+      influencerName: row.influencer_profiles?.full_name ?? "Creator",
+      avatar_url: row.influencer_profiles?.profile_image_url,
+      status: row.status,
+      timestamp: row.created_at,
+    })),
+    activityLoading: activity.isLoading,
+    activityError: activity.error,
+    retryActivity: activity.refetch,
+    isLoading: workspaceLoading || query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
   };
 };

@@ -1,9 +1,10 @@
+import { workspaceCampaignChanged, workspaceCampaignChangeAffects } from "@/hooks/useWorkspaceRealtime";
+import { razorpayEnabled, razorpayTestEnabled } from "@/lib/razorpayCheckout";
+import { useQueryClient } from "@tanstack/react-query";
+import { campaignHandoverLocked, readWorkspaceCampaign } from "@/lib/workspaceCampaigns";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { readCreatorContacts } from "@/lib/creatorContacts";
-import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -54,6 +55,7 @@ declare global {
 
 interface Campaign {
   id: string;
+  brand_id: string;
   name: string;
   description: string | null;
   niches: string[] | null;
@@ -209,66 +211,54 @@ const BrandCampaignDetails = () => {
     () => fetchCampaignDetails()
   );
 
+  const queryClient = useQueryClient();
+  const scopeKey = [user?.id, activeBrandId, id].join(":");
+  const currentScope = useRef(scopeKey);
+  currentScope.current = scopeKey;
+
   useEffect(() => {
-    if (id && user && !workspaceLoading && activeBrandId) {
-      fetchCampaignDetails();
+    if (workspaceLoading) return;
+    setCampaign(null);
+    setApplicants([]);
+    if (!id || !user?.id || !activeBrandId) {
+      setLoading(false);
+      return;
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user, workspaceLoading, activeBrandId]);
+    setLoading(true);
+    void fetchCampaignDetails(false);
+  }, [id, user?.id, workspaceLoading, activeBrandId]);
 
-  const fetchCampaignDetails = async () => {
-    if (!activeBrandId) return;
+  useEffect(() => {
+    if (!activeBrandId || !id || !user?.id || workspaceLoading) return;
+    const refresh = (event: Event) => {
+      if (workspaceCampaignChangeAffects(event, id)) void fetchCampaignDetails();
+    };
+    window.addEventListener(workspaceCampaignChanged, refresh);
+    return () => window.removeEventListener(workspaceCampaignChanged, refresh);
+  }, [activeBrandId, id, user?.id, workspaceLoading]);
+
+  const fetchCampaignDetails = async (refresh = true) => {
+    if (!activeBrandId || !id || !user?.id) return;
+    const startedScope = scopeKey;
     try {
-      const { data: campaignData, error: campaignError } = await supabase
-        .from("campaigns")
-        .select(`*, brand_profiles!brand_id(company_name, work_email, is_verified, logo_url)`)
-        .eq("id", id)
-        .eq("brand_id", activeBrandId)
-        .maybeSingle();
-
-      if (campaignError) throw campaignError;
-      if (!campaignData) {
-        navigate("/company/campaigns");
+      const data = await queryClient.fetchQuery({
+        queryKey: ["workspace-brief", user.id, activeBrandId, id],
+        staleTime: refresh ? 0 : 15_000,
+        queryFn: () => readWorkspaceCampaign(activeBrandId, id),
+      });
+      if (currentScope.current !== startedScope) return;
+      if (!data) {
+        navigate("/company/campaigns", { replace: true });
         return;
       }
-      setCampaign(campaignData as any);
-      setIsVerified(campaignData.brand_profiles?.is_verified || false);
-      setIsProfileComplete(!!campaignData.brand_profiles?.logo_url);
-
-      const { data: applicantsData, error: applicantsError } = await supabase
-        .from("campaign_influencers")
-        .select(`*, influencer_profiles(id, user_id, full_name, instagram_handle, followers_count, niches, city, state)`)
-        .eq("campaign_id", id)
-        .order("created_at", { ascending: false });
-
-      if (applicantsError) throw applicantsError;
-
-      const { data: contractsData } = await supabase
-        .from("contracts")
-        .select("influencer_id, contract_text, status, signed_at")
-        .eq("campaign_id", id);
-
-      const contacts = await readCreatorContacts({
-        creatorIds: (applicantsData ?? []).map(row => row.influencer_profiles?.id).filter(Boolean) as string[],
-        campaignId: id,
-      }).catch(() => []);
-      const phones = new Map(contacts.map(contact => [contact.id, contact.phone_number]));
-      const mergedApplicants = (applicantsData || []).map((row) => ({
-        ...row,
-        influencer_profiles: {
-          ...row.influencer_profiles,
-          phone_number: phones.get(row.influencer_profiles?.id ?? "") ?? null,
-        },
-        contracts: (contractsData || []).filter(
-          (c) => c.influencer_id === row.influencer_profiles?.id || c.influencer_id === row.influencer_profiles?.user_id
-        ),
-      }));
-      setApplicants(mergedApplicants as any);
-    } catch (error: any) {
-      console.error("Error fetching campaign:", error);
-      toast.error("Failed to load campaign details");
+      setCampaign(data.campaign as any);
+      setApplicants(data.applications as any);
+      setIsVerified(data.campaign.brand_profiles?.is_verified === true);
+      setIsProfileComplete(!!data.campaign.brand_profiles?.logo_url);
+    } catch {
+      if (currentScope.current === startedScope) toast.error("Couldn’t load this campaign.");
     } finally {
-      setLoading(false);
+      if (currentScope.current === startedScope) setLoading(false);
     }
   };
 
@@ -287,7 +277,7 @@ const BrandCampaignDetails = () => {
   };
 
   const handleNegotiation = async (applicant: Applicant, action: "accept" | "counter") => {
-    if (campaign?.managed_by_dotfluence || campaign?.transfer_request_status === "pending") {
+    if (campaignHandoverLocked(campaign)) {
       toast.error("Action restricted during handover.");
       return;
     }
@@ -342,6 +332,10 @@ const BrandCampaignDetails = () => {
   };
 
   const handleRejectContent = async (applicant: Applicant) => {
+    if (campaignHandoverLocked(campaign)) {
+      toast.error("Dotfluence is managing this campaign.");
+      return;
+    }
     if (!campaign || !applicant.id) return;
     setLocalIsProcessing(applicant.id);
     try {
@@ -411,15 +405,26 @@ const BrandCampaignDetails = () => {
     return status;
   };
 
-  const stats = {
-    total: applicants.length,
-    pending: applicants.filter((a) => a.status === "applied").length,
-    shortlisted: applicants.filter((a) => a.status === "shortlisted").length,
-    accepted: applicants.filter((a) => a.status === "accepted").length,
-    completed: applicants.filter((a) => a.status === "completed").length,
-  };
+  const { stats, unfunded, consolidatedTotal } = useMemo(() => {
+    const stats = { total: applicants.length, pending: 0, shortlisted: 0, accepted: 0, completed: 0 };
+    const unfunded: Applicant[] = [];
+    let consolidatedTotal = 0;
+    for (const applicant of applicants) {
+      if (applicant.status === "applied") stats.pending++;
+      if (applicant.status === "shortlisted") stats.shortlisted++;
+      if (applicant.status === "accepted") stats.accepted++;
+      if (applicant.status === "completed") {
+        stats.completed++;
+        if (applicant.funding_status === "unfunded") {
+          unfunded.push(applicant);
+          consolidatedTotal += (applicant.final_payout || 0) + (applicant.platform_fee_amount || 0);
+        }
+      }
+    }
+    return { stats, unfunded, consolidatedTotal };
+  }, [applicants]);
 
-  if (loading) {
+  if (workspaceLoading || (loading && activeBrandId)) {
     return (
       <div className="min-h-screen bg-background">
         <BrandNavbar />
@@ -430,16 +435,11 @@ const BrandCampaignDetails = () => {
     );
   }
 
-  if (!campaign) {
+  if (!campaign || campaign.brand_id !== activeBrandId || campaign.id !== id) {
     return (
       <div className="min-h-screen bg-background">
         <BrandNavbar />
         <div className="container mx-auto px-4 py-8">
-        {!razorpayEnabled && (
-          <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
-            {razorpayUnavailableMessage}
-          </p>
-        )}
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground">Campaign not found</p>
@@ -457,7 +457,7 @@ const BrandCampaignDetails = () => {
     <div className="min-h-screen bg-background">
       <BrandNavbar />
       <main className="container mx-auto px-4 py-8">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <div className="space-y-6">
 
           {/* ── Header ── */}
           <div className="flex items-center gap-4 mb-4">
@@ -508,7 +508,7 @@ const BrandCampaignDetails = () => {
           )}
 
           {/* ── Campaign Overview Card ── */}
-          <Card className="bg-card/50 backdrop-blur-xl">
+          <Card className="bg-card">
             <CardHeader>
               <div className="flex items-start justify-between">
                 <div className="flex-1">
@@ -529,13 +529,13 @@ const BrandCampaignDetails = () => {
                 <div className="mb-8">
                   <div className="flex flex-col md:flex-row gap-4 mb-4">
                     <StatCard label="Total Reach" value={formatCompact(campaign.followers_count || 0)} icon={Users} color="text-primary" />
-                    <StatCard label="Live Content" value={applicants.filter((a) => a.status === "completed").length} icon={CheckCircle} color="text-emerald-500" />
+                    <StatCard label="Live Content" value={stats.completed} icon={CheckCircle} color="text-emerald-500" />
                     <StatCard label="Payout Budget" value={`₹${campaign.base_payout.toLocaleString()}`} icon={DollarSign} color="text-amber-500" />
                   </div>
                   <CampaignSummary applicants={applicants} campaign={campaign} />
 
                   {campaign.execution_model === "agency" &&
-                    applicants.filter((a) => a.status === "completed" && a.funding_status === "unfunded").length > 0 && (
+                    unfunded.length > 0 && (
                       <div className="p-6 bg-primary/5 rounded-2xl border-2 border-primary/20 border-dashed mb-6">
                         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
                           <div>
@@ -550,23 +550,20 @@ const BrandCampaignDetails = () => {
                             <div className="text-right">
                               <p className="text-[10px] uppercase font-bold text-muted-foreground">Consolidated Total</p>
                               <p className="text-3xl font-black text-primary">
-                                ₹{applicants
-                                  .filter((a) => a.status === "completed" && a.funding_status === "unfunded")
-                                  .reduce((acc, curr) => acc + (curr.final_payout || 0) + (curr.platform_fee_amount || 0), 0)
-                                  .toLocaleString()}
+                                ₹{consolidatedTotal.toLocaleString()}
                               </p>
                               <p className="text-[10px] text-muted-foreground">
-                                {applicants.filter((a) => a.status === "completed" && a.funding_status === "unfunded").length} Influencers Verified
+                                {unfunded.length} Influencers Verified
                               </p>
                             </div>
                             <Button
                               size="lg"
-                              onClick={() => handleBatchMerchantFunding(id!, applicants.filter((a) => a.status === "completed" && a.funding_status === "unfunded"))}
-                              className="bg-primary text-white shadow-xl shadow-primary/20 hover:scale-105 transition-transform"
-                              disabled={!!isProcessingPayment || !isVerified}
-                              title={!isVerified ? "Account verification in progress — usually within 24 hours." : ""}
+                              onClick={() => handleBatchMerchantFunding(id!, unfunded)}
+                              className="bg-primary text-white shadow-xl shadow-primary/20 transition-colors"
+                              disabled={!!isProcessingPayment || (razorpayEnabled && !isVerified)}
+                              title={razorpayEnabled && !isVerified ? "Account verification in progress — usually within 24 hours." : ""}
                             >
-                              {isProcessingPayment?.toString().startsWith("batch") ? "Processing..." : "Fund All Creators"}
+                              {isProcessingPayment?.toString().startsWith("batch") ? "Processing..." : razorpayTestEnabled ? "Fund with Razorpay (test)" : "Fund all creators"}
                             </Button>
                           </div>
                         </div>
@@ -607,7 +604,7 @@ const BrandCampaignDetails = () => {
 
           {/* ── Stats + CRM Board Entry ── */}
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            <Card className="bg-card/50 backdrop-blur-xl">
+            <Card className="bg-card">
               <CardHeader>
                 <CardTitle className="text-lg">Application Stats</CardTitle>
               </CardHeader>
@@ -669,7 +666,7 @@ const BrandCampaignDetails = () => {
             </div>
           </div>
 
-        </motion.div>
+        </div>
       </main>
 
       {/* ── Applicant Details Dialog ── */}
@@ -809,6 +806,7 @@ const BrandCampaignDetails = () => {
                       <Button
                         className="bg-green-600 hover:bg-green-700 text-white font-bold h-10"
                         onClick={async () => {
+                          if (campaignHandoverLocked(campaign)) return;
                           const { error } = await supabase
                             .from("campaign_influencers")
                             .update({ status: "completed", funding_status: "unfunded" })
@@ -864,13 +862,13 @@ const BrandCampaignDetails = () => {
                           className="bg-background border-yellow-500/30"
                           value={counterOfferValue}
                           onChange={(e) => setCounterOfferValue(e.target.value)}
-                          disabled={!!campaign?.managed_by_dotfluence || campaign?.transfer_request_status === "pending"}
+                          disabled={!!campaignHandoverLocked(campaign)}
                         />
                         <Button
                           variant="outline"
                           className="border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/20 font-bold"
                           onClick={() => handleNegotiation(selectedApplicant, "counter")}
-                          disabled={!!campaign?.managed_by_dotfluence || campaign?.transfer_request_status === "pending"}
+                          disabled={!!campaignHandoverLocked(campaign)}
                         >
                           Send Counter
                         </Button>

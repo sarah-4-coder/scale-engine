@@ -2,7 +2,7 @@
 export interface Notification {
   id: string;
   user_id: string;
-  role: "admin" | "influencer";
+  role: "admin" | "influencer" | "brand" | "agency";
   type: string;
   title: string;
   message: string;

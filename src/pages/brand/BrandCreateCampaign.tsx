@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect } from "react";
@@ -21,7 +22,6 @@ import { PlusCircle, AlertCircle } from "lucide-react";
 import BrandNavbar from "@/components/BrandNavbar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { sendNotification } from "@/lib/notifications";
 import {
   Select,
   SelectContent,
@@ -35,9 +35,13 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 const BrandCreateCampaign = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { activeBrandId, brands, isLoading: workspaceLoading } = useWorkspace();
   const [isLoading, setIsLoading] = useState(false);
-  const [isVerified, setIsVerified] = useState(false);
+  const isVerified = brands.find(brand => brand.id === activeBrandId)?.is_verified === true;
+  const [campaignType, setCampaignType] = useState<"paid" | "barter">("paid");
+  const [applicationDeadline, setApplicationDeadline] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   // Form state
   const [campaignName, setCampaignName] = useState("");
@@ -46,7 +50,7 @@ const BrandCreateCampaign = () => {
   const [timeline, setTimeline] = useState("");
   const [basePayout, setBasePayout] = useState("");
   const [selectedNiches, setSelectedNiches] = useState<string[]>([]);
-  const [availableNiches, setAvailableNiches] = useState<string[]>([]);
+
   const [contractAuthorized, setContractAuthorized] = useState(false);
 
   // Eligibility criteria
@@ -57,53 +61,30 @@ const BrandCreateCampaign = () => {
   // Management Style
   const [managedByDotfluence, setManagedByDotfluence] = useState(false);
   const [payoutDelayDays, setPayoutDelayDays] = useState("7");
-  const [completedCampaignsCount, setCompletedCampaignsCount] = useState(0);
-
-  useEffect(() => {
-    const checkVerification = async () => {
-      if (!user || !activeBrandId) return;
-
-      const brand = brands.find(b => b.id === activeBrandId);
-      if (brand) {
-        setIsVerified(brand.is_verified);
-      } else {
-        // Fallback fetch if not in context
-        const { data: profile } = await supabase
-          .from("brand_profiles")
-          .select("is_verified")
-          .eq("id", activeBrandId)
-          .single();
-
-        if (profile) {
-          setIsVerified((profile as any).is_verified);
-        }
-      }
-    };
-
-    const fetchNiches = async () => {
-      const { data } = await supabase.from("niches").select("name");
-      if (data) {
-        setAvailableNiches((data as any).map((n: any) => n.name));
-      }
-    };
-
-    const fetchCampaignCount = async () => {
-      if (!user || !activeBrandId) return;
-      const { count } = await supabase
-        .from("campaigns")
-        .select("*", { count: "exact", head: true })
-        .eq("brand_id", activeBrandId)
-        .eq("managed_by_dotfluence", false);
-      
-      setCompletedCampaignsCount(count || 0);
-    };
-
-    if (!workspaceLoading) {
-      checkVerification();
-      fetchNiches();
-      fetchCampaignCount();
-    }
-  }, [user, activeBrandId, brands, workspaceLoading]);
+  const nichesQuery = useQuery({
+    queryKey: ["campaign-niches"],
+    staleTime: 30 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("niches").select("name").order("name");
+      if (error) throw error;
+      return (data ?? []).map(niche => niche.name);
+    },
+  });
+  const priorCampaignCount = useQuery({
+    queryKey: ["workspace-self-managed-count", user?.id, activeBrandId],
+    enabled: !!user && !!activeBrandId && !workspaceLoading,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { count, error } = await supabase.from("campaigns").select("id", { count: "exact", head: true })
+        .eq("brand_id", activeBrandId!).eq("managed_by_dotfluence", false);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  const availableNiches = nichesQuery.data ?? [];
+  const completedCampaignsCount = priorCampaignCount.data ?? 0;
+  const previewPayout = campaignType === "paid" ? Number(basePayout) || 0 : 0;
+  const feeRate = managedByDotfluence ? 0.17 : completedCampaignsCount === 0 ? 0 : 0.07;
 
   const handleNicheToggle = (niche: string) => {
     setSelectedNiches((prev) =>
@@ -115,32 +96,40 @@ const BrandCreateCampaign = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
+    setSaveError("");
+    if (!user || !activeBrandId || !isVerified) {
+      setSaveError("Select a verified brand workspace before publishing.");
+      return;
+    }
+    if (!campaignName.trim() || !deliverables.trim() || !timeline.trim() || !contractAuthorized) {
+      setSaveError("Enter the campaign name, deliverables, and timeline, then confirm the agreement terms.");
+      return;
+    }
+    const payout = campaignType === "paid" ? Number(basePayout) : 0;
+    const minimum = minFollowers ? Number(minFollowers) : null;
+    const maximum = maxFollowers ? Number(maxFollowers) : null;
+    const deadline = applicationDeadline ? new Date(applicationDeadline) : null;
+    if (campaignType === "paid" && (!Number.isSafeInteger(payout) || payout < 1 || payout > 2_147_483_647)) {
+      setSaveError("Enter a positive payout in whole rupees.");
+      return;
+    }
+    if ([minimum, maximum].some(value => value != null && (!Number.isSafeInteger(value) || value < 0))
+      || (minimum != null && maximum != null && maximum < minimum)) {
+      setSaveError("Enter a valid follower range.");
+      return;
+    }
+    if (deadline && (!Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now())) {
+      setSaveError("Choose an application deadline in the future.");
+      return;
+    }
     setIsLoading(true);
-
-    if (!user) {
-      toast.error("Not authenticated");
-      setIsLoading(false);
-      return;
-    }
-
-    if (!activeBrandId) {
-      toast.error("No active brand selected");
-      setIsLoading(false);
-      return;
-    }
-
-    if (!isVerified) {
-      toast.error("Your brand account must be verified to create campaigns");
-      setIsLoading(false);
-      return;
-    }
-
     try {
       const eligibility: any = {};
-      if (minFollowers) eligibility.min_followers = parseInt(minFollowers);
-      if (maxFollowers) eligibility.max_followers = parseInt(maxFollowers);
+      if (minimum != null) eligibility.min_followers = minimum;
+      if (maximum != null) eligibility.max_followers = maximum;
       if (requiredCities) {
-        eligibility.cities = requiredCities
+        eligibility.allowed_cities = requiredCities
           .split(",")
           .map((c) => c.trim())
           .filter(Boolean);
@@ -149,31 +138,31 @@ const BrandCreateCampaign = () => {
         eligibility.allowed_niches = selectedNiches;
       }
 
-      const platformFeePercent = managedByDotfluence 
-        ? 17 
-        : (completedCampaignsCount < 1 ? 0 : 7);
-      
+      const platformFeePercent = Math.round(feeRate * 100);
+
       const executionModel = managedByDotfluence ? 'brand_managed' : 'brand_self';
 
       const { data, error } = await supabase
         .from("campaigns")
         .insert({
-          name: campaignName,
-          description: description,
+          name: campaignName.trim(),
+          description: description.trim(),
           niches: selectedNiches.length > 0 ? selectedNiches : null,
-          deliverables: deliverables,
-          timeline: timeline,
-          base_payout: parseFloat(basePayout),
+          deliverables: deliverables.trim(),
+          timeline: timeline.trim(),
+          base_payout: payout,
+          type: campaignType,
+          application_deadline: deadline?.toISOString() ?? null,
           brand_user_id: user.id,
           brand_id: activeBrandId, // Associated with the active workspace
           managed_by_dotfluence: managedByDotfluence,
           platform_fee_percent: platformFeePercent,
           execution_model: executionModel,
-          payout_delay_days: parseInt(payoutDelayDays),
+          payout_delay_days: campaignType === "paid" ? Number(payoutDelayDays) : 0,
           eligibility: Object.keys(eligibility).length > 0 ? eligibility : null,
           status: "active",
         } as any)
-        .select()
+        .select("id")
         .single() as { data: { id: string } | null; error: any };
 
       if (error) throw error;
@@ -182,64 +171,15 @@ const BrandCreateCampaign = () => {
         throw new Error("Failed to create campaign");
       }
 
-      // 📢 Notify eligible influencers
-      const { data: influencers, error: influencersError } = await supabase
-        .from("influencer_profiles")
-        .select("user_id, followers_count, city, niches");
-
-      if (!influencersError && Array.isArray(influencers)) {
-        const eligibleInfluencers = influencers.filter((inf: any) => {
-          if (
-            eligibility.min_followers &&
-            (!inf.followers_count || inf.followers_count < eligibility.min_followers)
-          )
-            return false;
-
-          if (
-            eligibility.max_followers &&
-            inf.followers_count &&
-            inf.followers_count > eligibility.max_followers
-          )
-            return false;
-
-          if (
-            eligibility.cities?.length &&
-            !eligibility.cities.includes(inf.city)
-          )
-            return false;
-
-          if (
-            eligibility.allowed_niches?.length &&
-            (!inf.niches ||
-              !inf.niches.some((n: string) =>
-                eligibility.allowed_niches.includes(n)
-              ))
-          )
-            return false;
-
-          return true;
-        });
-
-        // Send notifications to eligible influencers
-        eligibleInfluencers.forEach((inf) => {
-          sendNotification({
-            //@ts-ignore
-            user_id: inf.user_id,
-            role: "influencer",
-            type: "campaign_created",
-            title: "New campaign available",
-            message: `You are eligible for the campaign "${campaignName}"`,
-            //@ts-ignore
-            metadata: { campaign_id: data.id },
-          }).catch(console.error);
-        });
-      }
-
+      void queryClient.invalidateQueries({ queryKey: ["workspace-campaigns", user.id, activeBrandId] });
+      void queryClient.invalidateQueries({ queryKey: ["brand-dashboard", user.id, activeBrandId] });
+      void queryClient.invalidateQueries({ queryKey: ["workspace-self-managed-count", user.id, activeBrandId] });
+      void queryClient.invalidateQueries({ queryKey: ["agency-summary", user.id] });
       toast.success("Campaign created successfully! 🎉");
       navigate(`/company/campaigns/${data.id}`);
     } catch (error: any) {
       console.error("Campaign creation error:", error);
-      toast.error(error.message || "Failed to create campaign");
+      setSaveError(error?.message || "Couldn’t publish this campaign. Your details are still here.");
     } finally {
       setIsLoading(false);
     }
@@ -305,6 +245,20 @@ const BrandCreateCampaign = () => {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="campaignType">Campaign type</Label>
+                    <Select value={campaignType} onValueChange={(value: "paid" | "barter") => setCampaignType(value)}>
+                      <SelectTrigger id="campaignType"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="paid">Paid</SelectItem><SelectItem value="barter">Barter</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="applicationDeadline">Application deadline</Label>
+                    <Input id="applicationDeadline" type="datetime-local" value={applicationDeadline}
+                      onChange={event => setApplicationDeadline(event.target.value)} />
+                  </div>
+                </div>
                 {/* Basic Info */}
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -379,7 +333,7 @@ const BrandCreateCampaign = () => {
                   </div>
                 </div>
 
-                {/* Payout & Timeline */}
+                {campaignType === "paid" ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-4">
                   <div className="space-y-2">
                     <Label htmlFor="basePayout">Fixed Payout (₹) *</Label>
@@ -390,10 +344,10 @@ const BrandCreateCampaign = () => {
                       value={basePayout}
                       onChange={(e) => setBasePayout(e.target.value)}
                       required
-                      min="0"
-                      step="100"
+                      min="1"
+                      step="1"
                     />
-                    <p className="text-[10px] text-muted-foreground italic">Influencers receive 100% of this value.</p>
+                    <p className="text-[10px] text-muted-foreground italic">Agreed gross compensation before any applicable deductions.</p>
                   </div>
 
                   <div className="space-y-2">
@@ -415,14 +369,20 @@ const BrandCreateCampaign = () => {
                   </div>
                 </div>
 
+                ) : (
+                  <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+                    Describe the product or service creators will receive in the campaign brief.
+                  </p>
+                )}
+
                 {/* Management Style */}
                 <div className="space-y-4 border-t pt-4">
                   <h3 className="font-semibold flex items-center gap-2">
                     Campaign Management Style <span className="text-red-500">*</span>
                   </h3>
-                  
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div 
+                    <div
                       onClick={() => setManagedByDotfluence(false)}
                       className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${!managedByDotfluence ? 'border-primary bg-primary/10' : 'border-white/10 hover:border-white/20'}`}
                     >
@@ -434,7 +394,7 @@ const BrandCreateCampaign = () => {
                       <span className="text-xs font-semibold text-green-400">Platform Fee applies</span>
                     </div>
 
-                    <div 
+                    <div
                       onClick={() => setManagedByDotfluence(true)}
                       className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${managedByDotfluence ? 'border-blue-500 bg-blue-500/10' : 'border-white/10 hover:border-white/20'}`}
                     >
@@ -453,7 +413,7 @@ const BrandCreateCampaign = () => {
                   <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Est. Cost Per Influencer</h3>
                   <div className="flex justify-between text-sm">
                     <span>Influencer Payout:</span>
-                    <span>₹{basePayout || "0"}</span>
+                    <span>₹{previewPayout.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>
@@ -463,19 +423,19 @@ const BrandCreateCampaign = () => {
                       )}
                     </span>
                     <span className={!managedByDotfluence && completedCampaignsCount < 1 ? "line-through opacity-50" : ""}>
-                      ₹{managedByDotfluence 
-                         ? (parseFloat(basePayout || "0") * 0.17).toFixed(2) 
-                         : (parseFloat(basePayout || "0") * 0.07).toFixed(2)}
+                      ₹{managedByDotfluence
+                         ? (previewPayout * 0.17).toFixed(2)
+                         : (previewPayout * 0.07).toFixed(2)}
                     </span>
                   </div>
                   <div className="pt-2 border-t border-white/10 flex justify-between font-bold">
                     <span>Total Cost:</span>
                     <span className="text-primary text-lg">
-                      ₹{managedByDotfluence 
-                         ? (parseFloat(basePayout || "0") * 1.17).toFixed(2) 
+                      ₹{managedByDotfluence
+                         ? (previewPayout * 1.17).toFixed(2)
                          : (!managedByDotfluence && completedCampaignsCount < 1)
-                           ? parseFloat(basePayout || "0").toFixed(2)
-                           : (parseFloat(basePayout || "0") * 1.07).toFixed(2)}
+                           ? previewPayout.toFixed(2)
+                           : (previewPayout * 1.07).toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -526,25 +486,27 @@ const BrandCreateCampaign = () => {
                 {/* Contract Authorization */}
                 <div className="space-y-4 border-t pt-6 bg-primary/5 p-6 rounded-2xl border border-primary/10 mb-6">
                   <div className="flex items-start space-x-3">
-                    <Checkbox 
-                      id="contractAuth" 
+                    <Checkbox
+                      id="contractAuth"
                       checked={contractAuthorized}
                       onCheckedChange={(checked) => setContractAuthorized(checked as boolean)}
                       className="mt-1 border-primary/50 text-primary"
                     />
                     <div className="space-y-1.5">
                       <Label htmlFor="contractAuth" className="text-sm font-extrabold leading-none tracking-tight text-foreground uppercase">
-                        Authorize AI Smart Contract Generation
+                        Confirm campaign agreement terms
                       </Label>
                       <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                        By launching this campaign, you formally authorize Dotfluence to automatically generate tailored, legally-binding partnership agreements for every creator you collaborate with. These contracts are dynamically orchestrated via Gemini AI based on your specific deliverables, brand identity, and payout terms. 
+                        The brief, deliverables, timeline, and compensation will be used to prepare the creator agreement.
                       </p>
                     </div>
                   </div>
                 </div>
 
+                {saveError && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{saveError}</p>}
+                {priorCampaignCount.isError && <Button type="button" variant="outline" onClick={() => void priorCampaignCount.refetch()}>Retry workspace pricing check</Button>}
                 {/* Submit */}
-                <div className="flex gap-4">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Button
                     type="button"
                     variant="ghost"
@@ -555,17 +517,17 @@ const BrandCreateCampaign = () => {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={isLoading || !contractAuthorized}
+                    disabled={isLoading || !contractAuthorized || priorCampaignCount.isLoading || priorCampaignCount.isError}
                     className="flex-1 h-12 bg-primary hover:bg-primary/90 rounded-xl font-extrabold shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                   >
                     {isLoading ? (
                       <span className="flex items-center gap-2">
-                        <span className="animate-spin text-lg">⚙️</span> Orchestrating...
+                        <span className="animate-spin text-lg">⚙️</span> Publishing…
                       </span>
                     ) : (
                       <span className="flex items-center gap-2 uppercase tracking-widest text-[11px]">
                         <PlusCircle className="h-4 w-4" />
-                        Launch Campaign
+                        Publish campaign
                       </span>
                     )}
                   </Button>

@@ -1,14 +1,28 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useNotifications } from "@/hooks/useNotifications";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { toast } from "sonner";
+import type { Notification } from "@/types/notification";
 
-export const NotificationDrawer = ({ onClose }: { onClose: () => void }) => {
+interface NotificationDrawerProps {
+  notifications: Notification[];
+  unreadCount: number;
+  markAsRead: (id?: string) => Promise<void>;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+export const NotificationDrawer = ({ notifications, unreadCount, markAsRead, isLoading, isError, onRetry, onClose }: NotificationDrawerProps) => {
   const navigate = useNavigate();
-  const { notifications, markAllAsRead } = useNotifications();
+  const { setActiveBrandId } = useWorkspace();
+  const markRead = (id?: string) => {
+    void markAsRead(id).catch(() => toast.error("Couldn’t mark notifications as read."));
+  };
 
-  const handleClick = (n: any) => {
-    markAllAsRead();
+  const handleClick = (n: Notification) => {
+    if (!n.is_read) markRead(n.id);
     onClose();
 
     const leadId = n.metadata?.lead_id;
@@ -20,7 +34,14 @@ export const NotificationDrawer = ({ onClose }: { onClose: () => void }) => {
     const campaignId = n.metadata?.campaign_id;
     if (!campaignId) return;
 
-    // 🔑 Role-based navigation
+    if (n.role === "brand" || n.role === "agency") {
+      const workspaceId = n.metadata?.workspace_id;
+      if (typeof workspaceId === "string") setActiveBrandId(workspaceId);
+      navigate("/company/campaigns/" + encodeURIComponent(campaignId) + "/crm");
+      return;
+    }
+
+    // Role-based navigation
     if (n.role === "admin") {
       navigate(`/admin/campaigns/${campaignId}`);
       return;
@@ -37,16 +58,21 @@ export const NotificationDrawer = ({ onClose }: { onClose: () => void }) => {
   };
 
   return (
-    <div className="fixed right-4 top-16 w-[calc(100%-2rem)] max-w-96 bg-card border rounded-lg shadow-xl z-50">
+    <div aria-label="Notifications" className="fixed right-4 top-16 w-[calc(100%-2rem)] max-w-96 bg-card text-card-foreground border rounded-lg shadow-xl z-50">
       <div className="flex items-center justify-between p-4 border-b">
         <h3 className="font-semibold">Notifications</h3>
-        <button onClick={onClose}>
+        {unreadCount > 0 && (
+          <button type="button" className="text-sm text-primary hover:underline" onClick={() => markRead()}>Mark all read</button>
+        )}
+        <button type="button" aria-label="Close notifications" onClick={onClose}>
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <div className="max-h-[400px] overflow-y-auto">
-        {notifications.length === 0 && (
+        {isLoading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading notifications…</p>}
+        {isError && <button type="button" className="p-4 text-sm text-primary" onClick={onRetry}>Couldn’t load notifications. Retry</button>}
+        {!isLoading && !isError && notifications.length === 0 && (
           <p className="p-4 text-sm text-muted-foreground">
             No notifications yet
           </p>

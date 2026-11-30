@@ -354,7 +354,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["agency"]}>
             <AgencyProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <AgencyDashboard />
+                <BrandLayout><AgencyDashboard /></BrandLayout>
               </Suspense>
             </AgencyProfileCompletionGuard>
           </ProtectedRoute>
@@ -366,7 +366,7 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute allowedRoles={["agency"]}>
             <AgencyProfileCompletionGuard>
-              <Suspense fallback={<PageLoader />}><AgencyProfile /></Suspense>
+              <Suspense fallback={<PageLoader />}><BrandLayout><AgencyProfile /></BrandLayout></Suspense>
             </AgencyProfileCompletionGuard>
           </ProtectedRoute>
         }
@@ -376,7 +376,7 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute allowedRoles={["agency"]}>
             <Suspense fallback={<PageLoader />}>
-              <AgencyProfileSetup />
+              <BrandLayout><AgencyProfileSetup /></BrandLayout>
             </Suspense>
           </ProtectedRoute>
         }
@@ -387,7 +387,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["agency"]}>
             <AgencyProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <AgencyRoster />
+                <BrandLayout><AgencyRoster /></BrandLayout>
               </Suspense>
             </AgencyProfileCompletionGuard>
           </ProtectedRoute>
@@ -627,7 +627,6 @@ const AppRoutes = () => {
 };
 
 import { WorkspaceProvider } from "./contexts/WorkspaceContext";
-import { InfluencerThemeProvider } from "./contexts/InfluencerThemeContext";
 
 // ============================================
 // MAIN APP
@@ -640,10 +639,8 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <WorkspaceProvider>
-            <InfluencerThemeProvider>
               <RosterSessionBanner />
               <AppRoutes />
-            </InfluencerThemeProvider>
           </WorkspaceProvider>
         </AuthProvider>
       </BrowserRouter>

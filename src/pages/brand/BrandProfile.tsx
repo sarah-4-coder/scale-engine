@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ const BrandProfile = () => {
   const { activeBrandId, brands, fetchWorkspaces } = useWorkspace();
   const [isLoading, setIsLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
+  const editedWorkspace = useRef<string | null>(null);
 
   // Form state
   const [companyName, setCompanyName] = useState("");
@@ -40,6 +41,8 @@ const BrandProfile = () => {
   const [logoUrl, setLogoUrl] = useState("");
 
   useEffect(() => {
+    if (activeBrandId && editedWorkspace.current === activeBrandId) return;
+    editedWorkspace.current = null;
     const brand = brands.find(b => b.id === activeBrandId);
     if (brand) {
       setCompanyName(brand.company_name || "");
@@ -85,6 +88,7 @@ const BrandProfile = () => {
 
       if (error) throw error;
       toast.success("Profile updated successfully!");
+      editedWorkspace.current = null;
       await fetchWorkspaces();
     } catch (error: any) {
       toast.error(error.message || "Failed to update profile");
@@ -137,7 +141,7 @@ const BrandProfile = () => {
             <p className="text-muted-foreground">Manage your brand profile and company information.</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} onChange={() => { editedWorkspace.current = activeBrandId; }} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Left Column - Navigation/Info */}
               <div className="space-y-6">

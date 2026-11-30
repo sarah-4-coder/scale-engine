@@ -1,5 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -15,41 +16,29 @@ const AgencyProfile = () => {
   const [description, setDescription] = useState("");
   const [website, setWebsite] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [isFetching, setIsFetching] = useState(true);
+  const { user } = useAuth();
+  const edited = useRef(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  const profile = useQuery({
+    queryKey: ["agency-profile-editor", user?.id],
+    enabled: !!user?.id,
+    queryFn: async () => {
+      if (!user?.id) return null;
+      const { data, error } = await supabase.from("agency_profiles")
+        .select("agency_name, description, website").eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
   useEffect(() => {
-    const fetchAgencyProfile = async () => {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          navigate("/agency/login", { replace: true });
-          return;
-        }
-
-        const { data: profile, error } = await supabase
-          .from("agency_profiles")
-          .select("*")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (error) throw error;
-        if (profile) {
-          setAgencyName(profile.agency_name || "");
-          setDescription(profile.description || "");
-          setWebsite(profile.website || "");
-        }
-      } catch (error: any) {
-        console.error("Error fetching agency profile:", error);
-        toast.error("Failed to load profile data");
-      } finally {
-        setIsFetching(false);
-      }
-    };
-
-    fetchAgencyProfile();
-  }, [navigate]);
+    if (edited.current || !profile.data) return;
+    setAgencyName(profile.data.agency_name || "");
+    setDescription(profile.data.description || "");
+    setWebsite(profile.data.website || "");
+  }, [profile.data]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +46,6 @@ const AgencyProfile = () => {
     setIsLoading(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("No user found");
 
       const { error } = await supabase
@@ -73,7 +61,11 @@ const AgencyProfile = () => {
 
       if (error) throw error;
 
-      await queryClient.invalidateQueries({ queryKey: ["agencyProfileStatus", user.id] });
+      edited.current = false;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["agency-profile", user.id] }),
+        queryClient.invalidateQueries({ queryKey: ["agency-profile-editor", user.id] }),
+      ]);
       toast.success("Agency profile updated successfully");
     } catch (error: any) {
       console.error("Error saving profile:", error);
@@ -83,7 +75,7 @@ const AgencyProfile = () => {
     }
   };
 
-  if (isFetching) {
+  if (profile.isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
         <div className="animate-spin h-12 w-12 border-t-2 border-b-2 border-purple-500 rounded-full"></div>
@@ -121,7 +113,10 @@ const AgencyProfile = () => {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          {profile.isError && (
+            <Button variant="outline" onClick={() => void profile.refetch()}>Couldn’t load this profile. Retry</Button>
+          )}
+          <form onSubmit={handleSubmit} onChange={() => { edited.current = true; }} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="agencyName" className="text-slate-300">Agency Name</Label>
               <Input
