@@ -24,6 +24,7 @@ import BrandLayout from "./layouts/BrandLayout";
 // NEW: Brand Pages
 import BrandLogin from "./pages/brand/BrandLogin";
 import BrandSignup from "./pages/brand/BrandSignup";
+import AgencySignup from "./pages/agency/AgencySignup";
 import AdminManageBrands from "./pages/admin/AdminManageBrands";
 import LiveMediaKit from "./pages/influencer/LiveMediaKit";
 import AdminBlockedInfluencers from "./pages/admin/AdminBlockedInfluencers";
@@ -83,7 +84,6 @@ const BrandProfile = lazy(() => import("./pages/brand/BrandProfile"));
 const AgencyDashboard = lazy(() => import("./pages/agency/AgencyDashboard"));
 const AgencyProfileSetup = lazy(() => import("./pages/agency/AgencyProfileSetup"));
 const AgencyProfile = lazy(() => import("./pages/agency/AgencyProfile"));
-const AgencySignup = lazy(() => import("./pages/agency/AgencySignup"));
 const AgencyRoster = lazy(() => import("./pages/agency/RosterManagement"));
 
 // ============================================
