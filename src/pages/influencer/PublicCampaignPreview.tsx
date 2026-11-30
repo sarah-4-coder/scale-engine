@@ -13,11 +13,11 @@ import { motion, AnimatePresence } from "framer-motion";
 
 const PublicCampaignPreview = () => {
   const { slug } = useParams();
-  const { signInWithOtp, verifyOtp } = useAuth();
+  const { user, signInWithOtp, verifyOtp } = useAuth();
   const [campaign, setCampaign] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showOtpFlow, setShowOtpFlow] = useState(false);
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(() => sessionStorage.getItem("invited_phone") || "");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -86,7 +86,9 @@ const PublicCampaignPreview = () => {
     e.preventDefault();
     if (!otp) return;
     setIsAuthenticating(true);
-    const { error } = await verifyOtp(phone, otp);
+    const cleanPhone = phone.replace(/\s+/g, "");
+    const verifiedPhone = cleanPhone.startsWith("91") && cleanPhone.length === 12 ? "+" + cleanPhone : cleanPhone;
+    const { error } = await verifyOtp(verifiedPhone, otp);
     if (error) {
       toast.error(error.message);
       setIsAuthenticating(false);
@@ -111,17 +113,10 @@ const PublicCampaignPreview = () => {
       return;
     }
 
-    const cleanPhone = phone.replace(/\s+/g, '');
-    const formattedPhone = cleanPhone.startsWith('+') 
-      ? cleanPhone 
-      : cleanPhone.startsWith('91') && cleanPhone.length === 12
-        ? `+${cleanPhone}`
-        : `+91${cleanPhone}`;
-
     const { data: profile } = await supabase
       .from('influencer_profiles')
       .select('id')
-      .eq('phone_number', formattedPhone)
+      .eq('user_id', user.id)
       .maybeSingle() as any;
 
     if (profile) {
@@ -139,9 +134,7 @@ const PublicCampaignPreview = () => {
       }
     }
 
-    sessionStorage.setItem("invited_via", "campaign");
-    sessionStorage.setItem("campaign_context_id", campaign.id);
-    navigate(`/campaign/${campaign.id}/preview`);
+    navigate("/apply/" + campaign.id);
     setIsAuthenticating(false);
   };
 
@@ -274,6 +267,23 @@ const PublicCampaignPreview = () => {
                           <h4 className="text-xl font-black text-slate-900 tracking-tight">Apply to Partner</h4>
                           <p className="text-[11px] text-slate-500 font-medium font-sans">Open for all verified creators</p>
                        </div>
+                       {sessionStorage.getItem("invitation_campaign_id") === campaign.id && (!user || isAuthenticating) ? (
+                         <form onSubmit={step === "phone" ? handleSendOtp : handleVerifyOtp} className="space-y-3">
+                           <label className="block text-sm font-semibold text-slate-800" htmlFor="invite-value">
+                             {step === "phone" ? "Phone number on your invitation" : "Verification code"}
+                           </label>
+                           <input id="invite-value" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                             type={step === "phone" ? "tel" : "text"} inputMode={step === "phone" ? "tel" : "numeric"}
+                             autoComplete={step === "phone" ? "tel" : "one-time-code"} required
+                             value={step === "phone" ? phone : otp}
+                             onChange={event => step === "phone" ? setPhone(event.target.value) : setOtp(event.target.value)}
+                           />
+                           <Button type="submit" className="w-full" disabled={isAuthenticating}>
+                             {isAuthenticating ? "Please wait…" : step === "phone" ? "Send code" : "Verify and continue"}
+                           </Button>
+                           {step === "otp" && <Button type="button" variant="ghost" onClick={() => setStep("phone")}>Change phone number</Button>}
+                         </form>
+                       ) : (
                        <Button 
                           onClick={() => navigate(`/apply/${campaign.id}`)}
                           className="w-full h-16 rounded-2xl bg-blue-600 text-white text-lg font-black hover:bg-slate-900 transition-all shadow-xl shadow-blue-100 group"
@@ -281,6 +291,7 @@ const PublicCampaignPreview = () => {
                           Apply Now 
                           <ArrowRight className="ml-2.5 w-5 h-5 group-hover:translate-x-1 transition-all" />
                        </Button>
+                       )}
                        <div className="flex items-center justify-center gap-2 opacity-50">
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <p className="text-[9px] font-black uppercase tracking-widest">Safe & Secure</p>
@@ -302,7 +313,7 @@ const PublicCampaignPreview = () => {
              </div>
              <div className="flex items-center gap-3">
                 <ShieldCheck className="w-5 h-5 text-slate-900" />
-                <p className="text-[10px] uppercase font-black text-slate-600 tracking-widest">Payment Escrow Active</p>
+                <p className="text-[10px] uppercase font-black text-slate-600 tracking-widest">Review payment terms before applying</p>
              </div>
          </div>
       </footer>

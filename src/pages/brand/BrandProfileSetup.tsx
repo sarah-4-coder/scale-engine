@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -23,9 +23,11 @@ import { Building2, Globe, Users, MapPin, Briefcase } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 const BrandProfileSetup = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const [searchParams] = useSearchParams();
+  const newClient = role === "agency" && searchParams.get("mode") === "new";
   const navigate = useNavigate();
-  const { activeBrandId, brands, fetchWorkspaces } = useWorkspace();
+  const { activeBrandId, brands, fetchWorkspaces, setActiveBrandId, isLoading: workspaceLoading, error: workspaceError } = useWorkspace();
   const [isLoading, setIsLoading] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -47,7 +49,7 @@ const BrandProfileSetup = () => {
     const fetchExistingProfile = async () => {
       if (!user) return;
 
-      if (activeBrandId) {
+      if (activeBrandId && !newClient) {
         setIsEditMode(true);
         const brand = brands.find(b => b.id === activeBrandId);
         
@@ -68,8 +70,8 @@ const BrandProfileSetup = () => {
       } else {
         setIsEditMode(false);
         // Reset form for new brand
-        setCompanyName("");
-        setWorkEmail("");
+        setCompanyName(role === "brand" ? user.user_metadata?.company_name || "" : "");
+        setWorkEmail(role === "brand" ? user.email || "" : "");
         setPhoneNumber("");
         setCompanyWebsite("");
         setIndustry("");
@@ -77,14 +79,14 @@ const BrandProfileSetup = () => {
         setDescription("");
         setCity("");
         setState("");
-        setContactPersonName("");
+        setContactPersonName(role === "brand" ? user.user_metadata?.full_name || "" : "");
         setDesignation("");
         setLogoUrl("");
       }
     };
 
     fetchExistingProfile();
-  }, [user, activeBrandId, brands]);
+  }, [user?.id, activeBrandId, brands, newClient, role]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,12 +99,13 @@ const BrandProfileSetup = () => {
     }
 
     try {
-      // Get agency ID if it exists
-      const { data: agency } = await supabase
-        .from("agency_profiles")
-        .select("id")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      let agencyId: string | undefined;
+      if (role === "agency" && !isEditMode) {
+        const { data, error } = await supabase.from("agency_profiles")
+          .select("id").eq("user_id", user.id).single();
+        if (error) throw error;
+        agencyId = data.id;
+      }
 
       const profileData = {
         company_name: companyName,
@@ -118,7 +121,6 @@ const BrandProfileSetup = () => {
         contact_person_designation: designation,
         logo_url: logoUrl,
         profile_completed: true,
-        agency_id: agency?.id || null, // Link to agency if applicable
         updated_at: new Date().toISOString(),
       };
 
@@ -126,21 +128,23 @@ const BrandProfileSetup = () => {
         const { error } = await supabase
           .from("brand_profiles")
           .update(profileData)
-          .eq("id", activeBrandId);
+          .eq("id", activeBrandId).select("id").single();
 
         if (error) throw error;
         toast.success("Profile updated! 🎉");
       } else {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("brand_profiles")
-          .insert([{ ...profileData, user_id: user.id }]);
+          .insert({ ...profileData, user_id: user.id, agency_id: agencyId })
+          .select("id").single();
 
         if (error) throw error;
+        setActiveBrandId(data.id);
         toast.success("New brand workspace created! 🎉");
       }
 
       await fetchWorkspaces(); // Refresh workspace list
-      navigate("/company/dashboard");
+      navigate("/company/dashboard", { replace: true });
     } catch (error: any) {
       console.error("Profile setup error:", error);
       toast.error(error.message || "Failed to save profile");
@@ -207,6 +211,14 @@ const BrandProfileSetup = () => {
     "Delhi",
   ];
 
+  if (workspaceLoading) return <p className="p-8 text-center" role="status">Loading your profile…</p>;
+  if (workspaceError) return (
+    <div className="space-y-3 p-8 text-center" role="alert">
+      <p>We couldn’t load your brand profile.</p>
+      <Button onClick={() => void fetchWorkspaces()}>Try again</Button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-background py-8">
       <div className="container max-w-3xl mx-auto px-4">
@@ -219,7 +231,7 @@ const BrandProfileSetup = () => {
           <div className="text-center mb-8">
             <Building2 className="h-12 w-12 mx-auto text-primary mb-4" />
             <h1 className="text-3xl font-bold">
-              {isEditMode ? "Edit Brand Profile" : "Onboard New Client Brand"}
+              {isEditMode ? "Complete Brand Profile" : newClient ? "Add a Client Brand" : "Set Up Brand Profile"}
             </h1>
             <p className="text-muted-foreground mt-2">
               {isEditMode 

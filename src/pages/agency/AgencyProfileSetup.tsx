@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,13 +17,14 @@ const AgencyProfileSetup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const fetchAgencyProfile = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
-          navigate("/company/login");
+          navigate("/agency/login", { replace: true });
           return;
         }
 
@@ -37,6 +39,8 @@ const AgencyProfileSetup = () => {
           setAgencyName(profile.agency_name || "");
           setDescription(profile.description || "");
           setWebsite(profile.website || "");
+        } else {
+          setAgencyName(user.user_metadata?.agency_name || "");
         }
       } catch (error: any) {
         console.error("Error fetching agency profile:", error);
@@ -51,6 +55,7 @@ const AgencyProfileSetup = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agencyName.trim()) return;
     setIsLoading(true);
 
     try {
@@ -61,16 +66,18 @@ const AgencyProfileSetup = () => {
         .from("agency_profiles")
         .upsert({
           user_id: user.id,
-          agency_name: agencyName,
+          agency_name: agencyName.trim(),
+          profile_completed: true,
           description,
           website,
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id' });
+        }, { onConflict: 'user_id' }).select('id').single();
 
       if (error) throw error;
 
+      await queryClient.invalidateQueries({ queryKey: ["agencyProfileStatus", user.id] });
       toast.success("Profile saved successfully");
-      navigate("/agency/dashboard");
+      navigate("/agency/dashboard", { replace: true });
     } catch (error: any) {
       console.error("Error saving profile:", error);
       toast.error(error.message || "Failed to save profile");
@@ -163,14 +170,6 @@ const AgencyProfileSetup = () => {
                     <Save className="h-5 w-5" /> Save Profile
                   </span>
                 )}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate("/agency/dashboard")}
-                className="flex-1 border-white/10 bg-white/5 text-white hover:bg-white/10"
-              >
-                Skip for now
               </Button>
             </div>
           </form>

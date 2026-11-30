@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import { useEffect, memo, useMemo } from "react";
+import { memo } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 import MobileBottomNav from "@/components/influencer/MobileBottomNav";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
@@ -46,6 +46,7 @@ interface Campaign {
   }
 
 interface Application {
+  campaigns: Campaign | null;
   campaign_id: string;
   status: string;
   requested_payout: number | null;
@@ -53,10 +54,18 @@ interface Application {
   posted_link?: string[] | null;
 }
 
+const creatorActions: Record<string, { label: string; section: string }> = {
+  shortlisted: { label: "Review offer", section: "offer" },
+  admin_negotiated: { label: "Respond to offer", section: "offer" },
+  accepted: { label: "Review agreement or submit content", section: "next-action" },
+  content_rejected: { label: "Revise content", section: "content" },
+  product_sent: { label: "Review delivery", section: "next-action" },
+};
+const closedStatuses = new Set(["completed", "paid", "rejected", "not_shortlisted", "withdrawn"]);
+
 const MyCampaigns = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const {
     theme,
     themeKey,
@@ -65,18 +74,31 @@ const MyCampaigns = () => {
   } = useInfluencerTheme();
 
   // ⚡ REACT QUERY HOOKS - Automatic caching & refetching with real-time
-  const { data: profile, isLoading: profileLoading } = useInfluencerProfile(user?.id || '');
-  //@ts-ignore
-  const influencerId = profile?.id;
-  
-  // My campaigns - auto-refetches + real-time subscription built-in
-  const { data: applications = [], isLoading: applicationsLoading } = useMyCampaigns(influencerId || '') as { data: Application[]; isLoading: boolean };
+  const profileQuery = useInfluencerProfile(authLoading ? "" : user?.id ?? "");
+  const influencerId = profileQuery.data?.id ?? "";
+  const applicationsQuery = useMyCampaigns(influencerId);
+  const applications = (applicationsQuery.data ?? []) as Application[];
+  const needsAgreementStatus = applications.some(application => application.status === "accepted");
+  const agreements = useQuery({
+    queryKey: ["creator-agreement-status", influencerId],
+    enabled: !!influencerId && needsAgreementStatus,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("contracts")
+        .select("campaign_id, status").eq("influencer_id", influencerId);
+      if (error) throw error;
+      return data;
+    },
+  });
 
-  const loading = authLoading || profileLoading || applicationsLoading || (!!user && !profile);
+  const getCreatorAction = (application: Application) => {
+    if (application.status !== "accepted" || !agreements.data) return creatorActions[application.status];
+    const agreement = agreements.data.find(row => row.campaign_id === application.campaign_id);
+    return agreement && agreement.status !== "signed"
+      ? { label: "Sign agreement", section: "agreement" }
+      : { label: "Submit content", section: "content" };
+  };
 
-  // Get campaign IDs
-  //@ts-ignore
-  const campaignIds = useMemo(() => applications.map((a) => a.campaign_id), [applications]);
+  const loading = authLoading || profileQuery.isLoading || applicationsQuery.isLoading;
 
   const getStatusInfo = (status: string) => {
     const isLight = themeKey === 'light';
@@ -139,6 +161,7 @@ const MyCampaigns = () => {
         icon: XCircle,
         bg: "bg-rose-500/10",
       },
+      paid: { label: "Paid", color: "text-emerald-600", icon: CheckCircle2, bg: "bg-emerald-500/10" },
       completed: {
         label: "Completed",
         color: isLight ? "text-blue-700" : "text-blue-700",
@@ -157,24 +180,12 @@ const MyCampaigns = () => {
     );
   };
 
-  // Get campaigns from the joined application data
-  const campaignsWithDetails = useMemo(() => {
-    return (applications as any[]).map(app => app.campaigns).filter(Boolean);
-  }, [applications]);
-
-  if (loading) {
-    return (
-      <div 
-        className="min-h-screen flex items-center justify-center transition-colors duration-500"
-        style={{ background: theme.background }}
-      >
-        <div className="flex flex-col items-center gap-6">
-          <div className="animate-spin rounded-full h-14 w-14 border-t-2 border-b-2 border-primary" />
-          <p className={`text-sm font-black tracking-widest uppercase opacity-50 ${themeKey === 'dark' ? 'text-white' : 'text-gray-900'}`}>Loading applications...</p>
-        </div>
-      </div>
-    );
-  }
+  const applicationsWithDetails = applications.filter(application => application.campaigns);
+  const groups = [
+    { name: "Needs your action", apps: applicationsWithDetails.filter(app => creatorActions[app.status]) },
+    { name: "Waiting on brand", apps: applicationsWithDetails.filter(app => !creatorActions[app.status] && !closedStatuses.has(app.status)) },
+    { name: "Completed and closed", apps: applicationsWithDetails.filter(app => closedStatuses.has(app.status)) },
+  ];
 
   return (
     <div 
@@ -203,7 +214,15 @@ const MyCampaigns = () => {
         </div>
 
         {/* LOADING STATE */}
-        {loading ? (
+        {profileQuery.isError || applicationsQuery.isError ? (
+          <div className="space-y-3 py-10 text-center" role="alert">
+            <p className={theme.text}>We couldn’t load your applications.</p>
+            <Button disabled={profileQuery.isFetching || applicationsQuery.isFetching} onClick={() => {
+              if (profileQuery.isError) void profileQuery.refetch();
+              if (applicationsQuery.isError) void applicationsQuery.refetch();
+            }}>Try again</Button>
+          </div>
+        ) : loading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
             {[1, 2, 3, 4].map((i) => (
               <CampaignCardSkeleton key={i} theme={theme} />
@@ -212,7 +231,7 @@ const MyCampaigns = () => {
         ) : (
           <>
             {/* CAMPAIGNS GRID */}
-            {campaignsWithDetails.length === 0 ? (
+            {applicationsWithDetails.length === 0 ? (
               <div className={`${theme.card} ${theme.radius} p-12 text-center shadow-xl border border-white/5`}>
                 <p className={`${theme.muted} font-medium`}>
                   You haven't applied to any campaigns yet.
@@ -225,13 +244,15 @@ const MyCampaigns = () => {
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-                {campaignsWithDetails.map((campaign: Campaign, index) => {
-                  const application = applications.find(
-                    //@ts-ignore
-                    (a) => a.campaign_id === campaign.id,
-                  );
-                  if (!application) return null;
+              <div className="space-y-8">
+                {groups.filter(group => group.apps.length).map(group => (
+                  <section key={group.name} className="space-y-3">
+                    <h3 className={"text-lg font-semibold " + theme.text}>{group.name}</h3>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+                      {group.apps.map((application, index) => {
+                        const campaign = application.campaigns!;
+                        const action = getCreatorAction(application);
+                        const href = "/dashboard/campaigns/my/" + campaign.id + (action ? "#" + action.section : "");
 
                   const statusInfo = getStatusInfo(application.status);
                   const StatusIcon = statusInfo.icon;
@@ -243,10 +264,6 @@ const MyCampaigns = () => {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.1 }}
                       whileHover={{ y: -4 }}
-                      onClick={() =>
-                        navigate(`/dashboard/campaigns/my/${campaign.id}`)
-                      }
-                      className="cursor-pointer"
                     >
                       <Card
                         className={`${theme.card} ${theme.radius} overflow-hidden transition-all duration-500 hover:shadow-2xl ${themeKey === 'light' ? 'hover:shadow-blue-500/10' : 'hover:shadow-blue-500/10'} border border-white/5 group`}
@@ -331,7 +348,7 @@ const MyCampaigns = () => {
 
                           {/* Niches */}
                           <div className="flex flex-wrap gap-2">
-                            {campaign.niches.slice(0, 3).map((niche) => (
+                            {campaign.niches?.slice(0, 3).map((niche) => (
                               <span
                                 key={niche}
                                 className={`px-2 py-1 rounded-lg bg-white/10 text-xs ${theme.muted}`}
@@ -339,7 +356,7 @@ const MyCampaigns = () => {
                                 {niche}
                               </span>
                             ))}
-                            {campaign.niches.length > 3 && (
+                            {(campaign.niches?.length ?? 0) > 3 && (
                               <span
                                 className={`px-2 py-1 rounded-lg bg-white/10 text-xs ${theme.muted}`}
                               >
@@ -350,18 +367,21 @@ const MyCampaigns = () => {
 
                            {/* Click to view */}
                            <div className={`pt-4 border-t ${themeKey === 'dark' ? 'border-white/5' : 'border-black/5'}`}>
-                            <p
+                            <Link to={href}
                               className={`text-xs font-black uppercase tracking-widest ${themeKey === 'dark' ? 'text-primary' : 'text-primary'} flex items-center gap-2 group-hover:gap-3 transition-all`}
                             >
-                              View Campaign Details
+                              {action?.label ?? "View campaign"}
                               <ArrowRight className="h-3 w-3" />
-                            </p>
+                            </Link>
                           </div>
                         </CardContent>
                       </Card>
                     </motion.div>
                   );
-                })}
+                      })}
+                    </div>
+                  </section>
+                ))}
               </div>
             )}
           </>

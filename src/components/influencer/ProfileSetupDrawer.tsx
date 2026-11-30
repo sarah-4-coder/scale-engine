@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ interface ProfileSetupDrawerProps {
 }
 
 const ProfileSetupDrawer = ({ open, onOpenChange, profile, onProfileUpdate }: ProfileSetupDrawerProps) => {
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [niches, setNiches] = useState<string[]>([]);
   const [availableNiches, setAvailableNiches] = useState<any[]>([]);
@@ -65,17 +67,18 @@ const ProfileSetupDrawer = ({ open, onOpenChange, profile, onProfileUpdate }: Pr
 
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('influencer_profiles')
         .update({
           ...formData,
           niches,
           profile_completed: true // Mark as completed when saved from here
         })
-        .eq('id', profile.id);
+        .eq('id', profile.id).select('user_id').single();
 
       if (error) throw error;
 
+      await queryClient.invalidateQueries({ queryKey: ["profileStatus", data.user_id] });
       toast.success("Profile updated!");
       onProfileUpdate();
       onOpenChange(false);

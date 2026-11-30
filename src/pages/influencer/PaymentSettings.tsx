@@ -1,3 +1,4 @@
+import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,11 +31,7 @@ const PaymentSettings = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data: profile } = await supabase
-        .from('influencer_profiles')
-        .select('upi_id, bank_name, account_number, ifsc_code, bank_account_name, razorpay_account_id')
-        .eq('user_id', user.id)
-        .single();
+      const [profile] = await readCreatorPayoutDetails({ userId: user.id });
 
       if (profile) {
         setUpiId(profile.upi_id || "");
@@ -44,39 +41,54 @@ const PaymentSettings = () => {
         setBankAccountName(profile.bank_account_name || "");
         setRazorpayId(profile.razorpay_account_id || null);
         
-        if (profile.bank_name || profile.account_number) {
+        if (!profile.upi_id && (profile.bank_name || profile.account_number)) {
             setActiveTab("bank");
         }
       }
     };
 
-    fetchPaymentDetails();
+    void fetchPaymentDetails().catch(() => toast.error("Couldn’t load payout details."));
   }, []);
 
   const handleSave = async () => {
-    setIsLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const payload: any = {
-      upi_id: activeTab === "upi" ? upiId : null,
-      bank_name: activeTab === "bank" ? bankName : null,
-      account_number: activeTab === "bank" ? accountNumber : null,
-      ifsc_code: activeTab === "bank" ? ifscCode : null,
-      bank_account_name: activeTab === "bank" ? bankAccountName : null,
-    };
-
-    const { error } = await supabase
-      .from("influencer_profiles")
-      .update(payload)
-      .eq("user_id", user.id);
-
-    if (error) {
-      toast.error("Failed to update payment settings");
-    } else {
-      toast.success("Payment settings updated successfully! 🎉");
+    if (isLoading) return;
+    const upi = upiId.trim();
+    const account = accountNumber.trim();
+    const ifsc = ifscCode.trim().toUpperCase();
+    if (activeTab === "upi" && !/^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(upi)) {
+      toast.error("Enter a valid UPI ID.");
+      return;
     }
-    setIsLoading(false);
+    if (activeTab === "bank" && (!bankName.trim() || !bankAccountName.trim() ||
+      !/^\d{6,18}$/.test(account) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc))) {
+      toast.error("Check the account holder, bank name, account number, and IFSC.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) throw new Error("Please sign in again to update payout details.");
+
+      const payload = activeTab === "upi"
+        ? { upi_id: upi }
+        : {
+            bank_name: bankName.trim(),
+            account_number: account,
+            bank_account_number: account,
+            ifsc_code: ifsc,
+            bank_ifsc_code: ifsc,
+            bank_account_name: bankAccountName.trim(),
+          };
+      const { error } = await supabase.from("influencer_profiles")
+        .update(payload).eq("user_id", user.id).select("id").single();
+      if (error) throw new Error("We couldn’t save your payout details. Please try again.");
+      toast.success("Payout details saved.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t save your payout details.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -85,6 +97,7 @@ const PaymentSettings = () => {
       <InfluencerNavbar currentTheme={themeKey} onThemeChange={setTheme} />
       
       <main className="relative z-10 container mx-auto px-4 py-8 max-w-2xl">
+        <p className={"mb-3 text-sm " + theme.muted}>If you save both methods, UPI is used for platform payouts.</p>
         <Button 
           variant="ghost" 
           onClick={() => navigate("/dashboard")}

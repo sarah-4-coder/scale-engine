@@ -1,91 +1,72 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import { createContext, ReactNode, useCallback, useContext, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { Tables } from "@/integrations/supabase/types";
+import { useAuth } from "@/hooks/useAuth";
+
+type Brand = Tables<"brand_profiles">;
+const emptyBrands: Brand[] = [];
 
 interface WorkspaceContextType {
   activeBrandId: string | null;
   setActiveBrandId: (id: string | null) => void;
-  brands: any[];
+  brands: Brand[];
   isLoading: boolean;
   isAgency: boolean;
+  error: Error | null;
   fetchWorkspaces: () => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefined);
 
-export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeBrandId, setActiveBrandId] = useState<string | null>(null);
-  const [brands, setBrands] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isAgency, setIsAgency] = useState(false);
+export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
+  const { user, role, loading } = useAuth();
+  const userId = user?.id;
+  const isAgency = role === "agency";
+  const storageKey = userId ? "active_brand_id:" + userId : null;
+  const [selection, setSelection] = useState<{ key: string; id: string | null }>();
+  const { data: brands = emptyBrands, isLoading, error, refetch } = useQuery({
+    queryKey: ["workspaces", userId, role],
+    enabled: !loading && !!userId && (isAgency || role === "brand"),
+    queryFn: async () => {
+      if (!userId) return emptyBrands;
 
-  const fetchWorkspaces = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // 1. Check if user has agency role
-      const { data: roleData } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id);
-
-      const agencyStatus = roleData && roleData.length > 0 && (roleData[0] as any).role === 'agency';
-      setIsAgency(!!agencyStatus);
-
-      // 2. Fetch brands
-      let fetchedBrands: any[] = [];
-      if (agencyStatus) {
-        // If agency, fetch brands they manage
-        const { data: agencyProfile } = await supabase
-          .from('agency_profiles')
-          .select('id')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        if (agencyProfile) {
-          const { data: agencyBrands } = await supabase
-            .from('brand_profiles')
-            .select('*')
-            .eq('agency_id', (agencyProfile as any).id);
-          fetchedBrands = agencyBrands || [];
-        }
-      } else {
-        // If brand, fetch their own brand
-        const { data: ownBrand } = await supabase
-          .from('brand_profiles')
-          .select('*')
-          .eq('user_id', user.id);
-        fetchedBrands = ownBrand || [];
+      let agencyId: string | undefined;
+      if (isAgency) {
+        const { data, error } = await supabase.from("agency_profiles")
+          .select("id").eq("user_id", userId).maybeSingle();
+        if (error) throw error;
+        if (!data) return emptyBrands;
+        agencyId = data.id;
       }
 
-      setBrands(fetchedBrands);
+      const query = supabase.from("brand_profiles").select("*");
+      const { data, error } = await (agencyId ? query.eq("agency_id", agencyId) : query.eq("user_id", userId))
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return data ?? emptyBrands;
+    },
+  });
 
-      // 3. Set default active brand if none selected
-      if (fetchedBrands.length > 0 && !activeBrandId) {
-        const storedBrandId = localStorage.getItem("active_brand_id");
-        const isValidStoredId = fetchedBrands.some(b => b.id === storedBrandId);
-        setActiveBrandId(isValidStoredId ? storedBrandId : fetchedBrands[0].id);
-      }
-    } catch (error) {
-      console.error("Error fetching workspaces:", error);
-    } finally {
-      setIsLoading(false);
-    }
+  const selectedId = selection?.key === storageKey ? selection?.id : null;
+  const savedId = storageKey ? localStorage.getItem(storageKey) ?? localStorage.getItem("active_brand_id") : null;
+  const activeBrandId = brands.find(brand => brand.id === selectedId)?.id
+    ?? brands.find(brand => brand.id === savedId)?.id ?? brands[0]?.id ?? null;
+
+  const setActiveBrandId = (id: string | null) => {
+    if (!storageKey) return;
+    setSelection({ key: storageKey, id });
+    if (id) localStorage.setItem(storageKey, id);
+    else localStorage.removeItem(storageKey);
   };
 
-  useEffect(() => {
-    fetchWorkspaces();
-  }, []);
-
-  // Persist active brand selection
-  useEffect(() => {
-    if (activeBrandId) {
-      localStorage.setItem("active_brand_id", activeBrandId);
-    }
-  }, [activeBrandId]);
+  const fetchWorkspaces = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   return (
-    <WorkspaceContext.Provider value={{ activeBrandId, setActiveBrandId, brands, isLoading, isAgency, fetchWorkspaces }}>
+    <WorkspaceContext.Provider value={{ activeBrandId, setActiveBrandId, brands, isAgency,
+      isLoading: loading || isLoading, error, fetchWorkspaces }}>
       {children}
     </WorkspaceContext.Provider>
   );
@@ -93,8 +74,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
 export const useWorkspace = () => {
   const context = useContext(WorkspaceContext);
-  if (context === undefined) {
-    throw new Error("useWorkspace must be used within a WorkspaceProvider");
-  }
+  if (!context) throw new Error("useWorkspace must be used within a WorkspaceProvider");
   return context;
 };

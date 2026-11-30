@@ -1,3 +1,4 @@
+import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -35,23 +36,18 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
   const loadProfileData = async () => {
     setFetching(true);
     try {
-      const { data, error } = await supabase
-        .from('influencer_profiles')
-        .select('upi_id, bank_account_name, bank_account_number, bank_ifsc_code')
-        .eq('id', profileId)
-        .maybeSingle();
+      const [data] = await readCreatorPayoutDetails({ creatorIds: [profileId] });
 
-      if (error) throw error;
       if (data) {
         setFormData({
           upi_id: data.upi_id || "",
           account_holder_name: data.bank_account_name || "",
-          account_number: data.bank_account_number || "",
-          ifsc_code: data.bank_ifsc_code || ""
+          account_number: data.account_number || "",
+          ifsc_code: data.ifsc_code || ""
         });
         // Set default tab based on what's available
         if (data.upi_id) setPayoutMethod("upi");
-        else if (data.bank_account_number) setPayoutMethod("bank");
+        else if (data.account_number) setPayoutMethod("bank");
       }
     } catch (err) {
       console.error("Error loading bank details:", err);
@@ -82,8 +78,10 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
         updateData.upi_id = formData.upi_id;
       } else {
         updateData.bank_account_name = formData.account_holder_name;
-        updateData.bank_account_number = formData.account_number;
-        updateData.bank_ifsc_code = formData.ifsc_code;
+        updateData.account_number = formData.account_number.trim();
+        updateData.bank_account_number = updateData.account_number;
+        updateData.ifsc_code = formData.ifsc_code.trim().toUpperCase();
+        updateData.bank_ifsc_code = updateData.ifsc_code;
       }
 
       const { error } = await supabase

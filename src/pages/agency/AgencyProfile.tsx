@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -16,13 +17,14 @@ const AgencyProfile = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const fetchAgencyProfile = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
-          navigate("/company/login");
+          navigate("/agency/login", { replace: true });
           return;
         }
 
@@ -51,6 +53,7 @@ const AgencyProfile = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agencyName.trim()) return;
     setIsLoading(true);
 
     try {
@@ -61,14 +64,16 @@ const AgencyProfile = () => {
         .from("agency_profiles")
         .upsert({
           user_id: user.id,
-          agency_name: agencyName,
+          agency_name: agencyName.trim(),
+          profile_completed: true,
           description,
           website,
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id' });
+        }, { onConflict: 'user_id' }).select('id').single();
 
       if (error) throw error;
 
+      await queryClient.invalidateQueries({ queryKey: ["agencyProfileStatus", user.id] });
       toast.success("Agency profile updated successfully");
     } catch (error: any) {
       console.error("Error saving profile:", error);

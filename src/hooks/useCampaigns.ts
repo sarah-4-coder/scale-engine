@@ -17,9 +17,10 @@ import { useEffect } from 'react';
 // CAMPAIGNS
 // ============================================
 
-export const useCampaigns = () => {
+export const useCampaigns = (userId?: string) => {
   return useQuery({
-    queryKey: ['campaigns'],
+    queryKey: ['campaigns', userId],
+    enabled: userId !== '',
     queryFn: async () => {
       const { data, error } = await supabase
         .from('campaigns')
@@ -90,9 +91,9 @@ export const useInfluencerProfile = (userId: string) => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('influencer_profiles')
-        .select('id, user_id, instagram_handle, full_name, profile_image_url, bio, followers_count, niches, is_blocked, city, state, upi_id, bank_name, account_number, ifsc_code, razorpay_account_id, profile_completed')
+        .select('id, user_id, instagram_handle, full_name, profile_image_url, bio, followers_count, niches, is_blocked, city, state, profile_completed')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
       
       if (error) throw error;
       return data;
@@ -258,68 +259,71 @@ export const useCampaignApplication = (campaignId: string, influencerId: string)
 
 export const useDashboardStats = (userId: string) => {
   const queryClient = useQueryClient();
-  const { data: profile } = useUserProfile(userId);
   const { data: influencer } = useInfluencerProfile(userId);
-  
+
   const query = useQuery({
-    //@ts-ignore
-    queryKey: ['dashboard-stats', (influencer as any)?.id],
+    queryKey: ['dashboard-stats', influencer?.id],
     queryFn: async () => {
-      if (!influencer || (influencer as any).error) {
-        console.error('Error fetching influencer for stats:', (influencer as any).error);
-        return {
-          fullName: profile?.full_name || 'Creator',
-          followers: 0,
-          avgEngagementRate: 0,
-          avgReach: 0,
-          activeCampaigns: 0,
-          earnings: 0,
-          recentCampaigns: [],
-        };
+      if (!influencer) throw new Error('Creator profile is unavailable');
+
+      const [applications, transactions] = await Promise.all([
+        supabase.from('campaign_influencers')
+          .select('id, status, final_payout, net_payout, funding_status, campaigns(name, type)')
+          .eq('influencer_id', influencer.id)
+          .order('created_at', { ascending: false }),
+        supabase.from('transactions')
+          .select('contract_id, amount')
+          .eq('influencer_id', influencer.id)
+          .eq('type', 'influencer_payout')
+          .eq('status', 'completed')
+          .order('created_at', { ascending: false }),
+      ]);
+      if (applications.error) throw applications.error;
+      if (transactions.error) throw transactions.error;
+
+      const relations = applications.data ?? [];
+      const ledgerAmounts = new Map<string, number>();
+      for (const entry of transactions.data ?? []) {
+        if (entry.contract_id && !ledgerAmounts.has(entry.contract_id)) {
+          ledgerAmounts.set(entry.contract_id, entry.amount);
+        }
+      }
+      let earnings = 0;
+      let awaitingPayout = 0;
+      let agreedPayout = 0;
+      let activeCampaigns = 0;
+      for (const application of relations) {
+        const isActive = ['accepted', 'content_posted', 'content_rejected', 'product_sent', 'funded'].includes(application.status);
+        if (isActive) activeCampaigns++;
+        if (application.campaigns?.type === 'barter') continue;
+
+        const ledgerAmount = ledgerAmounts.get(application.id);
+        if (ledgerAmount !== undefined) {
+          earnings += application.net_payout ?? ledgerAmount;
+        } else if (application.status === 'paid' || application.funding_status === 'settled') {
+          earnings += application.net_payout ?? 0;
+        } else if (application.status === 'completed') {
+          awaitingPayout += application.net_payout ?? application.final_payout ?? 0;
+        } else if (isActive) {
+          agreedPayout += application.final_payout ?? 0;
+        }
       }
 
-      const influencerId = (influencer as any).id;
-
-      // Parallel queries for dashboard data
-      const [relationsResult, campaignsResult] = await Promise.all([
-        supabase
-          .from('campaign_influencers')
-          .select('campaign_id, status, final_payout, created_at')
-          .eq('influencer_id', influencerId ?? '')
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('campaigns')
-          .select('id, name'),
-      ]);
-
-      if (relationsResult.error) throw relationsResult.error;
-      if (campaignsResult.error) throw campaignsResult.error;
-
-      const relations = (relationsResult.data || []) as Array<{ campaign_id: string; status: string; final_payout: number | null; created_at: string }>;
-      const campaigns = (campaignsResult.data || []) as Array<{ id: string; name: string }>;
-
-      // Calculate stats
-      const activeCampaigns = relations.filter(r => r.status === 'accepted').length;
-      const earnings = relations.reduce((sum, r) => sum + (r.final_payout || 0), 0);
-      const recentCampaigns = relations.slice(0, 3).map(r => {
-        const campaign = campaigns.find(c => c.id === r.campaign_id);
-        const status = r.status === 'accepted' ? 'Active' :
-                      r.status === 'completed' ? 'Completed' : 'Pending';
-        return {
-          name: campaign?.name || 'Campaign',
-          status: status as 'Active' | 'Completed' | 'Pending',
-        };
-      });
-
       return {
-        influencerId,
-        fullName: profile?.full_name || 'Creator',
-        followers: (influencer as any).followers_count,
+        influencerId: influencer.id,
+        fullName: influencer.full_name || 'Creator',
+        followers: influencer.followers_count,
         avgEngagementRate: 0,
         avgReach: 0,
         activeCampaigns,
         earnings,
-        recentCampaigns,
+        awaitingPayout,
+        agreedPayout,
+        recentCampaigns: relations.slice(0, 3).map(application => ({
+          name: application.campaigns?.name || 'Campaign',
+          status: (['completed', 'paid'].includes(application.status) ? 'Completed'
+            : application.status === 'accepted' ? 'Active' : 'Pending') as 'Active' | 'Completed' | 'Pending',
+        })),
       };
     },
     staleTime: 2 * 60 * 1000, // Cache for 2 minutes
@@ -384,6 +388,7 @@ export const useApplyToCampaign = () => {
         campaign_id: campaignId,
         influencer_id: influencerId,
         status: 'applied',
+        source: 'direct_apply',
         negotiation_requested: negotiationRequested ?? false
       };
       
@@ -405,29 +410,34 @@ export const useApplyToCampaign = () => {
       queryClient.invalidateQueries({ queryKey: ['my-campaigns', variables.influencerId] });
       toast.success('Applied successfully! Check My Campaigns to track progress.');
     },
-    onError: () => {
-      toast.error('Already applied or not allowed');
+    onError: (error) => {
+      const code = (error as { code?: string }).code;
+      toast.error(code === '23505' ? 'You already applied to this campaign.'
+        : code === '42501' ? 'You can’t apply to this campaign with your current profile.'
+        : 'We couldn’t submit your application. Please try again.');
     },
   });
 };
 
-export const usePayoutTransaction = (contractId: string) => {
+export const usePayoutTransaction = (applicationId: string) => {
   return useQuery({
-    queryKey: ['payout-transaction', contractId],
+    queryKey: ['payout-transaction', applicationId],
     queryFn: async () => {
-      if (!contractId) return null;
+      if (!applicationId) return null;
       const { data, error } = await supabase
         .from('transactions')
-        .select('*')
-        .eq('contract_id', contractId)
+        .select('amount, created_at')
+        .eq('contract_id', applicationId)
         .eq('type', 'influencer_payout')
+        .eq('status', 'completed')
         .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       
       if (error) throw error;
       return data;
     },
-    enabled: !!contractId,
+    enabled: !!applicationId,
     staleTime: 30 * 1000,
   });
 };

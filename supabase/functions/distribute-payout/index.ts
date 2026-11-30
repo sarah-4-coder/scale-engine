@@ -11,11 +11,23 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  if (Deno.env.get('ENABLE_RAZORPAY') !== 'true' || !Deno.env.get('RAZORPAY_KEY_ID')?.startsWith('rzp_live_')) {
+    return Response.json({ error: 'Online payments are unavailable' }, { status: 503, headers: corsHeaders });
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
+
+    const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+    if (!token) return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+    const { data: admin, error: adminError } = await supabase.from('user_roles').select('role')
+      .eq('user_id', user.id).eq('role', 'admin').maybeSingle();
+    if (adminError || !admin) return Response.json({ error: 'Forbidden' }, { status: 403, headers: corsHeaders });
 
     const { contractId, batchIds } = await req.json();
 

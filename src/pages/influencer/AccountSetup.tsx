@@ -1,4 +1,5 @@
 import { useState, useEffect, memo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackgrou
 const AccountSetup = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { theme, themeKey } = useInfluencerTheme();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +57,7 @@ const AccountSetup = () => {
 
       const { data: profileData } = await supabase
         .from("influencer_profiles")
-        .select("*")
+        .select("id, profile_completed, city, state, bio, instagram_handle, niches, profile_image_url")
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -145,12 +147,13 @@ const AccountSetup = () => {
           profile_image_url: imageUrl || profile?.profile_image_url,
           profile_completed: true
         } as any)
-        .eq("user_id", user.id);
+        .eq("user_id", user.id).select("id").single();
 
       if (profileError) throw profileError;
 
       toast.success("Profile completed! Welcome aboard.");
-      navigate("/dashboard");
+      await queryClient.invalidateQueries({ queryKey: ["profileStatus", user.id] });
+      navigate("/dashboard", { replace: true });
     } catch (error: any) {
       console.error("Setup error:", error);
       toast.error(error.message || "Failed to complete setup");

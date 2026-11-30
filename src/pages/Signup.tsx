@@ -53,14 +53,16 @@ const Signup = () => {
       return;
     }
 
-    const { error } = await signUp(email, password, fullName);
+    const { error, needsConfirmation } = await signUp(email, password, fullName);
 
     if (error) {
       toast.error(error.message || "Failed to sign up");
       setIsLoading(false);
     } else {
-      toast.success("🎉 Account created!");
-      handleRedirect();
+      if (needsConfirmation) {
+        toast.success("Check your email to confirm your account, then sign in.");
+        navigate("/login", { replace: true });
+      }
     }
   };
 

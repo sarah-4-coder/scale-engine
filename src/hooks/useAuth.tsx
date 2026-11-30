@@ -10,7 +10,7 @@ interface AuthContextType {
   session: Session | null;
   role: AppRole | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null; needsConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signInWithOtp: (phone: string, invitedVia?: string) => Promise<{ error: Error | null }>;
   verifyOtp: (phone: string, token: string) => Promise<{ error: Error | null }>;
@@ -58,51 +58,55 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        // Use setTimeout to avoid potential race conditions with the trigger
-        setTimeout(async () => {
-          const userRole = await fetchUserRole(session.user.id);
-          setRole(userRole);
-          setLoading(false);
-        }, 100);
-      } else {
+    let currentUserId: string | undefined;
+    let revision = 0;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      const nextUser = nextSession?.user ?? null;
+      setSession(nextSession);
+      setUser(nextUser);
+      if (!nextUser) {
+        currentUserId = undefined;
+        revision++;
         setRole(null);
         setLoading(false);
+        return;
       }
+      if (currentUserId === nextUser.id) return;
+
+      currentUserId = nextUser.id;
+      const request = ++revision;
+      setRole(null);
+      setLoading(true);
+      // Run the database request after the Supabase auth callback releases its lock.
+      setTimeout(async () => {
+        if (!active || request !== revision) return;
+        const resolvedRole = await fetchUserRole(nextUser.id);
+        if (!active || request !== revision) return;
+        setRole(resolvedRole);
+        setLoading(false);
+      }, 0);
     });
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        const userRole = await fetchUserRole(session.user.id);
-        setRole(userRole);
-      }
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string, fullName: string) => {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: window.location.origin + "/login",
         data: {
           full_name: fullName,
         },
       },
     });
-    return { error };
+    return { error, needsConfirmation: !data.session };
   };
 
   const signIn = async (email: string, password: string) => {

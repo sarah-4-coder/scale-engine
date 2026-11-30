@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
+import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { memo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -112,7 +113,7 @@ const InfluencerDashboard = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("influencer_profiles")
-        .select("*")
+        .select("id, custom_data, email, full_name, followers_count, instagram_handle, is_blocked, niches, phone_number, profile_completed, profile_image_url")
         .eq("user_id", user?.id)
         .maybeSingle();
 
@@ -126,12 +127,12 @@ const InfluencerDashboard = () => {
   const fullName = stats?.fullName || profile?.full_name || "Creator";
   const followers = stats?.followers || profile?.followers_count;
   const activeCampaigns = stats?.activeCampaigns || 0;
-  const earnings = stats?.earnings || 0;
+  const formatPayout = (amount?: number) => amount == null ? "—" : "₹" + amount.toLocaleString("en-IN");
   const recentCampaigns = stats?.recentCampaigns || [];
 
   // Check modals when profile loads
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || !user) return;
     
     // One-time prompt for email if missing
     if (!profile.email && !sessionStorage.getItem('dismissed_email_prompt')) {
@@ -140,7 +141,13 @@ const InfluencerDashboard = () => {
 
     // Check for completed campaigns without payout details
     const checkPayouts = async () => {
-      const hasPayoutDetails = !!profile.upi_id || (!!profile.bank_account_number && !!profile.bank_ifsc_code);
+      let payout;
+      try {
+        [payout] = await readCreatorPayoutDetails({ userId: user.id });
+      } catch {
+        return;
+      }
+      const hasPayoutDetails = !!payout?.upi_id || (!!payout?.account_number && !!payout?.ifsc_code);
       if (!hasPayoutDetails) {
         const { count } = await supabase
           .from('campaign_influencers')
@@ -204,26 +211,26 @@ const InfluencerDashboard = () => {
       note: "Currently running",
     },
     {
-      title: "Potential Reach",
-      value: stats?.avgReach ? stats.avgReach.toLocaleString() : (followers ? followers.toLocaleString() : "—"),
-      icon: TrendingUp,
-      note: "Avg. reach per post",
-    },
-    {
-      title: "Engagement",
-      value: stats?.avgEngagementRate ? `${stats.avgEngagementRate}%` : "Soon",
-      icon: BarChart3,
-      note: "Creator health score",
-    },
-    {
-      title: "Earnings",
-      value: `₹${earnings}`,
+      title: "Paid",
+      value: formatPayout(stats?.earnings),
       icon: DollarSign,
-      note: "Lifetime earnings",
+      note: "Recorded payouts",
+    },
+    {
+      title: "Awaiting payout",
+      value: formatPayout(stats?.awaitingPayout),
+      icon: DollarSign,
+      note: "Completed campaigns",
+    },
+    {
+      title: "Agreed",
+      value: formatPayout(stats?.agreedPayout),
+      icon: DollarSign,
+      note: "Active campaigns",
     },
   ];
 
-  if (themeLoading || checkingBlockStatus || (isLoading && !stats)) {
+  if (themeLoading || checkingBlockStatus) {
     return (
       <div
         className="min-h-screen flex items-center justify-center transition-colors duration-500"

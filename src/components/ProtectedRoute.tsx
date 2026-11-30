@@ -69,7 +69,9 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    const loginPath = allowedRoles?.includes("brand") ? "/company/login"
+      : allowedRoles?.includes("agency") ? "/agency/login" : "/login";
+    return <Navigate to={loginPath} replace />;
   }
 
   if (allowedRoles && role && !allowedRoles.includes(role)) {

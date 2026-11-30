@@ -1,46 +1,23 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 
 const BrandProfileCompletionGuard = ({ children }: { children: ReactNode }) => {
-  const { user, role } = useAuth();
-  const { brands, activeBrandId, isLoading: workspaceLoading } = useWorkspace();
-  const [checking, setChecking] = useState(true);
-  const [completed, setCompleted] = useState<boolean | null>(null);
+  const { brands, activeBrandId, isAgency, isLoading, error, fetchWorkspaces } = useWorkspace();
 
-  useEffect(() => {
-    if (!workspaceLoading) {
-      if (!user || role !== 'brand') {
-        setCompleted(true);
-      } else if (brands.length === 0) {
-        setCompleted(false);
-      } else if (activeBrandId) {
-        const activeBrand = brands.find(b => b.id === activeBrandId);
-        setCompleted(activeBrand?.profile_completed === true);
-      } else {
-        // Brands exist but none active? Usually initializeWorkspace handles this, 
-        // but let's be safe.
-        setCompleted(true);
-      }
-      setChecking(false);
-    }
-  }, [user, role, brands, activeBrandId, workspaceLoading]);
-
-  if (checking) {
+  if (isLoading) return <p className="p-8 text-center" role="status">Loading workspaces…</p>;
+  if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-primary" />
+      <div className="space-y-3 p-8 text-center" role="alert">
+        <p>We couldn’t load your workspaces.</p>
+        <button className="underline" onClick={() => void fetchWorkspaces()}>Try again</button>
       </div>
     );
   }
-
-  if (completed === false) {
-    return <Navigate to="/company/profile" replace />;
+  if (!isAgency && !brands.find(brand => brand.id === activeBrandId)?.profile_completed) {
+    return <Navigate to="/company/profile-setup" replace />;
   }
-
+  if (isAgency && !activeBrandId) return <Navigate to="/agency/dashboard" replace />;
   return <>{children}</>;
 };
 

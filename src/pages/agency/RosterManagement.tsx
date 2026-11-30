@@ -1,3 +1,4 @@
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,7 +23,6 @@ import {
   Clock,
   ExternalLink,
   MessageSquare,
-  PhoneCall
 } from "lucide-react";
 import { useRosterStore } from "@/store/useRosterStore";
 import * as security from "@/utils/rosterSecurity";
@@ -133,6 +133,7 @@ const OPTIONAL_FIELDS: CRMField[] = [
 
 const RosterManagement = () => {
   const { user } = useAuth();
+  const { brands, activeBrandId } = useWorkspace();
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState<Step>('view');
   const { 
@@ -174,7 +175,6 @@ const RosterManagement = () => {
   const [availableGenders, setAvailableGenders] = useState<string[]>([]);
   const [showBulkActions, setShowBulkActions] = useState(false);
   const [showBulkWhatsAppDialog, setShowBulkWhatsAppDialog] = useState(false);
-  const [showBulkAICallDialog, setShowBulkAICallDialog] = useState(false);
   const [showBulkPushDialog, setShowBulkPushDialog] = useState(false);
   const [targetCampaignId, setTargetCampaignId] = useState("");
   const [slotWarning, setSlotWarning] = useState<string | null>(null);
@@ -208,15 +208,21 @@ const RosterManagement = () => {
     init();
   }, [user]);
 
-  const fetchCampaigns = async () => {
-    if (!profileId || userRole !== 'agency') return;
-    const { data } = await supabase.from('campaigns').select('id, name').eq('status', 'active');
-    if (data) setCampaigns(data);
-  };
-
   useEffect(() => {
-    if (profileId) fetchCampaigns();
-  }, [profileId]);
+    let active = true;
+    setCampaigns([]);
+    const brandIds = userRole === "brand" ? (activeBrandId ? [activeBrandId] : []) : brands.map(brand => brand.id);
+    if (profileId && brandIds.length) {
+      void (async () => {
+        const { data, error } = await supabase.from("campaigns").select("id, name, slug")
+          .eq("status", "active").in("brand_id", brandIds).order("name");
+        if (!active) return;
+        if (error) toast.error("Couldn’t load campaigns for this workspace");
+        else setCampaigns(data ?? []);
+      })();
+    }
+    return () => { active = false; };
+  }, [profileId, userRole, activeBrandId, brands]);
 
   const fetchSessionKey = async (userId: string) => {
     try {
@@ -570,10 +576,6 @@ const RosterManagement = () => {
     window.open(`https://wa.me/${phone}?text=Hi%20${inf.full_name},%20we're%20interested%20in%20collaborating!`, '_blank');
   };
 
-  const handleAICall = (inf: any) => {
-    toast.info(`Requesting AI call sequence for ${inf.full_name}... Queueing system...`);
-  };
-
   const addToCampaign = (inf: any) => {
     setSelectedInfluencerForCampaign(inf);
     setShowCampaignDialog(true);
@@ -640,44 +642,7 @@ const RosterManagement = () => {
     }
   };
 
-  const handleBulkWhatsApp = async () => {
-    setIsBulkProcessing(true);
-    for (let i = 0; i < selected.length; i++) {
-      const inf = selected[i];
-      const phone = inf.phone_number?.replace(/\D/g, '');
-      if (phone) {
-        // Indian country code prefix as per prompt
-        const formattedPhone = phone.startsWith('91') ? phone : `91${phone}`;
-        const url = `https://wa.me/${formattedPhone}?text=Hi%20${inf.full_name}!%20Dotfluence%20has%20a%20campaign%20for%20you:%20https://dotfluence.in/magic`;
-        window.open(url, '_blank');
-        // 1-second delay to prevent browser blocking
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      }
-    }
-    setIsBulkProcessing(false);
-    setShowBulkWhatsAppDialog(false);
-    clearSelection();
-    toast.success(`Launched WhatsApp threads for ${selected.length} influencers`);
-  };
-
-  const handleBulkAICall = async () => {
-    setIsBulkProcessing(true);
-    try {
-      await ensureInfluencersInDb(selected);
-      
-      // Simulate/Call initiate API (as per prompt)
-      // const response = await fetch('/api/calls/initiate', { method: 'POST', body: JSON.stringify(selected) });
-      
-      toast.success(`Queued AI calls for ${selected.length} influencers`);
-      navigate('/agency/outreach'); // Redirect to outreach tab
-    } catch (error) {
-      toast.error("Failed to queue AI calls");
-    } finally {
-      setIsBulkProcessing(false);
-      setShowBulkAICallDialog(false);
-      clearSelection();
-    }
-  };
+  const outreachCampaign = campaigns.find(campaign => campaign.id === targetCampaignId && campaign.slug);
 
   const handleBulkPushToCampaign = async () => {
     if (!targetCampaignId) return;
@@ -1097,35 +1062,41 @@ const RosterManagement = () => {
         <Dialog open={showBulkWhatsAppDialog} onOpenChange={setShowBulkWhatsAppDialog}>
           <DialogContent className="bg-slate-900 border-white/10 text-white">
             <DialogHeader>
-              <DialogTitle>Bulk WhatsApp confirmation</DialogTitle>
-              <DialogDescription>
-                You are about to send a WhatsApp pre-fill message to {selected.length} influencers. 
-                Confirm to proceed with 1-second interval between messages?
-              </DialogDescription>
+              <DialogTitle>WhatsApp invitations</DialogTitle>
+              <DialogDescription>Choose a campaign and open each creator’s message draft.</DialogDescription>
             </DialogHeader>
+            <Select value={targetCampaignId} onValueChange={setTargetCampaignId}>
+              <SelectTrigger><SelectValue placeholder="Choose a campaign" /></SelectTrigger>
+              <SelectContent>
+                {campaigns.filter(campaign => campaign.slug).map(campaign => (
+                  <SelectItem key={campaign.id} value={campaign.id}>{campaign.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!campaigns.some(campaign => campaign.slug) && <p className="text-sm">No active campaigns have a public link.</p>}
+            {outreachCampaign && (
+              <ul className="max-h-56 space-y-2 overflow-auto">
+                {selected.map((creator, index) => {
+                  const digits = String(creator.phone_number ?? "").replace(/\D/g, "");
+                  const phone = digits.length === 10 ? "91" + digits : digits;
+                  const campaignUrl = window.location.origin + "/i/" + encodeURIComponent(outreachCampaign.slug);
+                  const message = "Hi " + creator.full_name + ", we’d like to invite you to "
+                    + outreachCampaign.name + ". View the campaign: " + campaignUrl;
+                  return (
+                    <li key={index}>
+                      {phone.length >= 10 && phone.length <= 15 ? (
+                        <a className="underline" target="_blank" rel="noopener noreferrer"
+                          href={"https://wa.me/" + phone + "?text=" + encodeURIComponent(message)}>
+                          Open WhatsApp for {creator.full_name}
+                        </a>
+                      ) : <span>{creator.full_name} · No valid phone number</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setShowBulkWhatsAppDialog(false)}>Cancel</Button>
-              <Button onClick={handleBulkWhatsApp} disabled={isBulkProcessing} className="bg-emerald-600 hover:bg-emerald-500">
-                {isBulkProcessing ? "Processing..." : "Confirm & Send"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showBulkAICallDialog} onOpenChange={setShowBulkAICallDialog}>
-          <DialogContent className="bg-slate-900 border-white/10 text-white">
-            <DialogHeader>
-              <DialogTitle>Bulk AI Call Confirmation</DialogTitle>
-              <DialogDescription>
-                You are about to queue AI outbound calls to {selected.length} influencers. 
-                Estimated cost: ₹{selected.length * 2} (charged at campaign close).
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setShowBulkAICallDialog(false)}>Cancel</Button>
-              <Button onClick={handleBulkAICall} disabled={isBulkProcessing} className="bg-amber-600 hover:bg-amber-500">
-                {isBulkProcessing ? "Queueing..." : "Confirm & Queue"}
-              </Button>
+              <Button variant="ghost" onClick={() => setShowBulkWhatsAppDialog(false)}>Done</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1171,13 +1142,16 @@ const RosterManagement = () => {
                 </div>
                 
                 <div className="flex items-center gap-2">
-                  <Button size="sm" variant="outline" className="bg-white/5 border-white/10 hover:bg-emerald-500/10 hover:text-emerald-400 h-9" onClick={() => setShowBulkWhatsAppDialog(true)}>
-                    <MessageSquare className="h-4 w-4 mr-2" /> WhatsApp All
+                  <Button size="sm" variant="outline" className="bg-white/5 border-white/10 hover:bg-emerald-500/10 hover:text-emerald-400 h-9" onClick={() => {
+                    setTargetCampaignId("");
+                    setShowBulkWhatsAppDialog(true);
+                  }}>
+                    <MessageSquare className="h-4 w-4 mr-2" /> WhatsApp invites
                   </Button>
-                  <Button size="sm" variant="outline" className="bg-white/5 border-white/10 hover:bg-amber-500/10 hover:text-amber-400 h-9" onClick={() => setShowBulkAICallDialog(true)}>
-                    <PhoneCall className="h-4 w-4 mr-2" /> AI Call All
-                  </Button>
-                  <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white h-9" onClick={() => setShowBulkPushDialog(true)}>
+                  <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white h-9" onClick={() => {
+                    setTargetCampaignId("");
+                    setShowBulkPushDialog(true);
+                  }}>
                     <Plus className="h-4 w-4 mr-2" /> Push to Campaign
                   </Button>
                   <div className="h-6 w-px bg-white/10 mx-2" />

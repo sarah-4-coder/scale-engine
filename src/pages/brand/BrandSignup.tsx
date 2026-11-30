@@ -51,46 +51,22 @@ const BrandSignup = () => {
         email,
         password,
         options: {
+          emailRedirectTo: window.location.origin + "/company/login",
           data: {
             full_name: contactPersonName,
-            role: "brand",  // This is read by the database trigger
+            role: "brand",
+            company_name: companyName.trim(),
           },
         },
       });
 
       if (authError) throw authError;
 
-      if (authData.user) {
-        // Wait for the database trigger to complete
-        await new Promise(resolve => setTimeout(resolve, 1000));
-
-        // Only create the brand_profiles entry (trigger handles the rest)
-        const { error: brandProfileError } = await supabase
-          .from("brand_profiles")
-          //@ts-ignore
-          .insert({
-            user_id: authData.user.id,
-            company_name: companyName,
-            work_email: email,
-            contact_person_name: contactPersonName,
-            phone_number: "",
-            is_verified: false,
-            profile_completed: false,
-          });
-
-        if (brandProfileError) {
-          console.error("Brand profile error:", brandProfileError);
-          throw brandProfileError;
-        }
-
-        toast.success("🎉 Account created! Redirecting to profile setup...");
-        
-        // Wait a bit more for auth state to update
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Navigate to brand profile setup
-        navigate("/company/profile-setup", { replace: true });
+      if (!authData.session) {
+        toast.success("Check your email to confirm your account, then sign in.");
+        navigate("/company/login", { replace: true });
       }
+      // With an active session, the route guard sends the user to their workspace.
     } catch (error: any) {
       console.error("Signup error:", error);
       toast.error(error.message || "Failed to create account");

@@ -57,7 +57,7 @@ const Navbar = ({ onOpenBrandForm }: NavbarProps) => {
             href="/login"
             className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition"
           >
-            Login
+            Sign in
           </a>
           <button
             onClick={onOpenBrandForm}
@@ -111,7 +111,7 @@ const Navbar = ({ onOpenBrandForm }: NavbarProps) => {
               onClick={closeMobileMenu}
               className="text-lg font-black uppercase tracking-widest text-muted-foreground hover:text-white transition"
             >
-              Login
+              Sign in
             </a>
             <button
               onClick={() => {

@@ -74,22 +74,6 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
       
       if (leadError) throw leadError;
 
-      // Fire notification to influencer
-      const { data: profile } = await supabase
-        .from("influencer_profiles")
-        .select("user_id")
-        .eq("id", influencerId)
-        .single();
-
-      if (profile?.user_id) {
-        await supabase.from("notifications" as any).insert({
-          user_id: profile.user_id,
-          title: "New Brand Inquiry! 🎉",
-          message: `${form.brand_name} wants to work with you. Check your dashboard.`,
-          is_read: false,
-        });
-      }
-
       setStep("success");
     } catch (err: any) {
       toast.error(err.message || "Failed to send inquiry");

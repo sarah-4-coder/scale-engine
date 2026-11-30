@@ -21,8 +21,7 @@ export const WorkspaceSwitcher = () => {
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
 
   const handleAddNewBrand = () => {
-    setActiveBrandId(null);
-    navigate("/company/profile-setup");
+    navigate("/company/profile-setup?mode=new");
   };
 
   return (

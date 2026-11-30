@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
+import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { sendNotification } from "@/lib/notifications";
 import AdminNavbar from "@/components/adminNavbar";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -276,6 +276,7 @@ const AdminCampaignDetails = () => {
         posted_link,
         negotiation_requested,
         influencer_profiles (
+          id,
           user_id,
           full_name,
           phone_number,
@@ -283,14 +284,7 @@ const AdminCampaignDetails = () => {
           followers_count,
           niches,
           city,
-          state,
-          upi_id,
-          bank_account_name,
-          bank_account_number,
-          bank_ifsc_code,
-          bank_name,
-          account_number,
-          ifsc_code
+          state
         )
       `)
       .eq("campaign_id", campaignId)
@@ -456,14 +450,6 @@ const AdminCampaignDetails = () => {
           .update(updatePayload as any)
           .eq("id", rowId);
 
-        sendNotification({
-          user_id: item.influencer_profiles.user_id,
-          role: "influencer",
-          type: "content_rejected",
-          title: "Content needs changes",
-          message: "Your content was rejected. Please resubmit.",
-          metadata: { campaign_id: campaignId },
-        }).catch(console.error);
       } else {
         await supabase
           .from("campaign_influencers")
@@ -521,6 +507,11 @@ const AdminCampaignDetails = () => {
       <AdminNavbar />
 
       <main className="container mx-auto px-4 py-8">
+        {!razorpayEnabled && (
+          <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+            {razorpayUnavailableMessage}
+          </p>
+        )}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

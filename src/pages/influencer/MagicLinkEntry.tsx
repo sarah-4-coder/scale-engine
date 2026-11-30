@@ -14,24 +14,33 @@ const MagicLinkEntry = () => {
 
   const handleMagicLink = async () => {
     try {
-      // 1. Fetch the stub details by hash
-      const { data: stub, error } = await supabase
-        .from("invitation_stubs")
-        .select(`
-          *,
-          campaign:campaigns(*)
-        `)
-        .eq("unique_hash", hash)
-        .single();
+      const result = await supabase
+        .rpc("resolve_creator_campaign_invite", { invite_hash: hash ?? "" })
+        .maybeSingle();
+      let stub = result.data;
+      if (result.error?.code === "PGRST202") {
+        // Compatible with environments where the invite migration has not been applied yet.
+        const { data } = await supabase.from("invitation_stubs")
+          .select("campaign_id, status, campaign:campaigns(name, slug)")
+          .eq("unique_hash", hash ?? "").maybeSingle();
+        if (data?.campaign_id && data.campaign) {
+          stub = {
+            campaign_id: data.campaign_id,
+            campaign_name: data.campaign.name,
+            campaign_slug: data.campaign.slug,
+            status: data.status,
+          };
+        }
+      }
 
-      if (error || !stub) {
+      if (!stub) {
         toast.error("Invalid or expired magic link");
         navigate("/");
         return;
       }
 
-      if (stub.status !== 'pending') {
-        toast.info("This invitation has already been claimed.");
+      if (stub.status !== 'pending' && stub.status !== 'claimed') {
+        toast.info("This invitation has expired.");
         navigate("/");
         return;
       }
@@ -39,12 +48,12 @@ const MagicLinkEntry = () => {
       // 2. Store context for redirect after OTP
       sessionStorage.setItem("invited_via", "magic_link");
       sessionStorage.setItem("invitation_hash", hash || "");
-      sessionStorage.setItem("campaign_context_slug", stub.campaign?.slug || "");
-      sessionStorage.setItem("invited_phone", stub.phone_number);
+      sessionStorage.setItem("campaign_context_slug", stub.campaign_slug || "");
+      sessionStorage.setItem("invitation_campaign_id", stub.campaign_id);
 
       // 3. Redirect to the Campaign Apply page 
-      toast.success(`You've been invited to ${stub.campaign?.name || 'a new campaign'}!`);
-      navigate(`/apply/${stub.campaign_id}`);
+      toast.success(`You've been invited to ${stub.campaign_name || 'a new campaign'}!`);
+      navigate(stub.campaign_slug ? "/i/" + encodeURIComponent(stub.campaign_slug) : "/apply/" + stub.campaign_id, { replace: true });
 
     } catch (error) {
       console.error("Magic link processing error:", error);

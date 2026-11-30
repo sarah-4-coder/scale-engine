@@ -17,6 +17,10 @@ async function generateSignature(payload: string, secret: string): Promise<strin
 }
 
 serve(async (req) => {
+  if (Deno.env.get('ENABLE_RAZORPAY') !== 'true' || !Deno.env.get('RAZORPAY_KEY_ID')?.startsWith('rzp_live_')) {
+    return Response.json({ error: 'Online payments are unavailable' }, { status: 503, headers: {} });
+  }
+
   try {
     // 1. Parse raw body and headers
     const rawBody = await req.text();

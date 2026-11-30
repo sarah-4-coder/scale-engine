@@ -16,11 +16,41 @@ interface InstagramData {
   profile_pic_url?: string;
 }
 
-async function scrapeInstagramProfile(username: string): Promise<InstagramData | null> {
+function isFollowerCount(count: unknown): count is number {
+  return typeof count === 'number' && Number.isInteger(count) && count >= 0 && count <= 2_147_483_647;
+}
+
+async function fetchBusinessDiscovery(username: string, signal: AbortSignal): Promise<InstagramData | null> {
+  const accountId = Deno.env.get('META_INSTAGRAM_ACCOUNT_ID');
+  const token = Deno.env.get('META_INSTAGRAM_ACCESS_TOKEN');
+  const version = Deno.env.get('META_GRAPH_API_VERSION');
+  if (!accountId || !token || !version || !/^\d+$/.test(accountId) || !/^v\d+\.\d+$/.test(version)) {
+    return null;
+  }
+
+  const url = new URL('https://graph.facebook.com/' + version + '/' + accountId);
+  url.searchParams.set('fields', 'business_discovery.username(' + username + '){username,followers_count}');
+  try {
+    const response = await fetch(url, { signal, headers: { Authorization: 'Bearer ' + token } });
+    if (!response.ok) {
+      console.warn('Instagram Business Discovery returned status', response.status);
+      return null;
+    }
+    const { business_discovery: profile } = await response.json();
+    if (profile?.username?.toLowerCase() !== username || !isFollowerCount(profile.followers_count)) return null;
+    return { username, followers_count: profile.followers_count };
+  } catch {
+    console.warn('Instagram Business Discovery request failed');
+    return null;
+  }
+}
+
+async function scrapeInstagramProfile(username: string, signal: AbortSignal): Promise<InstagramData | null> {
   try {
     const url = `https://www.instagram.com/api/v1/users/web_profile_info/?username=${username}`;
     
     const response = await fetch(url, {
+      signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'X-IG-App-ID': '936619743392459',
@@ -39,10 +69,10 @@ async function scrapeInstagramProfile(username: string): Promise<InstagramData |
 
     const data = await response.json();
     
-    if (data?.data?.user) {
+    if (isFollowerCount(data?.data?.user?.edge_followed_by?.count)) {
       const user = data.data.user;
       return {
-        followers_count: user.edge_followed_by?.count || 0,
+        followers_count: user.edge_followed_by.count,
         username: user.username,
         full_name: user.full_name,
         profile_pic_url: user.profile_pic_url_hd || user.profile_pic_url,
@@ -52,19 +82,21 @@ async function scrapeInstagramProfile(username: string): Promise<InstagramData |
     throw new Error('Invalid response format');
   } catch (error) {
     console.error('Scraping error:', error);
-    return await scrapeFromHTML(username);
+    return signal.aborted ? null : await scrapeFromHTML(username, signal);
   }
 }
 
-async function scrapeFromHTML(username: string): Promise<InstagramData | null> {
+async function scrapeFromHTML(username: string, signal: AbortSignal): Promise<InstagramData | null> {
   try {
     const htmlUrl = `https://www.instagram.com/${username}/`;
     const htmlResponse = await fetch(htmlUrl, {
+      signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       },
     });
 
+    if (!htmlResponse.ok) return null;
     const html = await htmlResponse.text();
     
     const jsonMatch = html.match(/<script type="application\/ld\+json">({.*?})<\/script>/);
@@ -72,9 +104,9 @@ async function scrapeFromHTML(username: string): Promise<InstagramData | null> {
       const jsonData = JSON.parse(jsonMatch[1]);
       const followers = jsonData?.mainEntityofPage?.interactionStatistic?.userInteractionCount;
       
-      if (followers) {
+      if ((typeof followers === "number" || (typeof followers === "string" && /^\d+$/.test(followers))) && isFollowerCount(Number(followers))) {
         return {
-          followers_count: parseInt(followers),
+          followers_count: Number(followers),
           username: username,
         };
       }
@@ -85,9 +117,9 @@ async function scrapeFromHTML(username: string): Promise<InstagramData | null> {
       const sharedData = JSON.parse(sharedDataMatch[1]);
       const user = sharedData?.entry_data?.ProfilePage?.[0]?.graphql?.user;
       
-      if (user) {
+      if (isFollowerCount(user?.edge_followed_by?.count)) {
         return {
-          followers_count: user.edge_followed_by?.count || 0,
+          followers_count: user.edge_followed_by.count,
           username: user.username,
           full_name: user.full_name,
           profile_pic_url: user.profile_pic_url_hd,
@@ -119,7 +151,7 @@ async function checkRateLimit(supabase: SupabaseClient, userId: string): Promise
 
   if (userError) {
     console.error('User rate limit check error:', userError);
-    return { allowed: true }; // Allow on error to be safe
+    throw userError;
   }
 
   if (userRecent && userRecent.length > 0) {
@@ -135,12 +167,10 @@ async function checkRateLimit(supabase: SupabaseClient, userId: string): Promise
   const { data: globalRecent, error: globalError } = await supabase
     .from('instagram_scrape_queue')
     .select('id')
-    .eq('status', 'processing')
     .gte('created_at', oneMinuteAgo);
 
   if (globalError) {
-    console.error('Global rate limit check error:', globalError);
-    return { allowed: true };
+    throw globalError;
   }
 
   if (globalRecent && globalRecent.length >= 10) {
@@ -188,12 +218,14 @@ serve(async (req) => {
       );
     }
 
-    const { instagram_handle } = await req.json();
+    const payload = await req.json().catch(() => null);
+    const cleanHandle = typeof payload?.instagram_handle === 'string'
+      ? payload.instagram_handle.trim().replace(/^@/, '').toLowerCase() : '';
 
-    if (!instagram_handle) {
+    if (!/^[a-z0-9._]{1,30}$/.test(cleanHandle)) {
       return new Response(
         JSON.stringify({ 
-          error: 'Instagram handle is required',
+          error: 'Enter a valid Instagram username',
           can_proceed_manually: true,
         }),
         {
@@ -203,12 +235,15 @@ serve(async (req) => {
       );
     }
 
-    const cleanHandle = instagram_handle.replace('@', '').trim();
-    console.log('Fetching followers for:', cleanHandle, 'User:', user.id);
+    // Only use the queue client after verifying the caller's identity.
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!serviceKey) throw new Error('Instagram queue credentials are unavailable');
+    const queueClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
-    // Check rate limit with improved logic
-    const rateLimitCheck = await checkRateLimit(supabaseClient, user.id);
-    
+    const rateLimitCheck = await checkRateLimit(queueClient, user.id);
+
     if (!rateLimitCheck.allowed) {
       return new Response(
         JSON.stringify({
@@ -228,7 +263,7 @@ serve(async (req) => {
     }
 
     // Add to queue
-    const { data: queueEntry, error: queueError } = await supabaseClient
+    const { data: queueEntry, error: queueError } = await queueClient
       .from('instagram_scrape_queue')
       .insert({
         user_id: user.id,
@@ -252,25 +287,12 @@ serve(async (req) => {
       );
     }
 
-    // Scrape Instagram with timeout
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Scraping timeout')), 15000)
-    );
-
-    let instagramData: InstagramData | null = null;
-
-    try {
-      instagramData = await Promise.race([
-        scrapeInstagramProfile(cleanHandle),
-        timeoutPromise
-      ]) as InstagramData | null;
-    } catch (timeoutError) {
-      console.error('Scraping timeout:', timeoutError);
-    }
+    const instagramData = await fetchBusinessDiscovery(cleanHandle, AbortSignal.timeout(5_000))
+      ?? await scrapeInstagramProfile(cleanHandle, AbortSignal.timeout(10_000));
 
     if (!instagramData) {
       // Update queue as failed but don't block user signup
-      await supabaseClient
+      await queueClient
         .from('instagram_scrape_queue')
         .update({
           status: 'failed',
@@ -280,7 +302,7 @@ serve(async (req) => {
 
       return new Response(
         JSON.stringify({
-          error: 'Unable to fetch followers automatically. You can enter manually.',
+          error: 'Instagram didn’t return a follower count. Enter the count shown on your profile.',
           can_proceed_manually: true,
           instagram_handle: cleanHandle,
         }),
@@ -292,7 +314,7 @@ serve(async (req) => {
     }
 
     // Update queue as completed
-    await supabaseClient
+    await queueClient
       .from('instagram_scrape_queue')
       .update({
         status: 'completed',
@@ -306,6 +328,7 @@ serve(async (req) => {
       JSON.stringify({
         followers_count: instagramData.followers_count,
         username: instagramData.username,
+        fetched_at: queueEntry.created_at,
         full_name: instagramData.full_name,
         profile_pic_url: instagramData.profile_pic_url,
       }),
@@ -318,7 +341,7 @@ serve(async (req) => {
     console.error('Error:', error);
     return new Response(
       JSON.stringify({
-        error: error.message || 'Internal server error',
+        error: 'Instagram lookup is temporarily unavailable.',
         can_proceed_manually: true, // Always allow manual entry on error
       }),
       {

@@ -48,41 +48,22 @@ const AgencySignup = () => {
         email,
         password,
         options: {
+          emailRedirectTo: window.location.origin + "/agency/login",
           data: {
             full_name: fullName,
-            role: "agency", // This is read by the revised handle_new_user trigger
+            role: "agency",
+            agency_name: agencyName.trim(),
           },
         },
       });
 
       if (authError) throw authError;
 
-      if (authData.user) {
-        // Wait for the database trigger to complete
-        await new Promise(resolve => setTimeout(resolve, 1500));
-
-        // Create the agency_profiles entry
-        const { error: profileError } = await supabase
-          .from("agency_profiles")
-          .insert({
-            user_id: authData.user.id,
-            agency_name: agencyName,
-            website: "",
-          });
-
-        if (profileError) {
-          console.error("Agency profile error:", profileError);
-          throw profileError;
-        }
-
-        toast.success("🎉 Agency account created! Redirecting to setup...");
-        
-        // Wait a bit more for auth state to update
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Navigate to agency onboarding
-        navigate("/agency/onboarding", { replace: true });
+      if (!authData.session) {
+        toast.success("Check your email to confirm your account, then sign in.");
+        navigate("/agency/login", { replace: true });
       }
+      // With an active session, the route guard sends the user to their workspace.
     } catch (error: any) {
       console.error("Signup error:", error);
       toast.error(error.message || "Failed to create account");
@@ -229,7 +210,7 @@ const AgencySignup = () => {
           <p className="text-white/70 mb-4">
             Already registered?{" "}
             <Link
-              to="/company/login"
+              to="/agency/login"
               className="text-purple-400 hover:text-purple-300 underline font-medium"
             >
               Sign in

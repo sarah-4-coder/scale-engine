@@ -80,7 +80,7 @@ export const ContractGenerator = ({
       // Fetch influencer profile data
       const { data: profile, error: profileError } = (await supabase
         .from("influencer_profiles")
-        .select("*")
+        .select("full_name, instagram_handle")
         .eq("id", influencerId)
         .single()) as { data: any; error: any };
 

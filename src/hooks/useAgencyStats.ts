@@ -45,10 +45,6 @@ export const useAgencyStats = () => {
         influencers = data || [];
       }
 
-      const pendingCount = influencers.filter((i) => 
-        ["pending", "influencer_negotiated", "content_posted"].includes(i.status)
-      ).length;
-
       // 3. Set Inbox (Filtered for Pending/Negotiating/Content Posted)
       const pendingInbox = influencers.filter((i) => 
         ["pending", "influencer_negotiated", "content_posted"].includes(i.status)
@@ -58,19 +54,19 @@ export const useAgencyStats = () => {
       const recentActivities = influencers.slice(0, 10).map(i => ({
         id: i.id,
         type: "application",
-        brandName: brands.find(b => b.id === i.campaigns.brand_id)?.company_name,
-        campaignName: i.campaigns.name,
-        influencerName: i.influencer_profiles.full_name,
-        avatar_url: i.influencer_profiles.profile_image_url,
+        brandName: brands.find(b => b.id === i.campaigns?.brand_id)?.company_name,
+        campaignName: i.campaigns?.name ?? "Campaign",
+        influencerName: i.influencer_profiles?.full_name ?? "Creator",
+        avatar_url: i.influencer_profiles?.profile_image_url,
         status: i.status,
         timestamp: i.created_at
       }));
 
       setStats({
         totalCampaigns: campaigns?.length || 0,
-        totalInfluencers: influencers.length,
+        totalInfluencers: new Set(influencers.map(item => item.influencer_id).filter(Boolean)).size,
         activeCampaigns: activeCount,
-        pendingApplications: pendingCount,
+        pendingApplications: pendingInbox.length,
       });
 
       setInbox(pendingInbox);
@@ -83,12 +79,11 @@ export const useAgencyStats = () => {
   };
 
   useEffect(() => {
-    if (!workspaceLoading) {
+    if (!workspaceLoading && user && brands.length > 0) {
       fetchAgencySummary();
 
       // 1. Automatic background refresh every 30 seconds
       const pollInterval = setInterval(() => {
-        console.log("Automatic background refresh...");
         fetchAgencySummary();
       }, 30000);
 
@@ -98,8 +93,7 @@ export const useAgencyStats = () => {
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'campaign_influencers' },
-          (payload) => {
-            console.log("Real-time event received:", payload);
+          () => {
             fetchAgencySummary();
           }
         )
@@ -110,6 +104,7 @@ export const useAgencyStats = () => {
         supabase.removeChannel(channel);
       };
     }
+    if (!workspaceLoading) void fetchAgencySummary();
   }, [user, brands, workspaceLoading]);
 
   return {

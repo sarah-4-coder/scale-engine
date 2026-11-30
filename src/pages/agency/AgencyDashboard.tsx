@@ -106,7 +106,7 @@ const AgencyDashboard = () => {
                 <Users className="h-4 w-4 mr-2" /> Direct Roster
             </Button>
             <Button 
-                onClick={() => navigate("/company/profile-setup")}
+                onClick={() => navigate("/company/profile-setup?mode=new")}
                 className="bg-purple-600 hover:bg-purple-500 text-white font-bold shadow-lg shadow-purple-500/20"
             >
                 <Plus className="h-4 w-4 mr-2" /> Add New Client
@@ -153,7 +153,7 @@ const AgencyDashboard = () => {
                 {brands.map((brand) => (
                     <BrandCard key={brand.id} brand={brand} onManage={handleManageBrand} />
                 ))}
-                <AddBrandCard onClick={() => navigate("/company/profile-setup")} />
+                <AddBrandCard onClick={() => navigate("/company/profile-setup?mode=new")} />
             </div>
           </TabsContent>
 

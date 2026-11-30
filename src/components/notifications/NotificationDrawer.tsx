@@ -21,13 +21,17 @@ export const NotificationDrawer = ({ onClose }: { onClose: () => void }) => {
     }
 
     if (n.role === "influencer") {
-      navigate(`/dashboard/campaigns/all`);
+      const section = n.metadata?.creator_section;
+      const isAction = ["offer", "content", "payout"].includes(section);
+      navigate(isAction
+        ? "/dashboard/campaigns/my/" + encodeURIComponent(campaignId) + "#" + section
+        : "/dashboard/campaigns/all?campaign=" + encodeURIComponent(campaignId));
       return;
     }
   };
 
   return (
-    <div className="fixed right-4 top-16 w-96 bg-card border rounded-lg shadow-xl z-50">
+    <div className="fixed right-4 top-16 w-[calc(100%-2rem)] max-w-96 bg-card border rounded-lg shadow-xl z-50">
       <div className="flex items-center justify-between p-4 border-b">
         <h3 className="font-semibold">Notifications</h3>
         <button onClick={onClose}>
@@ -43,16 +47,17 @@ export const NotificationDrawer = ({ onClose }: { onClose: () => void }) => {
         )}
 
         {notifications.map((n) => (
-          <div
+          <button
+            type="button"
             key={n.id}
             onClick={() => handleClick(n)}
-            className={`p-4 border-b cursor-pointer hover:bg-muted ${
+            className={`block w-full p-4 border-b text-left hover:bg-muted ${
               !n.is_read ? "bg-muted/50" : ""
             }`}
           >
             <p className="font-medium text-sm">{n.title}</p>
             <p className="text-xs text-muted-foreground mt-1">{n.message}</p>
-          </div>
+          </button>
         ))}
       </div>
     </div>

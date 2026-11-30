@@ -12,6 +12,10 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  if (Deno.env.get('ENABLE_RAZORPAY') !== 'true' || !Deno.env.get('RAZORPAY_KEY_ID')?.startsWith('rzp_live_')) {
+    return Response.json({ error: 'Online payments are unavailable' }, { status: 503, headers: corsHeaders });
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -32,39 +36,68 @@ serve(async (req) => {
       throw new Error('Missing amount or contractId');
     }
 
-    let influencer: any = null;
+    const serverKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!serverKey) throw new Error('Payment service credentials are unavailable');
+    const server = createClient(Deno.env.get('SUPABASE_URL') ?? '', serverKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: roles, error: roleError } = await server.from('user_roles').select('role').eq('user_id', user.id);
+    if (roleError) throw new Error('Could not verify funding access');
+    const isAdmin = roles?.some(row => row.role === 'admin');
+    const isAgency = roles?.some(row => row.role === 'agency');
+    const isBrand = roles?.some(row => row.role === 'brand');
+    if (!isAdmin && !isAgency && !isBrand) throw new Error('Unauthorized');
+
+    let fundingCampaignId = campaignId;
+    let influencerId: string | undefined;
     let payoutAmount = 0;
-    let receiptId = `rect_${Date.now()}`;
-    let influencerUserId: string | null = null;
 
     if (contractId) {
-      // Get influencer_id and bank details for this contract
-      const { data: contract, error: contractErr } = await supabase
-        .from('campaign_influencers')
-        .select(`
-          influencer_id,
-          final_payout,
-          influencer_profiles!inner (
-            full_name,
-            razorpay_account_id,
-            account_number,
-            ifsc_code,
-            bank_account_name,
-            upi_id
-          )
-        `)
-        .eq('id', contractId)
-        .single();
-
-      if (!contractErr && contract) {
-        influencer = contract.influencer_profiles;
-        payoutAmount = contract.final_payout || 0;
-        receiptId = `receipt_${contractId.substring(0, 10)}`;
-        influencerUserId = contract.influencer_id;
-      }
-    } else if (type === 'merchant_funding_batch' && campaignId) {
-       receiptId = `batch_${campaignId.substring(0, 10)}_${Date.now()}`;
+      const { data: application, error } = await server.from('campaign_influencers')
+        .select('campaign_id, influencer_id, final_payout').eq('id', contractId).single();
+      if (error || !application) throw new Error('Campaign funding record is unavailable');
+      fundingCampaignId = application.campaign_id;
+      influencerId = application.influencer_id;
+      payoutAmount = application.final_payout || 0;
     }
+
+    if (!fundingCampaignId) throw new Error('Campaign is required');
+    const { data: campaign, error: campaignError } = await server.from('campaigns')
+      .select('id, brand_id, brand_user_id').eq('id', fundingCampaignId).single();
+    if (campaignError || !campaign) throw new Error('Campaign is unavailable');
+
+    if (!isAdmin) {
+      const { data: workspace, error } = campaign.brand_id
+        ? await server.from('brand_profiles').select('user_id, agency_id').eq('id', campaign.brand_id).maybeSingle()
+        : { data: null, error: null };
+      if (error) throw new Error('Could not verify funding access');
+      const ownsCampaign = (isBrand || isAgency) &&
+        (workspace?.user_id === user.id || (!workspace && campaign.brand_user_id === user.id));
+      if (!ownsCampaign) {
+        if (!isAgency || !workspace?.agency_id) throw new Error('Unauthorized');
+        const { data: agency, error: agencyError } = await server.from('agency_profiles')
+          .select('id').eq('id', workspace.agency_id).eq('user_id', user.id).maybeSingle();
+        if (agencyError || !agency) throw new Error('Unauthorized');
+      }
+    }
+
+    let influencer = null;
+    if (influencerId) {
+      const { data, error } = await server.from('influencer_profiles')
+        .select('full_name, razorpay_account_id, account_number, ifsc_code, bank_account_name, upi_id, bank_account_number, bank_ifsc_code')
+        .eq('id', influencerId).maybeSingle();
+      if (error) throw new Error('Could not load payout details');
+      influencer = data ? {
+        ...data,
+        account_number: data.account_number || data.bank_account_number,
+        ifsc_code: data.ifsc_code || data.bank_ifsc_code,
+      } : null;
+    }
+
+    const receiptId = contractId
+      ? 'receipt_' + contractId.substring(0, 10)
+      : 'batch_' + fundingCampaignId.substring(0, 10) + '_' + Date.now();
 
     // Razorpay Keys from edge function environment
     const key_id = Deno.env.get('RAZORPAY_KEY_ID');
@@ -84,7 +117,7 @@ serve(async (req) => {
       
       const accountPayload: any = {
         type: "route",
-        reference_id: `influencer_${influencerUserId?.substring(0, 8)}`,
+        reference_id: `influencer_${influencerId?.substring(0, 8)}`,
         business_type: "individual",
         contact_name: influencer.bank_account_name || influencer.full_name,
         profile: {
@@ -121,10 +154,7 @@ serve(async (req) => {
         razorpayAccountId = accData.id;
 
         // Save to DB
-        await supabase
-          .from('influencer_profiles')
-          .update({ razorpay_account_id: razorpayAccountId })
-          .eq('user_id', influencerUserId);
+        await server.from('influencer_profiles').update({ razorpay_account_id: razorpayAccountId }).eq('id', influencerId);
 
         // Link Stakeholder/Bank Account to the new account
         // Note: In production, you'd call /accounts/{id}/stakeholders and /accounts/{id}/bank_accounts
@@ -141,7 +171,7 @@ serve(async (req) => {
       receipt: receiptId,
       notes: {
         contractId: contractId || 'batch',
-        campaignId: campaignId || '',
+        campaignId: fundingCampaignId,
         userId: user.id
       }
     };

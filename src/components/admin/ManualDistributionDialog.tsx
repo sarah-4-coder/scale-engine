@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { readCreatorPayoutDetails, type CreatorPayoutDetails } from '@/lib/creatorPayoutDetails';
 import {
   Dialog,
   DialogContent,
@@ -40,7 +41,27 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
     toast.success(`${label} copied to clipboard`);
   };
 
+  const [payoutDetails, setPayoutDetails] = useState<CreatorPayoutDetails[]>([]);
+  const [payoutState, setPayoutState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const fundedInfluencers = influencers.filter(i => i.funding_status === 'funded');
+  const creatorKey = [...new Set<string>(fundedInfluencers
+    .map(row => row.influencer_profiles?.id ?? row.influencer_id).filter(Boolean))].sort().join(",");
+
+  useEffect(() => {
+    setPayoutDetails([]);
+    if (!isOpen || !creatorKey) return;
+    let active = true;
+    setPayoutState("loading");
+    void readCreatorPayoutDetails({ creatorIds: creatorKey.split(",") }).then(details => {
+      if (!active) return;
+      setPayoutDetails(details);
+      setPayoutState("ready");
+    }).catch(() => {
+      if (active) setPayoutState("error");
+    });
+    return () => { active = false; };
+  }, [isOpen, creatorKey, attempt]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -53,6 +74,12 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
           </DialogDescription>
         </DialogHeader>
 
+        {creatorKey && payoutState !== "ready" && (
+          <div className="space-y-2 text-sm" role="status">
+            <p>{payoutState === "loading" ? "Loading payout details…" : "Couldn’t load payout details."}</p>
+            {payoutState === "error" && <Button onClick={() => setAttempt(value => value + 1)}>Try again</Button>}
+          </div>
+        )}
         <div className="mt-4">
           <Table>
             <TableHeader>
@@ -71,7 +98,9 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
                   </TableCell>
                 </TableRow>
               ) : (
-                fundedInfluencers.map((inf) => (
+                fundedInfluencers.map((inf) => {
+                  const payout = payoutDetails.find(details => details.id === (inf.influencer_profiles?.id ?? inf.influencer_id));
+                  return (
                   <TableRow key={inf.id}>
                     <TableCell>
                       <div className="font-medium">{inf.influencer_profiles?.full_name || 'N/A'}</div>
@@ -79,33 +108,33 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        {inf.influencer_profiles?.upi_id ? (
+                        {payout?.upi_id ? (
                           <div className="flex items-center gap-2 group">
                             <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">UPI</span>
-                            <span className="text-sm font-mono">{inf.influencer_profiles.upi_id}</span>
+                            <span className="text-sm font-mono">{payout.upi_id}</span>
                             <Button 
                               variant="ghost" 
                               size="icon" 
                               className="h-4 w-4 opacity-0 group-hover:opacity-100"
-                              onClick={() => copyToClipboard(inf.influencer_profiles.upi_id, 'UPI ID')}
+                              onClick={() => copyToClipboard(payout.upi_id, 'UPI ID')}
                             >
                               <Copy className="h-3 w-3" />
                             </Button>
                           </div>
                         ) : null}
                         
-                        {(inf.influencer_profiles?.account_number || inf.influencer_profiles?.bank_account_number) ? (
+                        {payout?.account_number ? (
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 group">
                               <span className="text-xs bg-muted px-1.5 py-0.5 rounded">A/C</span>
                               <span className="text-sm font-mono">
-                                {inf.influencer_profiles.account_number || inf.influencer_profiles.bank_account_number}
+                                {payout.account_number}
                               </span>
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
                                 className="h-4 w-4 opacity-0 group-hover:opacity-100"
-                                onClick={() => copyToClipboard(inf.influencer_profiles.account_number || inf.influencer_profiles.bank_account_number, 'Account Number')}
+                                onClick={() => copyToClipboard(payout.account_number, 'Account Number')}
                               >
                                 <Copy className="h-3 w-3" />
                               </Button>
@@ -113,28 +142,27 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
                             <div className="flex items-center gap-2 group">
                               <span className="text-xs bg-muted px-1.5 py-0.5 rounded">IFSC</span>
                               <span className="text-sm font-mono">
-                                {inf.influencer_profiles.ifsc_code || inf.influencer_profiles.bank_ifsc_code}
+                                {payout.ifsc_code || "—"}
                               </span>
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
                                 className="h-4 w-4 opacity-0 group-hover:opacity-100"
-                                onClick={() => copyToClipboard(inf.influencer_profiles.ifsc_code || inf.influencer_profiles.bank_ifsc_code, 'IFSC Code')}
+                                onClick={() => copyToClipboard(payout.ifsc_code || "—", 'IFSC Code')}
                               >
                                 <Copy className="h-3 w-3" />
                               </Button>
                             </div>
-                            {inf.influencer_profiles?.bank_name && (
+                            {payout?.bank_name && (
                               <div className="text-[10px] text-muted-foreground italic px-1.5 font-medium">
-                                {inf.influencer_profiles.bank_name}
+                                {payout.bank_name}
                               </div>
                             )}
                           </div>
                         ) : null}
 
-                        {!inf.influencer_profiles?.upi_id && 
-                         !inf.influencer_profiles?.account_number && 
-                         !inf.influencer_profiles?.bank_account_number && (
+                        {!payout?.upi_id &&
+                         !payout?.account_number && payoutState === "ready" && (
                           <span className="text-xs text-destructive">No payment details linked</span>
                         )}
                       </div>
@@ -148,7 +176,7 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
                         variant="outline"
                         className="bg-green-500/10 text-green-600 hover:bg-green-500/20 border-green-200"
                         onClick={() => onMarkPaid(inf)}
-                        disabled={isProcessing === `manual-payout-${inf.id}`}
+                        disabled={payoutState !== "ready" || isProcessing === `manual-payout-${inf.id}`}
                       >
                         {isProcessing === `manual-payout-${inf.id}` ? (
                           "Processing..."
@@ -161,7 +189,8 @@ export const ManualDistributionDialog: React.FC<ManualDistributionDialogProps> =
                       </Button>
                     </TableCell>
                   </TableRow>
-                ))
+                  );
+                })
               )}
             </TableBody>
           </Table>

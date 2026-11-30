@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,12 @@ import { toast } from "sonner";
 import { Eye, EyeOff, LogIn, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-const BrandLogin = () => {
+const BrandLogin = ({ agency = false }: { agency?: boolean }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { signIn } = useAuth();
-  const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +26,7 @@ const BrandLogin = () => {
       toast.error(error.message || "Failed to sign in");
       setIsLoading(false);
     } else {
-      toast.success("Welcome back to your brand dashboard 🚀");
+      toast.success("Welcome back");
     }
   };
 
@@ -65,7 +64,7 @@ const BrandLogin = () => {
           </Link>
           <div className="flex items-center justify-center gap-2 mt-3">
             <Building2 className="h-5 w-5 text-emerald-400" />
-            <p className="text-white/70">Brand & Agency Portal</p>
+            <h2 className="text-white/85">{agency ? "Agency sign in" : "Brand sign in"}</h2>
           </div>
           <p className="text-white/60 text-sm mt-2">
             Sign in to manage your campaigns
@@ -135,7 +134,7 @@ const BrandLogin = () => {
           <p className="text-white/70">
             New brand or agency?{" "}
             <Link
-              to="/company/signup"
+              to={agency ? "/agency/signup" : "/company/signup"}
               className="text-emerald-400 hover:underline"
             >
               Create account
@@ -145,6 +144,9 @@ const BrandLogin = () => {
 
         <div className="mt-4 text-center border-t border-white/10 pt-4">
           <p className="text-white/60 text-sm mb-2">Are you an influencer?</p>
+          <Link to={agency ? "/company/login" : "/agency/login"} className="text-blue-400 hover:underline text-sm block">
+            {agency ? "Brand sign in" : "Agency sign in"}
+          </Link>
           <Link to="/login" className="text-blue-400 hover:underline text-sm">
             Sign in as Influencer
           </Link>

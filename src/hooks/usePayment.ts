@@ -1,3 +1,4 @@
+import { loadRazorpayCheckout, razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -151,6 +152,11 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleMerchantFunding = async (applicant: any, campaign: any) => {
+    if (!razorpayEnabled) {
+      toast.info(razorpayUnavailableMessage);
+      return;
+    }
+
     if (!campaign || !applicant.influencer_profiles.user_id) {
       toast.error("Missing campaign or influencer details");
       return;
@@ -162,6 +168,8 @@ export const usePayment = (onSuccess?: () => void) => {
       const payout = applicant.final_payout || campaign.base_payout;
       const { platformFee } = calculateFeesAndTax(payout, campaign.execution_model, campaign.platform_fee_percent);
       const totalAmount = payout + platformFee;
+
+      const Checkout = await loadRazorpayCheckout();
 
       // Create Razorpay Order for Merchant Funding
       const { data, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
@@ -206,7 +214,7 @@ export const usePayment = (onSuccess?: () => void) => {
         theme: { color: "#7C3AED" }
       };
 
-      const razorpay = new (window as any).Razorpay(options);
+      const razorpay = new Checkout(options);
       razorpay.open();
     } catch (error: any) {
       toast.error(error.message || "Funding failed");
@@ -216,8 +224,14 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleBatchMerchantFunding = async (campaignId: string, influencers: any[]) => {
+    if (!razorpayEnabled) {
+      toast.info(razorpayUnavailableMessage);
+      return;
+    }
+
     setIsProcessingPayment('batch-fund-' + campaignId);
     try {
+      const Checkout = await loadRazorpayCheckout();
       const totalAmount = influencers.reduce((acc, i) => acc + (i.final_payout || 0) + (i.platform_fee_amount || 0), 0);
       
       const { data, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
@@ -251,7 +265,7 @@ export const usePayment = (onSuccess?: () => void) => {
         theme: { color: "#7C3AED" }
       };
 
-      const razorpay = new (window as any).Razorpay(options);
+      const razorpay = new Checkout(options);
       razorpay.open();
     } catch (error: any) {
       toast.error("Batch funding failed");
@@ -281,6 +295,11 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleSystemPayoutDistribution = async (applicant: any, campaign: any) => {
+    if (!razorpayEnabled) {
+      toast.info(razorpayUnavailableMessage);
+      return;
+    }
+
     setIsProcessingPayment('payout-' + applicant.id);
     try {
       // Trigger Razorpay Payout (Transfer API via Edge Function)
@@ -302,6 +321,11 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleBatchSystemPayoutDistribution = async (campaignId: string, influencers: any[]) => {
+    if (!razorpayEnabled) {
+      toast.info(razorpayUnavailableMessage);
+      return;
+    }
+
     setIsProcessingPayment('batch-payout-' + campaignId);
     try {
       // Trigger Batch Razorpay Payouts

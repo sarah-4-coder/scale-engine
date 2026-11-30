@@ -19,7 +19,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 import MobileBottomNav from "@/components/influencer/MobileBottomNav";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
@@ -51,6 +51,9 @@ interface Campaign {
   deliverables: string;
   timeline: string;
   base_payout: number;
+  status: string;
+  type?: string | null;
+  application_deadline?: string | null;
   brand_profiles?: {
     company_name: string;
     industry: string;
@@ -75,9 +78,15 @@ interface InfluencerProfile {
   city: string | null;
 }
 
+const deadlineLabel = (deadline?: string | null) => {
+  if (!deadline || !Number.isFinite(Date.parse(deadline))) return null;
+  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(deadline));
+};
+
 const AllCampaigns = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     theme,
     themeKey,
@@ -88,20 +97,48 @@ const AllCampaigns = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchOpen, setSearchOpen] = useState(false); // mobile search expand
   const [zapTooltip, setZapTooltip] = useState(false);  // first-time zap hint
+  const [detailsCampaign, setDetailsCampaign] = useState<Campaign | null>(null);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [negotiationRequested, setNegotiationRequested] = useState(false);
 
   // ⚡ REACT QUERY HOOKS - Automatic caching & refetching
-  const { data: campaigns = [], isLoading: campaignsLoading } = useCampaigns() as { data: Campaign[]; isLoading: boolean };
-  const { data: profile, isLoading: profileLoading } = useInfluencerProfile(user?.id || '');
+  const userId = authLoading ? "" : user?.id ?? "";
+  const campaignsQuery = useCampaigns(userId);
+  const campaigns = (campaignsQuery.data ?? []) as Campaign[];
+  const profileQuery = useInfluencerProfile(userId);
+  const profile = profileQuery.data;
   //@ts-ignore
   const influencerId = profile?.id;
   const { data: myApplications = [] } = useMyCampaigns(influencerId || '');
   const { data: fastBrandIds } = useBrandVelocity();
   const applyMutation = useApplyToCampaign();
 
-  const loading = authLoading || campaignsLoading || profileLoading || (!!user && !profile);
+  const loading = authLoading || campaignsQuery.isLoading || profileQuery.isLoading;
+  const creatorNiches = useMemo(() => new Set(
+    (profile?.niches ?? []).map(niche => niche.trim().toLowerCase()).filter(Boolean),
+  ), [profile?.niches]);
+  const matchingCampaigns = useMemo(() => {
+    if (!creatorNiches.size) return [];
+    return campaigns.filter(campaign => {
+      if (campaign.status !== "active") return false;
+      const targetedNiches = campaign.eligibility?.allowed_niches;
+      const niches = targetedNiches?.length ? targetedNiches : campaign.niches ?? [];
+      return !niches.length || niches.some(niche => creatorNiches.has(niche.trim().toLowerCase()));
+    });
+  }, [campaigns, creatorNiches]);
+
+  const returnCampaignId = searchParams.get("campaign");
+  useEffect(() => {
+    if (!returnCampaignId || loading || profileQuery.isError || campaignsQuery.isError) return;
+    const campaign = matchingCampaigns.find(item => item.id === returnCampaignId);
+    if (campaign) setDetailsCampaign(campaign);
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete("campaign");
+      return next;
+    }, { replace: true });
+  }, [returnCampaignId, loading, profileQuery.isError, campaignsQuery.isError, matchingCampaigns, setSearchParams]);
 
   // ⚡ Match Score Calculator
   const computeMatchScore = (campaign: Campaign): number | null => {
@@ -129,56 +166,31 @@ const AllCampaigns = () => {
   /* -------------------------------
      ELIGIBILITY CHECK
   ------------------------------- */
-  const isEligible = (campaign: Campaign): boolean => {
-    if (!profile) return false;
-
+  const eligibilityReason = (campaign: Campaign): string | null => {
+    const deadline = campaign.application_deadline;
+    if (campaign.status !== "active" || (deadline && Date.parse(deadline) < Date.now())) {
+      return "Applications are closed";
+    }
+    if (profile?.is_blocked) return "Your account is restricted from applying";
+    if (!profile?.profile_completed) return "Complete your profile to apply";
     const eligibility = campaign.eligibility;
-    if (!eligibility) return true;
-
-    // Check min followers
-    if (
-      eligibility.min_followers &&
-      //@ts-ignore
-      (!profile.followers_count || profile.followers_count < eligibility.min_followers)
-    ) {
-      return false;
+    if (eligibility?.min_followers && (profile.followers_count ?? 0) < eligibility.min_followers) {
+      return "Requires at least " + eligibility.min_followers.toLocaleString("en-IN") + " followers";
     }
-
-    // Check niches
-    if (eligibility.allowed_niches && eligibility.allowed_niches.length > 0) {
-      //@ts-ignore
-      if (!profile.niches || profile.niches.length === 0) return false;
-      //@ts-ignore
-      const hasMatchingNiche = profile.niches.some((n) =>
-        //@ts-ignore
-        eligibility.allowed_niches.includes(n),
-      );
-      if (!hasMatchingNiche) return false;
+    const niches = eligibility?.allowed_niches?.map(niche => niche.toLowerCase());
+    if (niches?.length && !profile.niches?.some(niche => niches.includes(niche.toLowerCase()))) {
+      return "Looking for creators in " + eligibility?.allowed_niches?.join(", ");
     }
-
-    // Check cities
-    if (eligibility.allowed_cities && eligibility.allowed_cities.length > 0) {
-      if (
-        //@ts-ignore
-        !profile.city ||
-        //@ts-ignore
-        !eligibility.allowed_cities.includes(profile.city)
-      ) {
-        return false;
-      }
+    const cities = eligibility?.allowed_cities?.map(city => city.toLowerCase());
+    if (cities?.length && !cities.includes(profile.city?.toLowerCase() ?? "")) {
+      return "Available in " + eligibility?.allowed_cities?.join(", ");
     }
-
-    return true;
+    return null;
   };
-
-  // ⚡ MEMOIZED filtered campaigns (performance optimization)
-  const eligibleCampaigns = useMemo(() => {
-    return campaigns.filter(isEligible);
-  }, [campaigns, profile]);
 
   // ⚡ MEMOIZED searched campaigns — sorted by match score descending
   const displayedCampaigns = useMemo(() => {
-    let base = eligibleCampaigns;
+    let base = matchingCampaigns;
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
       base = base.filter(
@@ -188,7 +200,7 @@ const AllCampaigns = () => {
           //@ts-ignore
           c.description?.toLowerCase().includes(term) ||
           //@ts-ignore
-          c.niches.some((n) => n.toLowerCase().includes(term))
+          c.niches?.some((n) => n.toLowerCase().includes(term))
       );
     }
     if (fastApprovalOnly && fastBrandIds) {
@@ -197,17 +209,19 @@ const AllCampaigns = () => {
     }
     // Sort by match score descending (null scores go last)
     return [...base].sort((a, b) => {
+      const eligibleOrder = Number(!!eligibilityReason(a)) - Number(!!eligibilityReason(b));
+      if (eligibleOrder) return eligibleOrder;
       const scoreA = computeMatchScore(a) ?? -1;
       const scoreB = computeMatchScore(b) ?? -1;
       return scoreB - scoreA;
     });
-  }, [eligibleCampaigns, searchTerm, fastApprovalOnly, fastBrandIds, profile]);
+  }, [matchingCampaigns, searchTerm, fastApprovalOnly, fastBrandIds, profile]);
 
   /* -------------------------------
      APPLY TO CAMPAIGN (using mutation)
   ------------------------------- */
   const applyToCampaign = () => {
-    if (!influencerId || !selectedCampaign) return;
+    if (!influencerId || !selectedCampaign || eligibilityReason(selectedCampaign)) return;
     
     applyMutation.mutate({ 
       campaignId: selectedCampaign.id, 
@@ -223,6 +237,12 @@ const AllCampaigns = () => {
   };
 
   const handleOpenApplyModal = (campaign: Campaign) => {
+    if (profile?.is_blocked || profileQuery.isLoading || profileQuery.isError) return;
+    if (!profile?.profile_completed) {
+      navigate("/profile-setup?campaign=" + encodeURIComponent(campaign.id));
+      return;
+    }
+    if (eligibilityReason(campaign)) return;
     setSelectedCampaign(campaign);
     setNegotiationRequested(false);
     setApplyModalOpen(true);
@@ -231,20 +251,6 @@ const AllCampaigns = () => {
   /* -------------------------------
      LOADING STATE - PREVENT FLASH
   ------------------------------- */
-  if (loading) {
-    return (
-      <div 
-        className="min-h-screen flex items-center justify-center transition-colors duration-500"
-        style={{ background: theme.background }}
-      >
-        <div className="flex flex-col items-center gap-6">
-          <div className="animate-spin rounded-full h-14 w-14 border-t-2 border-b-2 border-primary" />
-          <p className={`text-sm font-black tracking-widest uppercase opacity-50 ${themeKey === 'dark' ? 'text-white' : 'text-gray-900'}`}>Loading campaigns...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div 
       className="min-h-screen relative overflow-hidden pb-20 md:pb-0 transition-colors duration-500"
@@ -389,7 +395,15 @@ const AllCampaigns = () => {
         </div>
 
         {/* LOADING STATE */}
-        {loading ? (
+        {campaignsQuery.isError || profileQuery.isError ? (
+          <div role="alert" className="space-y-3 py-10 text-center">
+            <p className={theme.text}>{profileQuery.isError ? "We couldn’t load your creator niches." : "We couldn’t load campaigns."}</p>
+            <Button onClick={() => {
+              if (profileQuery.isError) void profileQuery.refetch();
+              if (campaignsQuery.isError) void campaignsQuery.refetch();
+            }} disabled={profileQuery.isFetching || campaignsQuery.isFetching}>Try again</Button>
+          </div>
+        ) : loading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 md:gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <CampaignCardSkeleton key={i} theme={theme} />
@@ -398,7 +412,13 @@ const AllCampaigns = () => {
         ) : (
           <>
             {/* CAMPAIGNS GRID */}
-            {displayedCampaigns.length === 0 ? (
+            {!creatorNiches.size ? (
+              <div className={"space-y-4 rounded-xl p-8 text-center " + theme.card}>
+                <h3 className={"text-lg font-semibold " + theme.text}>Add your niches to see campaigns</h3>
+                <p className={theme.muted}>Choose the topics you create content about.</p>
+                <Button asChild><Link to="/profile-setup">Add niches</Link></Button>
+              </div>
+            ) : displayedCampaigns.length === 0 ? (
               <div className={`${theme.card} ${theme.radius} p-12 text-center`}>
                 {searchTerm ? (
                   <>
@@ -415,8 +435,7 @@ const AllCampaigns = () => {
                   </>
                 ) : (
                   <p className={theme.muted}>
-                    No campaigns available that match your profile right now.
-                    Check back soon!
+                    No available campaigns match your niches and filters right now.
                   </p>
                 )}
               </div>
@@ -424,6 +443,8 @@ const AllCampaigns = () => {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 md:gap-6">
                 {displayedCampaigns.map((campaign, index) => {
                   const isApplied = appliedCampaignIds.includes(campaign.id);
+                  const unavailable = eligibilityReason(campaign);
+                  const deadline = deadlineLabel(campaign.application_deadline);
                   //@ts-ignore
                   const isFastApproval = fastBrandIds?.has(campaign.brand_id) ?? false;
                   const matchScore = computeMatchScore(campaign);
@@ -507,7 +528,7 @@ const AllCampaigns = () => {
                         <CardContent className="space-y-5 flex-grow flex flex-col px-6 pb-6">
                           {/* Niches */}
                           <div className="flex flex-wrap gap-2">
-                            {campaign.niches.slice(0, 3).map((niche) => (
+                            {campaign.niches?.slice(0, 3).map((niche) => (
                               <span
                                 key={niche}
                                 className={`px-2.5 py-1 rounded-lg ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100/50 text-blue-600'} border text-[10px] font-bold uppercase tracking-wider`}
@@ -515,7 +536,7 @@ const AllCampaigns = () => {
                                 {niche}
                               </span>
                             ))}
-                            {campaign.niches.length > 3 && (
+                            {(campaign.niches?.length ?? 0) > 3 && (
                               <span
                                 className={`px-2.5 py-1 rounded-lg ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100/50 text-blue-600'} border text-[10px] font-bold uppercase tracking-wider`}
                               >
@@ -596,8 +617,14 @@ const AllCampaigns = () => {
                             )}
                           </div>
 
+                          <div className={"space-y-1 text-sm " + theme.muted}>
+                            <p>{campaign.type === "barter" ? "Barter collaboration" : "Paid campaign"}</p>
+                            {deadline && <p>Apply by {deadline}</p>}
+                            {!isApplied && unavailable && !profileQuery.isLoading && <p>{unavailable}</p>}
+                            {profileQuery.isError && <button className="underline" onClick={() => void profileQuery.refetch()}>Retry profile check</button>}
+                          </div>
                           {/* Apply & Details Button */}
-                          <div className="flex gap-2 w-full mt-auto pt-2">
+                          <div className="flex flex-wrap gap-2 w-full mt-auto pt-2">
                             {isApplied ? (
                               <Button
                                 disabled
@@ -609,16 +636,17 @@ const AllCampaigns = () => {
                               </Button>
                             ) : (
                               <Button
+                                disabled={profile?.is_blocked || profileQuery.isLoading || profileQuery.isError || (!!profile?.profile_completed && !!unavailable) || unavailable === "Applications are closed"}
                                 onClick={() => handleOpenApplyModal(campaign)}
                                 className={`flex-1 rounded-xl font-black transition-all shadow-lg hover:shadow-primary/20 ${themeKey === 'dark' ? 'bg-primary hover:bg-primary/90 text-white' : 'bg-primary hover:bg-primary/90 text-white'}`}
                               >
                                 <Sparkles className="h-4 w-4 mr-2" />
-                                Apply
+                                {profile?.profile_completed ? "Apply" : "Complete profile"}
                               </Button>
                             )}
                             <Button
                               variant="outline"
-                              onClick={() => navigate(`/dashboard/campaigns/my/${campaign.id}`)}
+                              onClick={() => setDetailsCampaign(campaign)}
                               className={`px-4 rounded-xl font-bold border transition-all flex items-center ${
                                 themeKey === 'dark' 
                                   ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' 
@@ -640,6 +668,64 @@ const AllCampaigns = () => {
           </>
         )}
       </main>
+
+      <Dialog open={!!detailsCampaign} onOpenChange={(open) => {
+        if (!open) setDetailsCampaign(null);
+      }}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
+          {detailsCampaign && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="break-words">{detailsCampaign.name}</DialogTitle>
+                <DialogDescription>
+                  {detailsCampaign.brand_profiles?.company_name || "Campaign brief"}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 text-sm">
+                {detailsCampaign.description && (
+                  <p className="whitespace-pre-wrap break-words">{detailsCampaign.description}</p>
+                )}
+                <dl className="space-y-3">
+                  {detailsCampaign.deliverables && (
+                    <div>
+                      <dt className="font-semibold">Deliverables</dt>
+                      <dd className="whitespace-pre-wrap break-words text-muted-foreground">{detailsCampaign.deliverables}</dd>
+                    </div>
+                  )}
+                  {detailsCampaign.timeline && (
+                    <div>
+                      <dt className="font-semibold">Timeline</dt>
+                      <dd className="whitespace-pre-wrap break-words text-muted-foreground">{detailsCampaign.timeline}</dd>
+                    </div>
+                  )}
+                  {detailsCampaign.base_payout > 0 && (
+                    <div>
+                      <dt className="font-semibold">Base payout</dt>
+                      <dd className="text-muted-foreground">₹{detailsCampaign.base_payout.toLocaleString("en-IN")}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+              <DialogFooter>
+                {appliedCampaignIds.includes(detailsCampaign.id) ? (
+                  <Button asChild>
+                    <Link to={"/dashboard/campaigns/my/" + detailsCampaign.id}>View application</Link>
+                  </Button>
+                ) : (
+                  <div className="space-y-2">
+                    {eligibilityReason(detailsCampaign) && <p className="text-sm text-muted-foreground">{eligibilityReason(detailsCampaign)}</p>}
+                    <Button disabled={profile?.is_blocked || profileQuery.isLoading || profileQuery.isError || eligibilityReason(detailsCampaign) === "Applications are closed" || (!!profile?.profile_completed && !!eligibilityReason(detailsCampaign))}
+                      onClick={() => {
+                        setDetailsCampaign(null);
+                        handleOpenApplyModal(detailsCampaign);
+                      }}>{profile?.profile_completed ? "Apply" : "Complete profile"}</Button>
+                  </div>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* APPLICATION MODAL */}
       <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>

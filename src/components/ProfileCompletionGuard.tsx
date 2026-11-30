@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -8,7 +8,7 @@ const ProfileCompletionGuard = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
   const { user, role, loading: authLoading } = useAuth();
 
-  const { data: profileStatus, isLoading: checking } = useQuery({
+  const { data: profileStatus, isLoading: checking, isError, refetch } = useQuery({
     queryKey: ['profileStatus', user?.id],
     enabled: !authLoading && !!user && role === 'influencer',
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes to prevent lag on every page switch
@@ -19,11 +19,9 @@ const ProfileCompletionGuard = ({ children }: { children: ReactNode }) => {
         .eq('user_id', user?.id)
         .maybeSingle() as any;
 
-      if (error || !data) {
-        return { completed: false, isMagicLink: false };
-      }
+      if (error) throw error;
 
-      const isMagicLink = data?.custom_data?.created_via === 'magic_link' || !!sessionStorage.getItem("invited_via");
+      const isMagicLink = data?.custom_data?.created_via === 'magic_link';
       const isCompleted = data?.profile_completed === true;
 
       return { completed: isCompleted, isMagicLink };
@@ -43,6 +41,13 @@ const ProfileCompletionGuard = ({ children }: { children: ReactNode }) => {
     return <>{children}</>;
   }
 
+  if (isError) return (
+    <div className="space-y-3 p-8 text-center" role="alert">
+      <p>We couldn’t check your profile.</p>
+      <button className="underline" onClick={() => void refetch()}>Try again</button>
+    </div>
+  );
+
   // 1. If completed, always allow
   if (profileStatus?.completed) {
     return <>{children}</>;
@@ -58,12 +63,12 @@ const ProfileCompletionGuard = ({ children }: { children: ReactNode }) => {
   }
 
   // 3. Normal Creators (Organic Signups)
-  const isProfilePage = location.pathname === '/profile-setup' || location.pathname === '/dashboard';
+  const isProfilePage = location.pathname === '/profile-setup';
   if (isProfilePage) {
     return <>{children}</>;
   }
   
-  return <Navigate to="/profile-setup" replace />;
+  return <Navigate to={"/profile-setup" + (location.pathname === "/dashboard/campaigns/all" ? location.search : "")} replace />;
 };
 
 export default ProfileCompletionGuard;

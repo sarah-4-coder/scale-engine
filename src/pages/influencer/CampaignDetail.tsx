@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, memo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -147,7 +147,7 @@ const CampaignDetail = () => {
     influencerId || "",
   ) as { data: Contract | undefined };
   
-  const { data: payoutTransaction } = usePayoutTransaction(application?.id || "");
+  const { data: payoutTransaction } = usePayoutTransaction(application?.status === "paid" || application?.funding_status === "settled" ? application.id : "");
 
   const loading = campaignLoading || appLoading;
 
@@ -167,7 +167,20 @@ const CampaignDetail = () => {
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
+  const { hash } = useLocation();
   const [showContract, setShowContract] = useState(false);
+
+  useEffect(() => {
+    if (loading || !application || !hash) return;
+    const section = hash.slice(1) === "next-action"
+      ? contract && contract.status !== "signed" ? "agreement" : "content"
+      : hash.slice(1);
+    if (section === "agreement") setShowContract(true);
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(section)?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [application?.id, application?.status, contract?.status, hash, loading]);
 
   /* -------------------------------
      INITIALIZE CONTENT FIELDS
@@ -708,7 +721,7 @@ const CampaignDetail = () => {
                 ) : (
                   <div className="px-3 py-2 md:px-4 md:py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-2">
                     <CheckCircle2 className="h-3 w-3 text-blue-600" />
-                    <span className="text-xs font-bold text-blue-600 uppercase tracking-tighter italic">Platform Escrow Secured</span>
+                    <span className="text-xs font-bold text-blue-600 uppercase tracking-tighter italic">{application.funding_status === "funded" ? "Funding recorded" : application.funding_status === "settled" ? "Payout recorded" : "Funding pending"}</span>
                   </div>
                 )}
               </div>
@@ -722,7 +735,7 @@ const CampaignDetail = () => {
                 <div className="min-w-0">
                   <p className="text-[10px] md:text-xs opacity-60">Net Payout</p>
                   <p className={`font-bold ${theme.text} text-xs md:text-base truncate`}>
-                    ₹{(application.net_payout || (application.final_payout ? application.final_payout * 0.9 : campaign.base_payout * 0.9)).toLocaleString()}
+                    {application.net_payout != null ? "₹" + application.net_payout.toLocaleString("en-IN") : "Pending confirmation"}
                   </p>
                   <p className="text-[8px] text-muted-foreground">Incl. 10% TDS</p>
                 </div>
@@ -733,7 +746,7 @@ const CampaignDetail = () => {
                 <div className="min-w-0">
                   <p className="text-[10px] md:text-xs opacity-60">Payout Timeline</p>
                   <p className={`font-bold ${theme.text} text-xs md:text-base`}>
-                    {campaign.payout_delay_days || 7} Days
+                    {campaign.payout_delay_days != null ? campaign.payout_delay_days + " days" : "To be confirmed"}
                   </p>
                   <p className="text-[8px] text-muted-foreground">After content approval</p>
                 </div>
@@ -810,7 +823,7 @@ const CampaignDetail = () => {
                   };
               
               return (
-                <Card className={`${agreementStyles.card} ${theme.radius} overflow-hidden shadow-xl relative transition-all duration-500`}>
+                <Card id="agreement" className={`scroll-mt-24 ${agreementStyles.card} ${theme.radius} overflow-hidden shadow-xl relative transition-all duration-500`}>
                   <div 
                     className={`p-3 md:p-6 flex items-center justify-between cursor-pointer ${agreementStyles.hover} transition-colors`}
                     onClick={() => setShowContract(!showContract)}
@@ -868,7 +881,12 @@ const CampaignDetail = () => {
                   )}
 
                   {(application?.status === 'completed' || application?.status === 'paid') && (
-                    <div className={`mx-4 md:mx-6 mb-6 p-5 rounded-2xl border transition-all duration-300 ${agreementStyles.statusBg}`}>
+                    <div id="payout" className={`scroll-mt-24 mx-4 md:mx-6 mb-6 p-5 rounded-2xl border transition-all duration-300 ${agreementStyles.statusBg}`}>
+                      {payoutTransaction?.created_at && (
+                        <p className="mb-3 text-xs text-muted-foreground">
+                          Recorded {new Date(payoutTransaction.created_at).toLocaleDateString("en-IN")}
+                        </p>
+                      )}
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
                         <div className="flex items-center gap-3">
                           <div className={`p-2.5 rounded-xl ${agreementStyles.statusIcon}`}>
@@ -888,19 +906,21 @@ const CampaignDetail = () => {
                             </h4>
                             <p className={`text-[10px] font-bold opacity-70 ${agreementStyles.statusColor}`}>
                               {application.funding_status === 'settled' 
-                                ? `Settled on ${new Date(application.completed_at || Date.now()).toLocaleDateString()}`
-                                : campaign?.is_platform_secured 
-                                  ? `Your earnings are secured in escrow. Processing within ${campaign.payout_delay_days || 0} days.`
-                                  : `Campaign approved by ${campaign?.brand_profiles?.company_name || 'Agency'}. Payment scheduled as per external agreement.`}
+                                ? "Settlement recorded"
+                                : campaign?.is_platform_secured
+                                  ? (campaign.payout_delay_days != null
+                                    ? "Payout timing: " + campaign.payout_delay_days + " days after approval."
+                                    : "Payout timing will be confirmed.")
+                                  : "Payment is handled by the brand or agency under your agreement."}
                             </p>
-                            {application.funding_status === 'settled' && (
+                            {payoutTransaction?.created_at && (application.net_payout ?? payoutTransaction.amount) != null && (
                               <Button 
                                 variant="ghost" 
                                 size="sm" 
                                 onClick={() => generateInvoice({
                                   id: application.id,
-                                  created_at: application.completed_at || new Date().toISOString(),
-                                  amount: application.net_payout || application.final_payout,
+                                  created_at: payoutTransaction.created_at,
+                                  amount: application.net_payout ?? payoutTransaction.amount,
                                   description: `Payout for ${campaign.name}`,
                                   campaigns: { name: campaign.name },
                                   influencer_profiles: {
@@ -941,7 +961,8 @@ const CampaignDetail = () => {
                         </div>
                         <div className="text-right">
                           <p className={`text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 ${agreementStyles.statusColor}`}>Net In-Hand</p>
-                          <p className={`text-xl font-black tracking-tight ${agreementStyles.statusColor}`}>₹{application.net_payout || application.final_payout}</p>
+                          <p className={`text-xl font-black tracking-tight ${agreementStyles.statusColor}`}>{(application.net_payout ?? payoutTransaction?.amount) != null
+                            ? "₹" + (application.net_payout ?? payoutTransaction?.amount)?.toLocaleString("en-IN") : "To be confirmed"}</p>
                         </div>
                       </div>
                       <div className={`mt-4 p-3 rounded-lg ${themeKey === 'light' ? 'bg-blue-100/50 border-blue-200' : 'bg-black/20 border-white/5'} border`}>
@@ -971,7 +992,7 @@ const CampaignDetail = () => {
               <CardContent className="p-3 md:p-6 pt-0 space-y-3 md:space-y-4">
                 {/* SHORTLISTED - CAN NEGOTIATE */}
                 {application.status === "shortlisted" && (
-                  <div className="space-y-3 md:space-y-4">
+                  <div id="offer" className="scroll-mt-24 space-y-3 md:space-y-4">
                     <div
                       className={`p-3 md:p-4 rounded-lg bg-blue-500/10 border border-blue-500/30`}
                     >
@@ -1052,7 +1073,7 @@ const CampaignDetail = () => {
 
                 {/* ADMIN COUNTER OFFER */}
                 {application.status === "admin_negotiated" && (
-                  <div className="space-y-3 md:space-y-4">
+                  <div id="offer" className="scroll-mt-24 space-y-3 md:space-y-4">
                     <div
                       className={`p-3 md:p-4 rounded-lg bg-orange-500/10 border border-orange-500/30`}
                     >
@@ -1173,7 +1194,7 @@ const CampaignDetail = () => {
                 {/* ACCEPTED - SUBMIT CONTENT */}
                 {application.status === "accepted" &&
                   (!contract || contract?.status === "signed") && (
-                    <div className="space-y-3 md:space-y-4">
+                    <div id="content" className="scroll-mt-24 space-y-3 md:space-y-4">
                       <p className={`${theme.muted} text-xs md:text-sm`}>
                         Campaign accepted! Create your content and submit the links
                         below:
@@ -1304,7 +1325,7 @@ const CampaignDetail = () => {
 
                 {/* CONTENT REJECTED - RESUBMIT */}
                 {application?.status === "content_rejected" && (
-                  <div className="space-y-3 md:space-y-4">
+                  <div id="content" className="scroll-mt-24 space-y-3 md:space-y-4">
                     <div
                       className={`p-3 md:p-4 rounded-lg bg-red-500/10 border border-red-500/30`}
                     >

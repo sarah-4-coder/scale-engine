@@ -106,7 +106,7 @@ const LiveMediaKit = () => {
     try {
       const { data: influencerData, error: influencerError } = await supabase
         .from("influencer_profiles")
-        .select("id, user_id, instagram_handle, followers_count, niches, bio, profile_image_url, media_kit_bio, city, state, full_name, services, portfolio_theme")
+        .select("id, instagram_handle, followers_count, niches, bio, profile_image_url, media_kit_bio, city, state, full_name, services, portfolio_theme")
         .eq("instagram_handle", handle)
         .eq("media_kit_enabled", true)
         .single<CreatorProfile>();

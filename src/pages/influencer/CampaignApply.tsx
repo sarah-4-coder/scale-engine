@@ -18,11 +18,12 @@ const CampaignApply = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { theme, themeKey, setTheme } = useInfluencerTheme();
-  const { user: authUser, loading: authLoading } = useAuth();
+  const { user: authUser, role, loading: authLoading } = useAuth();
   
   const [step, setStep] = useState(1); // 1: Identity/Auth, 2: Commercials
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmationPending, setConfirmationPending] = useState(false);
   const [user, setUser] = useState<any>(null);
 
   const [campaign, setCampaign] = useState<any>(null);
@@ -31,7 +32,7 @@ const CampaignApply = () => {
   const [fullName, setFullName] = useState("");
   const [instagramHandle, setInstagramHandle] = useState("");
   const [followersCount, setFollowersCount] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(() => sessionStorage.getItem("invited_phone") || "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [negotiationPreference, setNegotiationPreference] = useState<'fixed' | 'negotiate'>('fixed');
@@ -44,7 +45,7 @@ const CampaignApply = () => {
       try {
         const { data: campaignData, error: campaignError } = await supabase
           .from("campaigns")
-          .select("id, name, base_payout, type, brand:brand_profiles!brand_id(company_name)")
+          .select("id, name, base_payout, type, status, application_deadline, brand:brand_profiles!fk_campaigns_brand_id_v1(company_name)")
           .eq("id", id)
           .maybeSingle();
 
@@ -54,7 +55,7 @@ const CampaignApply = () => {
         if (authUser) {
           const { data: profileData } = await supabase
             .from("influencer_profiles")
-            .select("*")
+            .select("full_name, instagram_handle, followers_count, phone_number, email")
             .eq("user_id", authUser.id)
             .maybeSingle();
 
@@ -62,7 +63,7 @@ const CampaignApply = () => {
             setFullName(profileData.full_name || "");
             setInstagramHandle(profileData.instagram_handle?.replace("@", "") || "");
             setFollowersCount(profileData.followers_count?.toString() || "");
-            setPhone(profileData.phone_number || "");
+            setPhone(profileData.phone_number || authUser.phone || sessionStorage.getItem("invited_phone") || "");
             setEmail((profileData as any).email || authUser.email || "");
           }
         }
@@ -75,7 +76,7 @@ const CampaignApply = () => {
     };
 
     init();
-  }, [id]);
+  }, [id, authUser?.id]);
 
   const handleNextToCommercials = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,56 +96,73 @@ const CampaignApply = () => {
     setSubmitting(true);
     
     try {
-      let currentUserId = user?.id;
-
-      // 1. Auth: If guest, sign up with email/password
-      if (!currentUserId) {
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              full_name: fullName,
-              phone: phone,
-              role: 'influencer'
-            }
-          }
-        });
-
-        if (authError) throw authError;
-        currentUserId = authData.user?.id;
+      if (!campaign || campaign.status !== "active" ||
+          (campaign.application_deadline && Date.parse(campaign.application_deadline) < Date.now())) {
+        throw new Error("Applications for this campaign are closed.");
+      }
+      if (authUser && role !== "influencer") {
+        throw new Error("Sign in with a creator account to apply.");
       }
 
-      if (!currentUserId) throw new Error("Authentication failed");
+      let currentUserId = authUser?.id;
+      if (!currentUserId) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: window.location.origin + "/apply/" + encodeURIComponent(campaign.id),
+            data: { full_name: fullName.trim(), role: "influencer" },
+          },
+        });
+        if (error) throw error;
+        if (!data.session) {
+          setConfirmationPending(true);
+          setPassword("");
+          return;
+        }
+        currentUserId = data.session.user.id;
+      }
 
-      // 2. Upsert Profile
-      const { data: profile, error: profileError } = await supabase
-        .from("influencer_profiles")
-        .upsert({
+      const { data: existing, error: lookupError } = await supabase.from("influencer_profiles")
+        .select("id, is_blocked, profile_completed, custom_data").eq("user_id", currentUserId).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing?.is_blocked) throw new Error("Your account is restricted from applying.");
+
+      const fromInvitation = sessionStorage.getItem("invitation_campaign_id") === campaign.id && !!authUser?.phone_confirmed_at;
+      if (!existing?.profile_completed && !fromInvitation) {
+        navigate("/profile-setup?campaign=" + encodeURIComponent(campaign.id), { replace: true });
+        return;
+      }
+      let profileId = existing?.id;
+      if (!existing?.profile_completed) {
+        const handle = instagramHandle.trim().replace(/^@/, "").toLowerCase();
+        const followers = Number(followersCount);
+        if (!/^[a-z0-9._]{1,30}$/.test(handle) || !Number.isInteger(followers) || followers < 0 || followers > 2_147_483_647) {
+          throw new Error("Enter a valid Instagram handle and follower count.");
+        }
+        const existingMetadata = existing?.custom_data;
+        const metadata = existingMetadata && typeof existingMetadata === "object" && !Array.isArray(existingMetadata)
+          ? existingMetadata : {};
+        const { data, error } = await supabase.from("influencer_profiles").upsert({
           user_id: currentUserId,
-          email: email || user?.email,
-          phone_number: phone,
-          full_name: fullName,
-          instagram_handle: instagramHandle.replace("@", ""),
-          followers_count: parseInt(followersCount),
-          profile_completed: false, // Mark as false to trigger the setup flow on dashboard
-          custom_data: { 
-            created_via: 'magic_link',
-            negotiation_requested: negotiationPreference === 'negotiate'
-          }
-        } as any, { onConflict: 'user_id' })
-        .select()
-        .single();
-
-      if (profileError) throw profileError;
+          email: email.trim() || authUser?.email,
+          phone_number: phone.trim(),
+          full_name: fullName.trim(),
+          instagram_handle: handle,
+          followers_count: followers,
+          custom_data: { ...metadata, created_via: "magic_link" },
+        }, { onConflict: "user_id" }).select("id").single();
+        if (error) throw error;
+        profileId = data.id;
+      }
 
       // 3. Submit Application
       const applicationData: any = {
         campaign_id: id,
-        influencer_id: profile.id,
+        influencer_id: profileId,
         status: 'applied',
         negotiation_requested: negotiationPreference === 'negotiate',
-        source: 'magic_link'
+        source: fromInvitation ? 'magic_link' : 'direct_apply'
       };
 
       const { error: appError } = await supabase
@@ -154,13 +172,17 @@ const CampaignApply = () => {
       if (appError) {
         if (appError.code === '23505') {
           toast.info("Application already submitted!");
-          navigate("/dashboard");
+          navigate(existing?.profile_completed ? "/dashboard/campaigns/my/" + campaign.id : "/dashboard", { replace: true });
           return;
         }
         throw appError;
       }
 
-      toast.success("Application submitted! Check your email to confirm.");
+      sessionStorage.removeItem("invitation_hash");
+      sessionStorage.removeItem("invitation_campaign_id");
+      sessionStorage.removeItem("invited_phone");
+      sessionStorage.removeItem("invited_via");
+      toast.success("Application submitted.");
       navigate("/dashboard");
     } catch (error: any) {
       console.error("Submission error:", error);
@@ -169,6 +191,16 @@ const CampaignApply = () => {
       setSubmitting(false);
     }
   };
+
+  if (confirmationPending && !authUser) {
+    return (
+      <main className="mx-auto max-w-md space-y-4 px-5 py-16">
+        <h1 className="text-2xl font-bold">Confirm your email</h1>
+        <p>Use the link we sent to {email} to return to this campaign and finish applying.</p>
+        <Button variant="outline" onClick={() => setConfirmationPending(false)}>Back to application</Button>
+      </main>
+    );
+  }
 
   if (loading || authLoading) {
     return (

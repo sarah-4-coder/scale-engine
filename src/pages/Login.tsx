@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -17,18 +17,6 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { signIn } = useAuth();
-  const navigate = useNavigate();
-
-  const handleRedirect = () => {
-    const invitedVia = sessionStorage.getItem("invited_via");
-    const campaignSlug = sessionStorage.getItem("campaign_context_slug");
-
-    if (invitedVia && campaignSlug) {
-      navigate(`/i/${campaignSlug}`);
-    } else {
-      navigate("/dashboard");
-    }
-  };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +27,6 @@ const Login = () => {
       setIsLoading(false);
     } else {
       toast.success("Welcome back 👋");
-      handleRedirect();
     }
   };
 

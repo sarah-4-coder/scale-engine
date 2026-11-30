@@ -144,16 +144,6 @@ const AdminNegotiations = () => {
       return;
     }
     // 🔔 Notify influencer about counter offer
-    sendNotification({
-      user_id: row.influencer.user_id,
-      role: "influencer",
-      type: "negotiation_countered",
-      title: "New offer from brand",
-      message: `Brand countered with ₹${counter}`,
-      metadata: {
-        campaign_id: row.id,
-      },
-    }).catch(console.error);
 
     toast.success("Counter offer sent");
 

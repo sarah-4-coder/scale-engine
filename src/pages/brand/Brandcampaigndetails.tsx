@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -424,6 +425,11 @@ const BrandCampaignDetails = () => {
       <div className="min-h-screen bg-background">
         <BrandNavbar />
         <div className="container mx-auto px-4 py-8">
+        {!razorpayEnabled && (
+          <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+            {razorpayUnavailableMessage}
+          </p>
+        )}
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground">Campaign not found</p>
@@ -485,7 +491,7 @@ const BrandCampaignDetails = () => {
                   <p className="text-xs text-blue-500/80">Add your logo and company details to build trust with influencers.</p>
                 </div>
               </div>
-              <Button size="sm" variant="outline" className="border-blue-500/30 text-blue-600 hover:bg-blue-500/10" onClick={() => navigate("/settings")}>
+              <Button size="sm" variant="outline" className="border-blue-500/30 text-blue-600 hover:bg-blue-500/10" onClick={() => navigate("/company/profile")}>
                 Complete Profile
               </Button>
             </div>

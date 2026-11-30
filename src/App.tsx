@@ -124,6 +124,7 @@ const AuthPage = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (user && role) {
+    const campaignSlug = sessionStorage.getItem("invited_via") && sessionStorage.getItem("campaign_context_slug");
     return (
       <Navigate
         to={
@@ -133,7 +134,9 @@ const AuthPage = ({ children }: { children: React.ReactNode }) => {
               ? "/agency/dashboard"
               : role === "brand"
                 ? "/company/dashboard"
-                : "/dashboard"
+                : campaignSlug
+                  ? "/i/" + encodeURIComponent(campaignSlug)
+                  : "/dashboard"
         }
         replace
       />
@@ -193,6 +196,8 @@ const AppRoutes = () => {
           </AuthPage>
         }
       />
+
+      <Route path="/agency/login" element={<AuthPage><BrandLogin agency /></AuthPage>} />
 
       {/* NEW: Agency Auth routes */}
       <Route
@@ -360,9 +365,9 @@ const AppRoutes = () => {
         path="/agency/profile"
         element={
           <ProtectedRoute allowedRoles={["agency"]}>
-            <Suspense fallback={<PageLoader />}>
-              <AgencyProfile />
-            </Suspense>
+            <AgencyProfileCompletionGuard>
+              <Suspense fallback={<PageLoader />}><AgencyProfile /></Suspense>
+            </AgencyProfileCompletionGuard>
           </ProtectedRoute>
         }
       />
