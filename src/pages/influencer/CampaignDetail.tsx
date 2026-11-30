@@ -66,6 +66,7 @@ interface Campaign {
   deliverables: string;
   timeline: string;
   base_payout: number;
+  type?: string | null;
   admin_user_id: string;
   payout_delay_days?: number;
   brand_profiles?: {
@@ -94,6 +95,7 @@ interface Application {
   negotiation_note?: string | null;
   negotiation_requested?: boolean;
   funding_status?: 'unfunded' | 'funded' | 'settled';
+  barter_delivery_status?: 'pending' | 'shipped' | 'received' | null;
   tds_amount?: number;
   net_payout?: number;
   completed_at?: string | null;
@@ -165,6 +167,7 @@ const CampaignDetail = () => {
     { label: string; url: string }[]
   >([]);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingDelivery, setConfirmingDelivery] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const { hash } = useLocation();
@@ -173,14 +176,15 @@ const CampaignDetail = () => {
   useEffect(() => {
     if (loading || !application || !hash) return;
     const section = hash.slice(1) === "next-action"
-      ? contract && contract.status !== "signed" ? "agreement" : "content"
+      ? application.status === "product_sent" && application.barter_delivery_status !== "received" ? "delivery"
+        : contract && contract.status !== "signed" ? "agreement" : "content"
       : hash.slice(1);
     if (section === "agreement") setShowContract(true);
     const frame = requestAnimationFrame(() => {
       document.getElementById(section)?.scrollIntoView({ block: "start" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [application?.id, application?.status, contract?.status, hash, loading]);
+  }, [application?.id, application?.status, application?.barter_delivery_status, contract?.status, hash, loading]);
 
   /* -------------------------------
      INITIALIZE CONTENT FIELDS
@@ -407,7 +411,27 @@ const CampaignDetail = () => {
   /* -------------------------------
      CONTENT SUBMISSION
   ------------------------------- */
+  const confirmDelivery = async () => {
+    if (!application || confirmingDelivery) return;
+    setConfirmingDelivery(true);
+    try {
+      const { error } = await supabase.rpc("confirm_creator_barter_delivery", { application_id: application.id });
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: ["campaign-application", campaignId, influencerId] });
+      void queryClient.invalidateQueries({ queryKey: ["my-campaigns", influencerId] });
+      toast.success("Delivery confirmed");
+    } catch {
+      toast.error("Couldn’t confirm delivery. Please try again.");
+    } finally {
+      setConfirmingDelivery(false);
+    }
+  };
+
   const submitContent = async () => {
+    if (campaign?.type === "barter" && application?.status !== "content_rejected" && application?.barter_delivery_status !== "received") {
+      toast.error("Confirm delivery before submitting content.");
+      return;
+    }
     if (!campaignId || !influencerId) return;
 
     // Validate that all fields are filled
@@ -797,7 +821,7 @@ const CampaignDetail = () => {
         </Card>
 
         {/* PARTNERSHIP AGREEMENT SECTION */}
-        {application && (application.status === "accepted" || application.status === "shortlisted" || application.status === "content_posted" || application.status === "completed" || application.status === "paid") && (
+        {application && (application.status === "accepted" || application.status === "product_sent" || application.status === "shortlisted" || application.status === "content_posted" || application.status === "completed" || application.status === "paid") && (
           <div className="mb-4 md:mb-8">
             {(() => {
               const agreementStyles = themeKey === 'light' 
@@ -861,10 +885,10 @@ const CampaignDetail = () => {
                             campaignInfluencerId={application.id}
                             campaignName={campaign.name}
                             brandName={campaign.brand_profiles?.company_name}
-                            brandProfile={campaign.brand_profiles}
+                            barter={campaign.type === "barter"}
                             finalPayout={application.final_payout || campaign.base_payout}
                             deliverables={campaign.deliverables}
-                            timeline={`${campaign.timeline} (Payout: ${campaign.payout_delay_days} days after approval)`}
+                            timeline={campaign.timeline}
                           />
                         </div>
                       </motion.div>
@@ -1191,8 +1215,29 @@ const CampaignDetail = () => {
                   </div>
                 )}
 
+                {campaign.type === "barter" && application.status === "accepted" && (
+                  <p id="delivery" className={"scroll-mt-24 rounded-xl border p-4 " + theme.muted}>
+                    Waiting for the brand to send your product.
+                  </p>
+                )}
+                {campaign.type === "barter" && application.status === "product_sent" && (
+                  <div id="delivery" className="scroll-mt-24 space-y-3 rounded-xl border p-4">
+                    <h3 className={"font-semibold " + theme.text}>Product delivery</h3>
+                    <p className={theme.muted}>
+                      {application.barter_delivery_status === "received"
+                        ? "You confirmed receipt. Follow the campaign timeline when submitting content."
+                        : "The brand marked your product as sent. Confirm once you receive it."}
+                    </p>
+                    {application.barter_delivery_status !== "received" && (
+                      <Button onClick={() => void confirmDelivery()} disabled={confirmingDelivery}>
+                        {confirmingDelivery ? "Confirming…" : "Confirm receipt"}
+                      </Button>
+                    )}
+                  </div>
+                )}
+
                 {/* ACCEPTED - SUBMIT CONTENT */}
-                {application.status === "accepted" &&
+                {((application.status === "accepted" && campaign.type !== "barter") || (application.status === "product_sent" && application.barter_delivery_status === "received")) &&
                   (!contract || contract?.status === "signed") && (
                     <div id="content" className="scroll-mt-24 space-y-3 md:space-y-4">
                       <p className={`${theme.muted} text-xs md:text-sm`}>

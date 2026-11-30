@@ -11,6 +11,12 @@ export const NotificationDrawer = ({ onClose }: { onClose: () => void }) => {
     markAllAsRead();
     onClose();
 
+    const leadId = n.metadata?.lead_id;
+    if (n.role === "influencer" && typeof leadId === "string") {
+      navigate("/dashboard/leads?lead=" + encodeURIComponent(leadId));
+      return;
+    }
+
     const campaignId = n.metadata?.campaign_id;
     if (!campaignId) return;
 

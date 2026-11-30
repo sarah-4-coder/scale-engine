@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
@@ -129,7 +130,6 @@ const ProfileSetup = () => {
           instagram_handle,
           followers_count,
           last_followers_fetch,
-          phone_number,
           city,
           state,
           niches,
@@ -144,7 +144,8 @@ const ProfileSetup = () => {
         setInstagramHandle(profile.instagram_handle || "");
         setFollowersCount(profile.followers_count);
         setLastFollowersFetch(profile.last_followers_fetch);
-        setPhone(profile.phone_number || user.phone || "");
+        const [contact] = await readCreatorContacts({ userId: user.id }).catch(() => []);
+        setPhone(contact?.phone_number || user.phone || "");
         setCity(profile.city || "");
         setState(profile.state || "");
         setSelectedNiches(profile.niches || []);

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -236,7 +237,7 @@ const BrandCampaignDetails = () => {
 
       const { data: applicantsData, error: applicantsError } = await supabase
         .from("campaign_influencers")
-        .select(`*, influencer_profiles(user_id, full_name, instagram_handle, phone_number, followers_count, niches, city, state)`)
+        .select(`*, influencer_profiles(id, user_id, full_name, instagram_handle, followers_count, niches, city, state)`)
         .eq("campaign_id", id)
         .order("created_at", { ascending: false });
 
@@ -247,10 +248,19 @@ const BrandCampaignDetails = () => {
         .select("influencer_id, contract_text, status, signed_at")
         .eq("campaign_id", id);
 
+      const contacts = await readCreatorContacts({
+        creatorIds: (applicantsData ?? []).map(row => row.influencer_profiles?.id).filter(Boolean) as string[],
+        campaignId: id,
+      }).catch(() => []);
+      const phones = new Map(contacts.map(contact => [contact.id, contact.phone_number]));
       const mergedApplicants = (applicantsData || []).map((row) => ({
         ...row,
+        influencer_profiles: {
+          ...row.influencer_profiles,
+          phone_number: phones.get(row.influencer_profiles?.id ?? "") ?? null,
+        },
         contracts: (contractsData || []).filter(
-          (c) => c.influencer_id === row.influencer_profiles.user_id
+          (c) => c.influencer_id === row.influencer_profiles?.id || c.influencer_id === row.influencer_profiles?.user_id
         ),
       }));
       setApplicants(mergedApplicants as any);

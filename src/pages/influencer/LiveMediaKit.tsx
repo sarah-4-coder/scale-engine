@@ -82,6 +82,7 @@ const LiveMediaKit = () => {
   const { handle } = useParams<{ handle: string }>();
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
+  const [portfolioLoadFailed, setPortfolioLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"portfolio" | "audience" | "services">("portfolio");
   const [scrolled, setScrolled] = useState(false);
@@ -103,6 +104,8 @@ const LiveMediaKit = () => {
   }, []);
 
   const loadCreatorProfile = async () => {
+    setLoading(true);
+    setPortfolioLoadFailed(false);
     try {
       const { data: influencerData, error: influencerError } = await supabase
         .from("influencer_profiles")
@@ -113,7 +116,7 @@ const LiveMediaKit = () => {
 
       if (influencerError) throw influencerError;
 
-      const { data: portfolioData } = await supabase
+      const { data: portfolioData, error: portfolioError } = await supabase
         .from("portfolio_content")
         .select("*")
         .eq("influencer_id", influencerData.id)
@@ -121,7 +124,10 @@ const LiveMediaKit = () => {
 
       setProfile(influencerData);
       setPortfolio((portfolioData as PortfolioItem[]) || []);
+      setPortfolioLoadFailed(!!portfolioError);
     } catch (error) {
+      setProfile(null);
+      setPortfolio([]);
       console.error("Error loading profile:", error);
       toast.error("Creator profile not found");
     } finally {
@@ -475,7 +481,13 @@ const LiveMediaKit = () => {
             ))}
           </div>
 
-          {activeTab === "portfolio" && (
+          {activeTab === "portfolio" && portfolioLoadFailed && (
+            <div className="rounded-xl border p-4 text-center" role="alert">
+              <p>Portfolio items couldn’t load.</p>
+              <button type="button" className="mt-2 underline" onClick={() => void loadCreatorProfile()}>Try again</button>
+            </div>
+          )}
+          {activeTab === "portfolio" && !portfolioLoadFailed && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
               {portfolio.map((item, index) => (
                 <div

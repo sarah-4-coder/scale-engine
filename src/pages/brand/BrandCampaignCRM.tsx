@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -73,6 +74,7 @@ interface Applicant {
   funding_status: string | null;
   negotiation_requested: boolean;
   posted_link: string[] | null;
+  barter_delivery_status?: string | null;
   created_at: string;
   influencer_profiles: {
     user_id: string;
@@ -196,6 +198,7 @@ const BrandCampaignCRM = () => {
       return [
         { id: "applied", label: "Applied", color: "blue" },
         { id: "shortlisted", label: "Shortlisted", color: "yellow" },
+        { id: "accepted", label: "Preparing Delivery", color: "emerald" },
         { id: "product_sent", label: "Product Sent", color: "orange" },
         { id: "product_received", label: "Product Received", color: "emerald" },
         { id: "content_posted", label: "Content Submitted", color: "rose" },
@@ -215,7 +218,6 @@ const BrandCampaignCRM = () => {
 
   const getColumnForStatus = useCallback((status: string) => {
     if (campaign?.type === "barter") {
-      if (status === "accepted") return "product_sent";
       return status;
     }
     if (["influencer_negotiated", "admin_negotiated"].includes(status)) return "negotiation";
@@ -378,7 +380,7 @@ const BrandCampaignCRM = () => {
 
       const { data: applicantsData, error: applicantsError } = await supabase
         .from("campaign_influencers")
-        .select(`*, influencer_profiles(user_id, full_name, instagram_handle, phone_number, followers_count, niches, city, state, gender, profile_image_url)`)
+        .select(`*, influencer_profiles(id, user_id, full_name, instagram_handle, followers_count, niches, city, state, gender, profile_image_url)`)
         .eq("campaign_id", id)
         .order("created_at", { ascending: false });
       if (applicantsError) throw applicantsError;
@@ -388,9 +390,18 @@ const BrandCampaignCRM = () => {
         .select("influencer_id, contract_text, status, signed_at")
         .eq("campaign_id", id);
 
+      const contacts = await readCreatorContacts({
+        creatorIds: (applicantsData ?? []).map(row => row.influencer_profiles?.id).filter(Boolean) as string[],
+        campaignId: id,
+      }).catch(() => []);
+      const phones = new Map(contacts.map(contact => [contact.id, contact.phone_number]));
       const merged = (applicantsData || []).map(row => ({
         ...row,
-        contracts: (contractsData || []).filter((c: any) => c.influencer_id === row.influencer_profiles.user_id),
+        influencer_profiles: {
+          ...row.influencer_profiles,
+          phone_number: phones.get(row.influencer_profiles?.id ?? "") ?? null,
+        },
+        contracts: (contractsData || []).filter((c: any) => c.influencer_id === row.influencer_profiles?.id || c.influencer_id === row.influencer_profiles?.user_id),
       }));
       setApplicants(merged as any);
     } catch (err: any) {
@@ -830,6 +841,13 @@ const BrandCampaignCRM = () => {
                </div>
 
               {/* NEGOTIATION PANEL */}
+              {campaign?.type === "barter" && selectedApplicant?.status === "product_sent" && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedApplicant.barter_delivery_status === "received"
+                    ? "Creator confirmed delivery"
+                    : "Waiting for the creator to confirm delivery"}
+                </p>
+              )}
               {selectedApplicant && ["applied", "shortlisted", "influencer_negotiated"].includes(selectedApplicant.status) && selectedApplicant.requested_payout && selectedApplicant.requested_payout !== campaign?.base_payout && (
                 <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-5 mt-6 space-y-4">
                   <div className="flex items-center justify-between">

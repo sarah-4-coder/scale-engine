@@ -675,11 +675,9 @@ const RosterManagement = () => {
 
       await ensureInfluencersInDb(influencersToPush);
 
-      // Fetch the IDs of the newly synced influencers
-      const { data: syncedInfluencers } = await supabase
-        .from('influencer_profiles')
-        .select('id, phone_number')
-        .in('phone_number', influencersToPush.map(inf => inf.phone_number));
+      const { data: syncedInfluencers } = await supabase.rpc('match_agency_roster_creators', {
+        phones: influencersToPush.map(influencer => influencer.phone_number),
+      });
 
       if (!syncedInfluencers) throw new Error("Failed to retrieve synced IDs");
 

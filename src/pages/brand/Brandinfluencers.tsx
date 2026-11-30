@@ -224,21 +224,9 @@ const BrandInfluencers = () => {
     }
   };
 
-  const handleBulkWhatsApp = async () => {
-    setIsBulkProcessing(true);
-    for (let i = 0; i < selectedInfluencers.length; i++) {
-        const inf = selectedInfluencers[i];
-        //@ts-expect-error
-        const phone = inf.phone_number || inf.full_name?.replace(/\D/g, '') || "919000000000"; // Fallback for testing
-        const formattedPhone = phone.toString().startsWith('91') ? phone : `91${phone}`;
-        const url = `https://wa.me/${formattedPhone}?text=Hi%20${inf.full_name}!%20Dotfluence%20has%20a%20campaign%20for%20you:%20https://dotfluence.in/magic`;
-        window.open(url, '_blank');
-        await new Promise(resolve => setTimeout(resolve, 1000));
-    }
-    setIsBulkProcessing(false);
+  const handleBulkWhatsApp = () => {
     setShowBulkWhatsAppDialog(false);
-    setSelectedIds([]);
-    toast.success(`Launched threads for ${selectedInfluencers.length} influencers`);
+    toast.info("Open a campaign CRM to contact its applicants.");
   };
 
   const handleBulkPushToCampaign = async () => {
@@ -259,7 +247,7 @@ const BrandInfluencers = () => {
             campaign_id: targetCampaignId,
             influencer_id: inf.id,
             status: 'applied',
-            payout_agreed: 0
+            source: "manual_add"
         }));
 
         const { error } = await supabase.from('campaign_influencers').insert(applications);

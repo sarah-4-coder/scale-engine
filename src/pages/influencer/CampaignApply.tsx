@@ -1,3 +1,4 @@
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -55,7 +56,7 @@ const CampaignApply = () => {
         if (authUser) {
           const { data: profileData } = await supabase
             .from("influencer_profiles")
-            .select("full_name, instagram_handle, followers_count, phone_number, email")
+            .select("full_name, instagram_handle, followers_count")
             .eq("user_id", authUser.id)
             .maybeSingle();
 
@@ -63,8 +64,9 @@ const CampaignApply = () => {
             setFullName(profileData.full_name || "");
             setInstagramHandle(profileData.instagram_handle?.replace("@", "") || "");
             setFollowersCount(profileData.followers_count?.toString() || "");
-            setPhone(profileData.phone_number || authUser.phone || sessionStorage.getItem("invited_phone") || "");
-            setEmail((profileData as any).email || authUser.email || "");
+            const [contact] = await readCreatorContacts({ userId: authUser.id }).catch(() => []);
+            setPhone(contact?.phone_number || authUser.phone || sessionStorage.getItem("invited_phone") || "");
+            setEmail(contact?.email || authUser.email || "");
           }
         }
       } catch (error) {

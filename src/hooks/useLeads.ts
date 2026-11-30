@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
 export interface MediaKitLead {
@@ -17,9 +16,9 @@ export interface MediaKitLead {
 }
 
 export const useLeads = (influencerId: string | null) => {
-  const { user } = useAuth();
   const [leads, setLeads] = useState<MediaKitLead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   const fetchLeads = useCallback(async () => {
     if (!influencerId) {
@@ -28,16 +27,17 @@ export const useLeads = (influencerId: string | null) => {
     }
     
     setLoading(true);
-    const { data, error } = await supabase
+    setError(false);
+    const { data, error: loadError } = await supabase
       .from("media_kit_leads" as any)
       .select("*")
       .eq("influencer_id", influencerId)
       .order("created_at", { ascending: false });
       
-    if (!error && data) {
+    if (!loadError && data) {
       setLeads((data as unknown) as MediaKitLead[]);
-    } else if (error) {
-      console.error("Error fetching leads:", error);
+    } else if (loadError) {
+      setError(true);
     }
     setLoading(false);
   }, [influencerId]);
@@ -54,7 +54,7 @@ export const useLeads = (influencerId: string | null) => {
     const { error } = await supabase
       .from("media_kit_leads" as any)
       .update({ status })
-      .eq("id", leadId);
+      .eq("id", leadId).eq("influencer_id", influencerId).select("id").single();
     if (error) {
       toast.error("Failed to update lead status");
     } else {
@@ -64,7 +64,7 @@ export const useLeads = (influencerId: string | null) => {
 
   const pendingCount = leads.filter(l => l.status === "pending").length;
 
-  return { leads, loading, pendingCount, updateStatus, refetch: fetchLeads };
+  return { leads, loading, error, pendingCount, updateStatus, refetch: fetchLeads };
 };
 
 /** Hook that returns just the unread leads count — for nav badges */

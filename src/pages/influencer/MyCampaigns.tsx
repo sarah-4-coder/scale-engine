@@ -32,6 +32,7 @@ interface Campaign {
   deliverables: string;
   timeline: string;
   base_payout: number;
+  type?: string | null;
   admin_user_id: string;
     brand_profiles?: {
       company_name: string;
@@ -47,6 +48,7 @@ interface Campaign {
 
 interface Application {
   campaigns: Campaign | null;
+  barter_delivery_status?: string | null;
   campaign_id: string;
   status: string;
   requested_payout: number | null;
@@ -78,7 +80,7 @@ const MyCampaigns = () => {
   const influencerId = profileQuery.data?.id ?? "";
   const applicationsQuery = useMyCampaigns(influencerId);
   const applications = (applicationsQuery.data ?? []) as Application[];
-  const needsAgreementStatus = applications.some(application => application.status === "accepted");
+  const needsAgreementStatus = applications.some(application => ["accepted", "product_sent"].includes(application.status));
   const agreements = useQuery({
     queryKey: ["creator-agreement-status", influencerId],
     enabled: !!influencerId && needsAgreementStatus,
@@ -90,8 +92,17 @@ const MyCampaigns = () => {
     },
   });
 
+  const getUnsignedAction = (application: Application) => {
+    const agreement = agreements.data?.find(row => row.campaign_id === application.campaign_id);
+    return agreement && agreement.status !== "signed" ? { label: "Sign agreement", section: "agreement" } : null;
+  };
+
   const getCreatorAction = (application: Application) => {
-    if (application.status !== "accepted" || !agreements.data) return creatorActions[application.status];
+    if (application.status === "accepted" && application.campaigns?.type === "barter") {
+      return getUnsignedAction(application) ?? null;
+    }
+    if (application.status === "product_sent" && application.barter_delivery_status !== "received") return { label: "Confirm delivery", section: "delivery" };
+    if (!["accepted", "product_sent"].includes(application.status) || !agreements.data) return creatorActions[application.status];
     const agreement = agreements.data.find(row => row.campaign_id === application.campaign_id);
     return agreement && agreement.status !== "signed"
       ? { label: "Sign agreement", section: "agreement" }
@@ -182,8 +193,8 @@ const MyCampaigns = () => {
 
   const applicationsWithDetails = applications.filter(application => application.campaigns);
   const groups = [
-    { name: "Needs your action", apps: applicationsWithDetails.filter(app => creatorActions[app.status]) },
-    { name: "Waiting on brand", apps: applicationsWithDetails.filter(app => !creatorActions[app.status] && !closedStatuses.has(app.status)) },
+    { name: "Needs your action", apps: applicationsWithDetails.filter(app => getCreatorAction(app)) },
+    { name: "Waiting on brand", apps: applicationsWithDetails.filter(app => !getCreatorAction(app) && !closedStatuses.has(app.status)) },
     { name: "Completed and closed", apps: applicationsWithDetails.filter(app => closedStatuses.has(app.status)) },
   ];
 

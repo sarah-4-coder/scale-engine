@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -173,7 +174,7 @@ const AdminManageInfluencers = () => {
     const { data: profiles } = await supabase
       .from("influencer_profiles")
       .select(
-        "id, user_id, full_name, instagram_profile_url, followers_count, phone_number, niches, city, state, is_blocked, blocked_reason",
+        "id, user_id, full_name, instagram_profile_url, followers_count, niches, city, state, is_blocked, blocked_reason",
       );
       //@ts-ignore
     const userIds = profiles?.map((p) => p.user_id) || [];
@@ -184,10 +185,13 @@ const AdminManageInfluencers = () => {
     //@ts-ignore
     const emailMap = new Map(emails?.map((e) => [e.id, e.email]));
 
+    const contacts = await readCreatorContacts({ creatorIds: profiles?.map(profile => profile.id) ?? [] }).catch(() => []);
+    const phones = new Map(contacts.map(contact => [contact.id, contact.phone_number]));
     const merged =
       profiles?.map((p) => ({
         //@ts-ignore
         ...p,
+        phone_number: phones.get(p.id) ?? "",
         //@ts-ignore
         email: emailMap.get(p.user_id) || "—",
       })) || [];

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { memo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -113,12 +114,14 @@ const InfluencerDashboard = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("influencer_profiles")
-        .select("id, custom_data, email, full_name, followers_count, instagram_handle, is_blocked, niches, phone_number, profile_completed, profile_image_url")
+        .select("id, custom_data, full_name, followers_count, instagram_handle, is_blocked, niches, profile_completed, profile_image_url")
         .eq("user_id", user?.id)
         .maybeSingle();
 
       if (error) throw error;
-      return data as any;
+      if (!data || !user?.id) return data;
+      const [contact] = await readCreatorContacts({ userId: user.id });
+      return { ...data, email: contact?.email, phone_number: contact?.phone_number };
     }
   });
 

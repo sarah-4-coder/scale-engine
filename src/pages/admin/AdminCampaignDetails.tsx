@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
+import { readCreatorContacts } from "@/lib/creatorContacts";
 import { razorpayEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -279,7 +280,6 @@ const AdminCampaignDetails = () => {
           id,
           user_id,
           full_name,
-          phone_number,
           instagram_handle,
           followers_count,
           niches,
@@ -295,9 +295,18 @@ const AdminCampaignDetails = () => {
       .select("influencer_id, contract_text, status, signed_at")
       .eq("campaign_id", campaignId);
 
-    const mergedRows = (applicantsData || []).map(row => ({
+    const contacts = await readCreatorContacts({
+        creatorIds: (applicantsData ?? []).map(row => row.influencer_profiles?.id).filter(Boolean) as string[],
+        campaignId: campaignId,
+      }).catch(() => []);
+      const phones = new Map(contacts.map(contact => [contact.id, contact.phone_number]));
+      const mergedRows = (applicantsData || []).map(row => ({
       ...row,
-      contracts: (contractsData || []).filter(c => c.influencer_id === row.influencer_profiles.user_id)
+        influencer_profiles: {
+          ...row.influencer_profiles,
+          phone_number: phones.get(row.influencer_profiles?.id ?? "") ?? null,
+        },
+      contracts: (contractsData || []).filter(c => c.influencer_id === row.influencer_profiles?.id || c.influencer_id === row.influencer_profiles?.user_id)
     }));
 
     setRows(mergedRows as any);

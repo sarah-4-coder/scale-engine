@@ -82,29 +82,17 @@ export const useSignContract = () => {
       campaignId: string; 
       influencerId: string;
     }) => {
-      // Update contract status
-      const { data, error } = await supabase
-        .from('contracts')
-        //@ts-ignore
-        .update({
-          status: 'signed',
-          signed_at: new Date().toISOString(),
-        })
-        .eq('campaign_id', campaignId)
-        .eq('influencer_id', influencerId)
-        .select()
-        .single();
-
+      const { data: agreement, error: lookupError } = await supabase.from("contracts")
+        .select("contract_text").eq("campaign_id", campaignId).eq("influencer_id", influencerId).single();
+      if (lookupError) throw lookupError;
+      const { data: application, error: applicationError } = await supabase.from("campaign_influencers")
+        .select("id").eq("campaign_id", campaignId).eq("influencer_id", influencerId).single();
+      if (applicationError) throw applicationError;
+      const { data, error } = await supabase.rpc("sign_creator_agreement", {
+        application_id: application.id,
+        expected_text: agreement.contract_text,
+      }).single();
       if (error) throw error;
-
-      // Update campaign_influencers
-      await supabase
-        .from('campaign_influencers')
-        //@ts-ignore
-        .update({ contract_signed: true })
-        .eq('campaign_id', campaignId)
-        .eq('influencer_id', influencerId);
-
       return data;
     },
     onSuccess: (_, variables) => {

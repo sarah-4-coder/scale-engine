@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
 import { useLeads, MediaKitLead } from "@/hooks/useLeads";
-import { useDashboardStats } from "@/hooks/useCampaigns";
+import { useSearchParams } from "react-router-dom";
+import { useInfluencerProfile } from "@/hooks/useCampaigns";
 import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 import MobileBottomNav from "@/components/influencer/MobileBottomNav";
 import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackground";
@@ -33,22 +34,25 @@ const LeadCard = ({
   themeKey,
   theme,
   onUpdate,
+  focused,
 }: {
   lead: MediaKitLead;
+  focused: boolean;
   themeKey: string;
   theme: any;
   onUpdate: (id: string, status: "responded" | "closed" | "rejected") => Promise<void>;
 }) => {
-  const [expanding, setExpanding] = useState(false);
+  const [expanding, setExpanding] = useState(focused);
   const statusCfg = STATUS_CONFIG[lead.status];
 
   return (
     <motion.div
+      id={"lead-" + lead.id}
       layout
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20 }}
-      className={`rounded-2xl border p-4 md:p-6 transition-all duration-300 ${
+      className={`scroll-mt-24 rounded-2xl border p-4 md:p-6 transition-all duration-300 ${
         themeKey === "dark"
           ? "bg-white/3 border-white/8 hover:border-white/15"
           : "bg-white border-slate-100 shadow-sm hover:shadow-md"
@@ -187,13 +191,21 @@ const LeadCard = ({
 const Leads = () => {
   const { user } = useAuth();
   const { theme, themeKey, setTheme } = useInfluencerTheme();
-  const { data: stats } = useDashboardStats(user?.id || "");
-  const influencerId = (stats as any)?.influencerId || null;
-  const { leads, loading, pendingCount, updateStatus, refetch } = useLeads(influencerId);
+  const { data: profile } = useInfluencerProfile(user?.id || "");
+  const influencerId = profile?.id ?? null;
+  const [params] = useSearchParams();
+  const focusedLeadId = params.get("lead");
+  const { leads, loading, error, pendingCount, updateStatus, refetch } = useLeads(influencerId);
 
   const [filter, setFilter] = useState<"all" | "pending" | "responded" | "closed" | "rejected">("all");
 
   const filtered = filter === "all" ? leads : leads.filter(l => l.status === filter);
+  useEffect(() => {
+    if (!focusedLeadId || !leads.some(lead => lead.id === focusedLeadId)) return;
+    setFilter("all");
+    const frame = requestAnimationFrame(() => document.getElementById("lead-" + focusedLeadId)?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, [focusedLeadId, leads]);
 
   return (
     <div
@@ -287,8 +299,9 @@ const Leads = () => {
           <div className="space-y-4">
             {filtered.map(lead => (
               <LeadCard
-                key={lead.id}
+                key={lead.id + (focusedLeadId === lead.id ? ":focused" : "")}
                 lead={lead}
+                focused={focusedLeadId === lead.id}
                 themeKey={themeKey}
                 theme={theme}
                 onUpdate={updateStatus}

@@ -22,7 +22,7 @@ import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useContract } from "@/hooks/useContracts";
-import { genAI } from "@/lib/gemini";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface ContractGeneratorProps {
   campaignId: string;
@@ -33,18 +33,9 @@ interface ContractGeneratorProps {
   deliverables: string;
   timeline: string;
   brandName?: string;
-  brandProfile?: any;
+  barter?: boolean;
 }
 
-/**
- * AI-Generated Smart Contract Component
- *
- * Features:
- * - Generates contracts using Gemini API
- * - Displays "Payment Secured by Dotfluence Escrow" messaging
- * - Allows influencers to review and digitally sign
- * - Downloads contract as PDF
- */
 export const ContractGenerator = ({
   campaignId,
   influencerId,
@@ -54,9 +45,10 @@ export const ContractGenerator = ({
   deliverables,
   timeline,
   brandName = "the Brand",
-  brandProfile,
+  barter = false,
 }: ContractGeneratorProps) => {
   const { theme, themeKey } = useInfluencerTheme();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [contract, setContract] = useState<string | null>(null);
   const [signed, setSigned] = useState(false);
@@ -69,7 +61,9 @@ export const ContractGenerator = ({
   // Load existing contract on mount
   useEffect(() => {
     if (existingContract) {
-      setContract(existingContract.contract_text);
+      const signature = existingContract.status === "signed" && existingContract.signed_at
+        ? "\n\nSigned on " + new Date(existingContract.signed_at).toLocaleString("en-IN") : "";
+      setContract(existingContract.contract_text + signature);
       setSigned(existingContract.status === "signed");
     }
   }, [existingContract]);
@@ -100,66 +94,20 @@ export const ContractGenerator = ({
         throw new Error("User not found");
       }
 
-      const influencerEmail = user.email;
-      const influencerName = profile.full_name || user.email;
-      const instagramHandle = profile.instagram_handle;
+      const creator = [profile.full_name || user.email, profile.instagram_handle && "@" + profile.instagram_handle]
+        .filter(Boolean).join(" ");
+      const contractText = [
+        "CAMPAIGN AGREEMENT",
+        "Campaign: " + campaignName,
+        "Brand: " + brandName,
+        "Creator: " + creator,
+        "",
+        "Deliverables: " + (deliverables || "See campaign brief"),
+        "Timeline: " + (timeline || "See campaign brief"),
+        "Compensation: " + (barter ? "Barter collaboration per campaign brief" : "₹" + finalPayout.toLocaleString("en-IN")),
+      ].join("\n");
 
-      console.log("Generating contract for:", {
-        name: influencerName,
-        email: influencerEmail,
-        handle: instagramHandle,
-      });
-
-      // Get Gemini API key from environment
-      const GEMINI_API_KEY = import.meta.env.VITE_GOOGLE_AI_API_KEY || import.meta.env.VITE_GEMINI_API_KEY;
-
-      if (!GEMINI_API_KEY) {
-        throw new Error(
-          "Gemini API key not configured. Please add VITE_GOOGLE_AI_API_KEY or VITE_GEMINI_API_KEY to your .env file.\n\n" +
-            "Get your API key from: https://ai.google.dev/gemini-api/docs/api-key",
-        );
-      }
-
-      // Call Gemini API to generate contract
-      const response = await genAI.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: `Generate a professional influencer marketing contract for ${brandName}.
-        
-        PARTIES:
-        1. Brand: ${brandName} 
-           ${brandProfile?.industry ? `Industry: ${brandProfile.industry}` : ""}
-           ${brandProfile?.city ? `Address: ${brandProfile.city}, ${brandProfile.state}` : ""}
-        2. Influencer: ${influencerName} (@${instagramHandle})
-        
-        CAMPAIGN DETAILS:
-        - Campaign Name: ${campaignName}
-        - Payout: ₹${finalPayout}
-        - Deliverables: ${deliverables}
-        - Timeline: ${timeline}
-        
-        INSTRUCTIONS:
-        1. Use formal legal tone but maintain a partnership spirit.
-        2. State clearly: "Payment is secured by Dotfluence Escrow and will be released upon visual verification of content."
-        3. Do NOT use markdown symbols like asterisks (*) or hash symbols (#) for formatting. Use plain text with clear line breaks and CAPS for headings.
-        4. Include sections for: Deliverables, Payout Terms, Content Rights (90 days), and Mutual Professionalism.
-        5. Add a "SIGNATURES" section at the end for the Brand and the Influencer.
-        6. Keep it under 400 words.`,
-      });
-
-      const rawText = response.text;
-      const contractText = rawText
-        .replace(/\*\*/g, "") // Remove bold
-        .replace(/\*/g, "-")  // Replace bullets with dashes
-        .replace(/#{1,6}\s?/g, "") // Remove headers
-        .trim();
-
-      if (!contractText) {
-        throw new Error("Failed to generate contract text");
-      }
-
-      setContract(contractText);
-
-      const { error: insertError } = await supabase.from("contracts").upsert({
+      const { error: insertError } = await supabase.from("contracts").insert({
         campaign_influencer_id: campaignInfluencerId,
         campaign_id: campaignId,
         influencer_id: influencerId,
@@ -167,14 +115,15 @@ export const ContractGenerator = ({
         status: "pending_signature",
         created_at: existingContract?.created_at || new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      } as any, { onConflict: 'campaign_id, influencer_id' });
+      } as any);
 
       if (insertError) {
         console.error("Database insert error:", insertError);
         throw new Error("Failed to save contract to database");
       }
 
-      toast.success("Contract generated successfully!");
+      setContract(contractText);
+      toast.success("Agreement prepared for review");
     } catch (error) {
       console.error("Error generating contract:", error);
       const errorMessage =
@@ -194,44 +143,25 @@ export const ContractGenerator = ({
   };
 
   const signContract = async () => {
+    if (!contract) return;
     try {
-      // Append signature date to text for persistence in the document itself
-      const signatureBlock = `\n\n------------------------------------------------\nDIGITALLY SIGNED BY: ${existingContract?.metadata?.full_name || 'Influencer'}\nDATE: ${new Date().toLocaleString()}\nIP: ${existingContract?.metadata?.ip || 'Verified Remote'}\n------------------------------------------------`;
-      const finalContractText = `${contract}${signatureBlock}`;
-
-      // Update contract status and text
-      const { error: contractError } = await supabase
-        .from("contracts")
-        //@ts-ignore
-        .update({
-          status: "signed",
-          signed_at: new Date().toISOString(),
-          contract_text: finalContractText,
-        } as any)
-        //@ts-ignore
-        .eq("campaign_influencer_id", campaignInfluencerId);
-
-      if (contractError) {
-        throw contractError;
-      }
-
-      // Update campaign status
-      const { error: campaignError } = await supabase
-        .from("campaign_influencers")
-        //@ts-ignore
-        .update({ contract_signed: true })
-        .eq("id", campaignInfluencerId);
-
-      if (campaignError) {
-        throw campaignError;
-      }
-
-      setContract(finalContractText);
+      const { data: agreement, error } = await supabase.rpc("sign_creator_agreement", {
+        application_id: campaignInfluencerId,
+        expected_text: contract,
+      }).single();
+      if (error) throw error;
+      const recordedSignature = agreement.signed_at
+        ? "\n\nSigned on " + new Date(agreement.signed_at).toLocaleString("en-IN")
+        : "";
+      setContract(agreement.contract_text + recordedSignature);
       setSigned(true);
-      toast.success("Contract signed successfully! 🎉");
+      void queryClient.invalidateQueries({ queryKey: ["contract", campaignId, influencerId] });
+      void queryClient.invalidateQueries({ queryKey: ["campaign-application", campaignId, influencerId] });
+      void queryClient.invalidateQueries({ queryKey: ["creator-agreement-status", influencerId] });
+      toast.success("Agreement signed");
     } catch (error) {
-      console.error("Error signing contract:", error);
-      toast.error("Failed to sign contract. Please try again.");
+      console.error("Error signing agreement:", error);
+      toast.error("Couldn’t sign this agreement. Reload the campaign and try again.");
     }
   };
 
@@ -251,7 +181,6 @@ export const ContractGenerator = ({
   };
 
   // Check if API key is configured
-  const apiKeyConfigured = !!(import.meta.env.VITE_GOOGLE_AI_API_KEY || import.meta.env.VITE_GEMINI_API_KEY);
 
   return (
     <Card className={`${theme.card} ${theme.radius}`}>
@@ -261,7 +190,7 @@ export const ContractGenerator = ({
           <div>
             <CardTitle className={theme.text}>Smart Contract</CardTitle>
             <CardDescription className={theme.muted}>
-              AI-generated, legally binding agreement
+              Review your campaign terms before signing
             </CardDescription>
           </div>
         </div>
@@ -269,42 +198,6 @@ export const ContractGenerator = ({
 
       <CardContent className="space-y-4">
         {/* API Key Warning */}
-        {!apiKeyConfigured && !contract && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`flex items-start gap-2 p-4 rounded-xl ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/30' : 'bg-slate-50 border-slate-200'}`}
-          >
-            <AlertCircle className={`h-5 w-5 ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-600'} flex-shrink-0 mt-0.5`} />
-            <div className="flex-1">
-              <p className={`text-sm font-black mb-1 ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-700'}`}>
-                AI Contract Generation Not Configured
-              </p>
-              <p className={`text-xs ${themeKey === 'dark' ? 'text-blue-400/80' : 'text-slate-600'}`}>
-                Contact your administrator to set up the Gemini API key.
-              </p>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Escrow Security Badge */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`flex items-center justify-between p-4 rounded-xl ${themeKey === 'dark' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-blue-50 border-blue-100'} backdrop-blur-md`}
-        >
-          <div className="flex items-center gap-2">
-            <Shield className={`h-5 w-5 ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-600'}`} />
-            <p className={`text-sm font-black tracking-tight ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-700'}`}>
-              SECURE ESCROW VERIFIED
-            </p>
-          </div>
-          <div className={`flex items-center gap-1 ${themeKey === 'dark' ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-600 text-white shadow-sm'} px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest`}>
-            <Check className="h-3 w-3" />
-            Certified
-          </div>
-        </motion.div>
-
         {/* Contract Display */}
         {contract ? (
           <div className="space-y-4">
@@ -378,7 +271,7 @@ export const ContractGenerator = ({
         ) : (
           <Button
             onClick={generateContract}
-            disabled={loading || !apiKeyConfigured}
+            disabled={loading}
             className={`w-full h-11 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'}`}
           >
             {loading ? (
@@ -389,9 +282,7 @@ export const ContractGenerator = ({
             ) : (
               <>
                 <FileText className="h-3 w-3 md:h-4 md:w-4 mr-1.5 md:mr-2" />
-                {apiKeyConfigured
-                  ? "Generate Contract"
-                  : "Setup Required"}
+                Prepare agreement
               </>
             )}
           </Button>
@@ -399,7 +290,7 @@ export const ContractGenerator = ({
 
         {/* Info Text */}
         <p className={`text-[10px] font-bold uppercase tracking-widest text-center mt-4 ${theme.muted}`}>
-          AI-generated • legally binding once signed
+          Campaign terms and signature record
         </p>
       </CardContent>
     </Card>
