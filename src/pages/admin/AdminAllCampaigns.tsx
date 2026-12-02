@@ -1,58 +1,122 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertCircle, LogOut, User, Plus, Filter, Search, MoreHorizontal, Briefcase, Users as UsersIcon, MapPin, Calendar, Clock, ArrowUpRight, Shield } from "lucide-react";
-import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { useAuth } from "@/hooks/useAuth";
+import { AlertCircle, User, Plus, Search, Briefcase, Building2, Users as UsersIcon, Clock, ArrowLeft, ArrowRight, ArrowUpRight, Shield } from "lucide-react";
 import AdminNavbar from "@/components/adminNavbar";
 
 interface Campaign {
   id: string;
   name: string;
   description: string | null;
-  niches: string[];
-  deliverables: string;
+  niches: string[] | null;
   timeline: string;
   base_payout: number;
-  status: string;
   managed_by_dotfluence: boolean;
   transfer_request_status: string | null;
-  created_at: string;
+  status: string | null;
+  brand_id: string;
+}
+
+interface Brand { id: string; company_name: string | null; agency_id: string | null }
+interface Agency { id: string; agency_name: string | null }
+
+function ActiveCount({ campaigns }: { campaigns: Campaign[] }) {
+  const count = campaigns.filter(campaign => campaign.status === "active").length;
+  return <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">{count} active</span>;
 }
 
 const AdminAllCampaigns = () => {
-  const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  const [agencies, setAgencies] = useState<Agency[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [search, setSearch] = useState("");
 
   const fetchCampaigns = async () => {
-    const { data, error } = await supabase
-      .from("campaigns")
-      .select("*")
-      .order("created_at", { ascending: false });
+    setLoadError(false);
+    const [campaignResult, brandResult, agencyResult] = await Promise.all([
+      supabase.from("campaigns")
+        .select("id, name, description, niches, timeline, base_payout, managed_by_dotfluence, transfer_request_status, status, brand_id")
+        .order("created_at", { ascending: false }),
+      supabase.from("brand_profiles").select("id, company_name, agency_id").order("company_name"),
+      supabase.from("agency_profiles").select("id, agency_name").order("agency_name"),
+    ]);
 
-    if (error) {
-      toast.error("Failed to load campaigns");
+    setLoading(false);
+    if (campaignResult.error || brandResult.error || agencyResult.error) {
+      setLoadError(true);
       return;
     }
 
-    setCampaigns(data || []);
-    setLoading(false);
+    setCampaigns(campaignResult.data ?? []);
+    setBrands(brandResult.data ?? []);
+    setAgencies(agencyResult.data ?? []);
   };
 
   useEffect(() => {
     fetchCampaigns();
   }, []);
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/");
+  const brandsById = useMemo(() => new Map(brands.map(brand => [brand.id, brand])), [brands]);
+  const campaignsByBrand = useMemo(() => {
+    const byBrand = new Map<string, Campaign[]>();
+    for (const campaign of campaigns) {
+      const group = byBrand.get(campaign.brand_id) ?? [];
+      group.push(campaign);
+      byBrand.set(campaign.brand_id, group);
+    }
+    return byBrand;
+  }, [campaigns]);
+  const brandCampaigns = (brand: Brand) => campaignsByBrand.get(brand.id) ?? [];
+  const brandName = (brand: Brand) => brand.company_name || "Unnamed brand";
+  const agencyName = (agency: Agency) => agency.agency_name || "Unnamed agency";
+  const agencyClients = (agency: Agency) => brands.filter(brand => brand.agency_id === agency.id);
+  const selectedBrand = brandsById.get(params.get("brand") ?? "");
+  const selectedAgency = agencies.find(agency => agency.id === (selectedBrand?.agency_id ?? params.get("agency")));
+  const isWorkspaceOpen = Boolean(selectedBrand || selectedAgency || params.has("unassigned"));
+  const unassigned = campaigns.filter(campaign => !brandsById.has(campaign.brand_id));
+  const directory = selectedBrand ? brandCampaigns(selectedBrand)
+    : selectedAgency ? agencyClients(selectedAgency).flatMap(brandCampaigns) : unassigned;
+  const term = search.trim().toLowerCase();
+  const matches = (...values: string[]) => !term || values.some(value => value.toLowerCase().includes(term));
+  const campaignOwner = (campaign: Campaign) => brandsById.get(campaign.brand_id)?.company_name || "Workspace unavailable";
+  const visibleCampaigns = directory.filter(campaign => matches(campaign.name, campaignOwner(campaign)));
+  const pendingHandovers = visibleCampaigns.filter(c => c.transfer_request_status === "pending");
+  const regularCampaigns = visibleCampaigns.filter(c => c.transfer_request_status !== "pending");
+  const matchesBrand = (brand: Brand) => matches(brandName(brand), ...brandCampaigns(brand).map(campaign => campaign.name));
+  const listedAgencies = agencies.filter(agency => matches(agencyName(agency)) || agencyClients(agency).some(matchesBrand));
+  const directBrands = brands.filter(brand => !brand.agency_id && matchesBrand(brand));
+  const openWorkspace = (next: Record<string, string>) => {
+    setSearch("");
+    setParams(next);
+  };
+  const showBrand = (brand: Brand) => {
+    const ownedCampaigns = brandCampaigns(brand);
+    const active = ownedCampaigns.filter(campaign => campaign.status === "active");
+    return (
+      <div key={brand.id} className="min-w-0 rounded-lg border border-border/60 bg-background/40 p-3">
+        <button type="button" onClick={() => openWorkspace({ brand: brand.id })} className="flex w-full items-center gap-2 text-left text-sm hover:text-primary">
+          <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 break-words font-medium">{brandName(brand)}</span>
+          <ActiveCount campaigns={ownedCampaigns} />
+          <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+        </button>
+        {active.length > 0 && <ul className="mt-2 space-y-1 pl-6 text-xs text-muted-foreground">
+          {active.slice(0, 3).map(campaign => (
+            <li key={campaign.id}><Link className="break-words hover:text-primary hover:underline" to={`/admin/campaigns/${campaign.id}`}>{campaign.name}</Link></li>
+          ))}
+          {active.length > 3 && <li>+{active.length - 3} more active</li>}
+        </ul>}
+      </div>
+    );
   };
 
   const handleAcceptTransfer = async (campaignId: string) => {
@@ -111,15 +175,20 @@ const AdminAllCampaigns = () => {
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Campaign Oversight</h1>
-              <p className="text-muted-foreground mt-1">Review and manage all platform campaigns</p>
+              {isWorkspaceOpen && <Button variant="ghost" size="sm" className="-ml-2 mb-2" onClick={() => openWorkspace({})}><ArrowLeft className="mr-2 size-4" /> Workspaces</Button>}
+              <h1 className="text-3xl font-bold tracking-tight">{selectedBrand ? brandName(selectedBrand) : selectedAgency ? agencyName(selectedAgency) : isWorkspaceOpen ? "Unassigned campaigns" : "Campaign Oversight"}</h1>
+              {selectedBrand && selectedAgency && <button type="button" className="mt-1 text-sm text-muted-foreground hover:text-primary hover:underline" onClick={() => openWorkspace({ agency: selectedAgency.id })}>{agencyName(selectedAgency)}</button>}
+              {!isWorkspaceOpen && <p className="mt-1 text-muted-foreground">Open an agency or brand to manage its campaigns.</p>}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input 
                   type="text" 
-                  placeholder="Search campaigns..." 
+                  placeholder="Search campaign, brand, or agency"
+                  aria-label="Search campaign, brand, or agency"
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
                   className="pl-9 pr-4 h-10 rounded-full bg-card/50 border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 w-64"
                 />
               </div>
@@ -129,8 +198,56 @@ const AdminAllCampaigns = () => {
             </div>
           </div>
 
+          {loadError && (
+            <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+              <p>Couldn’t load campaigns.</p>
+              <Button variant="outline" onClick={() => void fetchCampaigns()}>Retry</Button>
+            </div>
+          )}
+
+          {!isWorkspaceOpen && !loadError && (
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-xl font-semibold"><UsersIcon className="size-5 text-primary" /> Agencies</h2>
+                {listedAgencies.length === 0 && <p className="text-sm text-muted-foreground">No agencies found.</p>}
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {listedAgencies.map(agency => {
+                    const clients = agencyClients(agency);
+                    return (
+                      <Card key={agency.id} className="min-w-0">
+                        <CardHeader className="pb-4">
+                          <button type="button" className="flex w-full items-center gap-2 text-left hover:text-primary" onClick={() => openWorkspace({ agency: agency.id })}>
+                            <span className="min-w-0 flex-1 break-words text-lg font-semibold">{agencyName(agency)}</span>
+                            <ActiveCount campaigns={clients.flatMap(brandCampaigns)} />
+                            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                          </button>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                          <p className="text-xs font-medium text-muted-foreground">{clients.length} {clients.length === 1 ? "client brand" : "client brands"}</p>
+                          {clients.map(showBrand)}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </section>
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-xl font-semibold"><Building2 className="size-5 text-primary" /> Direct brands</h2>
+                {directBrands.length === 0 && <p className="text-sm text-muted-foreground">No direct brands found.</p>}
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{directBrands.map(showBrand)}</div>
+              </section>
+              {unassigned.length > 0 && <Button variant="outline" onClick={() => openWorkspace({ unassigned: "1" })}>Unassigned campaigns ({unassigned.length})</Button>}
+            </div>
+          )}
+          {selectedAgency && !selectedBrand && (
+            <section className="mb-8 space-y-3">
+              <h2 className="text-xl font-semibold">Client brands</h2>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{agencyClients(selectedAgency).map(showBrand)}</div>
+            </section>
+          )}
+
           {/* Pending Handovers Alert Card */}
-          {campaigns.filter(c => c.transfer_request_status === 'pending').length > 0 && (
+          {isWorkspaceOpen && pendingHandovers.length > 0 && (
             <div className="mb-10">
               <div className="flex items-center gap-2 mb-4">
                 <div className="p-1 rounded-md bg-orange-500/20">
@@ -142,11 +259,11 @@ const AdminAllCampaigns = () => {
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {campaigns.filter(c => c.transfer_request_status === 'pending').map((campaign) => (
+                {pendingHandovers.map((campaign) => (
                   <Card key={campaign.id} className="border-orange-500/30 bg-orange-500/5 backdrop-blur-xl">
                     <CardHeader className="pb-3 text-orange-700">
                       <CardTitle className="text-lg">{campaign.name}</CardTitle>
-                      <CardDescription>Requested takeover for professional execution</CardDescription>
+                      <CardDescription>{campaignOwner(campaign)}</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <p className="text-sm text-orange-600/80 mb-6">
@@ -175,27 +292,29 @@ const AdminAllCampaigns = () => {
           )}
 
           {/* Regular Campaigns List */}
-          <div className="space-y-6">
+          {isWorkspaceOpen && <div className="space-y-6">
             <h2 className="text-xl font-bold flex items-center gap-2">
               <Briefcase className="h-5 w-5 text-primary" />
-              Campaign Directory
+              Campaigns <ActiveCount campaigns={visibleCampaigns} />
             </h2>
 
-            {campaigns.length === 0 && !loading && (
+            {!loadError && visibleCampaigns.length === 0 && (
               <Card className="bg-card/30 border-dashed border-border/50 py-12 flex flex-col items-center justify-center">
                 <Briefcase className="h-12 w-12 text-muted-foreground/30 mb-4" />
-                <p className="text-muted-foreground">No active campaigns found.</p>
+                <p className="text-muted-foreground">{term ? "No campaigns match your search." : "No campaigns in this workspace yet."}</p>
               </Card>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {campaigns.filter(c => c.transfer_request_status !== 'pending').map((campaign) => (
+              {regularCampaigns.map((campaign) => (
                 <Card key={campaign.id} className="bg-card/40 backdrop-blur-md border-border/50 hover:border-primary/30 transition-all hover:translate-y-[-2px] group flex flex-col h-full overflow-hidden">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                     <div className="space-y-1">
                       <CardTitle className="text-xl font-bold group-hover:text-primary transition-colors">
                         {campaign.name}
                       </CardTitle>
+                      <CardDescription>{campaignOwner(campaign)}</CardDescription>
+                      {campaign.status && <span className="block text-xs capitalize text-muted-foreground">{campaign.status}</span>}
                       <div className="flex flex-wrap gap-1 mt-1">
                         {campaign.niches?.slice(0, 2).map((niche) => (
                           <span key={niche} className="text-[10px] px-2 py-0.5 rounded-full bg-muted border border-border/50">
@@ -252,7 +371,7 @@ const AdminAllCampaigns = () => {
                 </Card>
               ))}
             </div>
-          </div>
+          </div>}
         </motion.div>
       </main>
     </div>

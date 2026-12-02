@@ -1,4 +1,4 @@
-import { useCampaignCheckoutPaid } from "@/hooks/usePayment";
+import { expectedPayoutDate, useCampaignCheckoutStatus } from "@/hooks/usePayment";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, memo } from "react";
@@ -111,7 +111,7 @@ const getRequiredLinksCount = (deliverables: string): number => {
 const CampaignDetail = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
   const { user } = useAuth();
-  const { data: checkoutPaidIds } = useCampaignCheckoutPaid(campaignId);
+  const { data: checkoutStatuses } = useCampaignCheckoutStatus(campaignId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {
@@ -551,7 +551,12 @@ const CampaignDetail = () => {
     );
   }
 
-  const statusInfo = getStatusInfo(application.status);
+  const payoutRecorded = application.funding_status === "settled" || application.status === "paid";
+  const checkout = checkoutStatuses?.find(item => item.application_id === application.id);
+  const paymentCompleted = payoutRecorded || Boolean(checkout?.distributed_at);
+  const awaitingDistribution = Boolean(checkout && !paymentCompleted);
+  const payoutDate = checkout && checkout.payout_delay_days != null ? expectedPayoutDate(checkout.funded_at, checkout.payout_delay_days) : null;
+  const statusInfo = getStatusInfo(paymentCompleted ? "paid" : application.status);
   const StatusIcon = statusInfo.icon;
 
   return (
@@ -671,7 +676,7 @@ const CampaignDetail = () => {
                   </span>
                 </div>
                 
-                {campaign.execution_model === 'agency' ? (
+                {!paymentCompleted && !awaitingDistribution && (campaign.execution_model === 'agency' ? (
                   <div className="px-3 py-2 md:px-4 md:py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-2 shadow-[0_0_15px_rgba(59,130,246,0.1)]">
                     <Clock className="h-3 w-3 text-blue-600" />
                     <span className="text-xs font-bold text-blue-600 uppercase tracking-tighter italic">External/Agency Managed</span>
@@ -681,7 +686,7 @@ const CampaignDetail = () => {
                     <CheckCircle2 className="h-3 w-3 text-blue-600" />
                     <span className="text-xs font-bold text-blue-600 uppercase tracking-tighter italic">{application.funding_status === "funded" ? "Funding recorded" : application.funding_status === "settled" ? "Payout recorded" : "Funding pending"}</span>
                   </div>
-                )}
+                ))}
               </div>
             </div>
           </CardHeader>
@@ -691,24 +696,27 @@ const CampaignDetail = () => {
               <div className="flex items-center gap-3 md:gap-2">
                 <DollarSign className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
                 <div className="min-w-0">
-                  <p className="text-[10px] md:text-xs opacity-60">Net Payout</p>
+                  <p className="text-[10px] md:text-xs opacity-60">{paymentCompleted && !payoutRecorded ? "Agreed gross payout" : "Net payout"}</p>
                   <p className={`font-bold ${theme.text} text-xs md:text-base truncate`}>
-                    {application.net_payout != null ? "₹" + application.net_payout.toLocaleString("en-IN") : "Pending confirmation"}
+                    {paymentCompleted && !payoutRecorded
+                      ? "₹" + (application.final_payout ?? campaign.base_payout).toLocaleString("en-IN")
+                      : application.net_payout != null ? "₹" + application.net_payout.toLocaleString("en-IN") : "Pending confirmation"}
                   </p>
-                  <p className="text-[8px] text-muted-foreground">Incl. 10% TDS</p>
                 </div>
               </div>
 
+              {!paymentCompleted && (
               <div className="flex items-center gap-3 md:gap-2">
                 <Clock className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
                 <div className="min-w-0">
                   <p className="text-[10px] md:text-xs opacity-60">Payout Timeline</p>
                   <p className={`font-bold ${theme.text} text-xs md:text-base`}>
-                    {campaign.payout_delay_days != null ? campaign.payout_delay_days + " days" : "To be confirmed"}
+                    {payoutDate ?? (campaign.payout_delay_days != null ? campaign.payout_delay_days + " days" : "To be confirmed")}
                   </p>
-                  <p className="text-[8px] text-muted-foreground">After content approval</p>
+                  <p className="text-[8px] text-muted-foreground">{payoutDate ? "Expected payout date" : "After funding clears"}</p>
                 </div>
               </div>
+              )}
 
               <div className="flex items-center gap-3 md:gap-2">
                 <Calendar className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
@@ -722,14 +730,14 @@ const CampaignDetail = () => {
               
               <div className="flex items-center gap-3 md:gap-2">
                 <div className={`p-2 rounded-lg bg-primary/10 border border-primary/20`}>
-                   {application.funding_status === 'settled' ? <CheckCircle2 className="h-4 w-4 text-blue-600" /> : <Clock className={`h-4 w-4 ${theme.accent}`} />}
+                   {paymentCompleted ? <CheckCircle2 className="h-4 w-4 text-blue-600" /> : <Clock className={`h-4 w-4 ${theme.accent}`} />}
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] md:text-xs opacity-60">Payment Status</p>
                   <p className={`font-bold ${theme.text} text-xs md:text-base uppercase tracking-tighter`}>
-                    {(application.status === 'completed' || application.status === 'paid') && application.funding_status === 'unfunded' 
+                    {paymentCompleted ? 'Paid' : awaitingDistribution ? 'Funded' : (application.status === 'completed' && application.funding_status === 'unfunded')
                       ? (campaign.execution_model === 'agency' ? 'Awaiting Agency' : 'Awaiting Brand')
-                      : (application.funding_status === 'settled' || application.status === 'paid' ? 'Paid' : 'Pending')}
+                      : (application.funding_status === 'funded' ? 'Funding confirmed' : 'Pending')}
                   </p>
                 </div>
               </div>
@@ -824,7 +832,7 @@ const CampaignDetail = () => {
                     )}
                   </AnimatePresence>
 
-                  {!showContract && (
+                  {!paymentCompleted && !awaitingDistribution && !showContract && (
                     <div className={`absolute top-2 right-12 hidden md:flex items-center gap-1.5 px-2 py-1 rounded-full border ${agreementStyles.badge}`}>
                       <div className={`w-1.5 h-1.5 rounded-full animate-pulse ${themeKey === 'light' ? 'bg-blue-500' : 'bg-blue-500'}`} />
                       <span className="text-[10px] font-bold uppercase tracking-wider italic">
@@ -833,13 +841,26 @@ const CampaignDetail = () => {
                     </div>
                   )}
 
-                  {checkoutPaidIds?.includes(application.id) && application.funding_status !== "settled" && (
-                    <div id="payout" className="mx-4 mb-6 scroll-mt-24 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
-                      <p className="font-semibold text-emerald-300">Payment completed</p>
-                      <p className="text-sm text-muted-foreground">Razorpay confirmed this campaign payment.</p>
+                  {awaitingDistribution && (
+                    <div id="payout" className="mx-4 mb-6 scroll-mt-24 rounded-xl border border-primary/25 bg-primary/10 p-4">
+                      <p className="font-semibold">Campaign funded</p>
+                      <p className="text-sm text-muted-foreground">{payoutDate ? "Expected payout by " + payoutDate : "The payer’s funds have cleared. Your payout is awaiting distribution."}</p>
                     </div>
                   )}
-                  {(!checkoutPaidIds?.includes(application.id) || application.funding_status === "settled") && (application?.status === 'completed' || application?.status === 'paid') && (
+                  {paymentCompleted && (
+                    <div id="payout" className="mx-4 mb-6 scroll-mt-24 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+                      <p className="font-semibold text-emerald-300">Payment completed</p>
+                      <p className="text-sm text-muted-foreground">{payoutRecorded ? "Your payout has been recorded." : "Dotfluence recorded your payout distribution."}</p>
+                      {payoutRecorded && payoutTransaction?.created_at && (
+                        <Button variant="outline" size="sm" className="mt-3" onClick={() => generateInvoice({
+                          ...payoutTransaction, id: application.id, amount: application.net_payout ?? payoutTransaction.amount,
+                          description: "Payout for " + campaign.name, campaigns: { name: campaign.name },
+                          influencer_profiles: { full_name: profile?.full_name, instagram_handle: profile?.instagram_handle },
+                        })}>Download payout receipt</Button>
+                      )}
+                    </div>
+                  )}
+                  {!paymentCompleted && !awaitingDistribution && (application?.status === 'completed' || application?.status === 'paid') && (
                     <div id="payout" className={`scroll-mt-24 mx-4 md:mx-6 mb-6 p-5 rounded-2xl border transition-all duration-300 ${agreementStyles.statusBg}`}>
                       {payoutTransaction?.created_at && (
                         <p className="mb-3 text-xs text-muted-foreground">
@@ -915,7 +936,7 @@ const CampaignDetail = () => {
                           <p className={`text-lg font-black tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-white'}`}>₹{application.final_payout}</p>
                         </div>
                         <div>
-                          <p className="text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 text-red-500">Tax (TDS 10%)</p>
+                          <p className="text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 text-red-500">Withholding recorded</p>
                           <p className="text-lg font-black tracking-tight text-red-500">-₹{application.tds_amount || 0}</p>
                         </div>
                         <div className="text-right">
@@ -928,9 +949,8 @@ const CampaignDetail = () => {
                         <p className={`text-[10px] leading-relaxed font-medium ${themeKey === 'light' ? 'text-blue-900/70' : 'text-white/50'}`}>
                           <span className={`font-bold uppercase tracking-tighter mr-1 ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-400/80'}`}>Financial Note:</span> 
                           {campaign?.is_platform_secured 
-                            ? "DotFluence has secured these funds. Payout is guaranteed." 
+                            ? "Check the payment status above for the latest update."
                             : "This is an external settlement campaign. DotFluence facilitates the execution, but payout is handled by the Agency/Brand."}
-                          {" Credits are subject to 10% TDS as per Indian Income Tax guidelines."}
                         </p>
                       </div>
                     </div>
@@ -942,7 +962,7 @@ const CampaignDetail = () => {
         )}
 
         {/* Action Section */}
-        {campaign && application && (
+        {campaign && application && !paymentCompleted && !awaitingDistribution && (
           <>
             <Card className={`${theme.card} ${theme.radius}`}>
               <CardHeader className="p-3 md:p-6">
@@ -1470,7 +1490,7 @@ const CampaignDetail = () => {
                 )}
 
                 {/* COMPLETED OR PAID */}
-                {(!checkoutPaidIds?.includes(application.id) || application.funding_status === "settled") && (application?.status === "completed" || application?.status === "paid") && (
+                {!paymentCompleted && (application?.status === "completed" || application?.status === "paid") && (
                   <div className="text-center py-6 md:py-8">
                     {application.status === 'paid' ? (
                       <div className="flex flex-col items-center">

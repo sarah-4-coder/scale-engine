@@ -1,6 +1,6 @@
 import { useAuth } from "@/hooks/useAuth";
 import { loadRazorpayCheckout, razorpayEnabled, razorpayPayoutsEnabled, razorpayTestEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,26 +32,83 @@ export interface PaymentCampaign {
   };
 }
 
-export function useCampaignCheckoutPaid(campaignId?: string) {
-  const { user } = useAuth();
+export type CampaignCheckoutStatus = {
+  application_id: string; campaign_id: string; campaign_name: string; creator_name: string | null;
+  funded_at: string; distributed_at: string | null; payout_delay_days: number | null;
+  order_id: string | null; payment_id: string | null; checkout_paise: number | null; payer_name: string | null;
+  gross_paise: number | null; fee_paise: number | null; net_paise: number | null;
+};
+
+// The campaign CRM and finance panel can observe the same query on one page.
+const checkoutChannels = new Map<string, {
+  channel: ReturnType<typeof supabase.channel>;
+  observers: number;
+}>();
+
+export function useCampaignCheckoutStatus(campaignId?: string, adminQueue = false) {
+  const { user, role } = useAuth();
+  const userId = user?.id;
+  const queryClient = useQueryClient();
+  const topic = campaignId ? `campaign-checkout:${campaignId}`
+    : adminQueue && role === "admin" ? "campaign-checkout:admin" : undefined;
+
+  useEffect(() => {
+    if (!userId || !topic) return;
+    const subscriptionKey = `${userId}:${topic}`;
+    let entry = checkoutChannels.get(subscriptionKey);
+    if (!entry) {
+      const refresh = () => {
+        void queryClient.invalidateQueries({
+          queryKey: ["campaign-checkout-status", campaignId, userId],
+          exact: true,
+        });
+      };
+      const channel = supabase.channel(topic, { config: { private: true } })
+        .on("broadcast", { event: "changed" }, refresh)
+        .subscribe(status => {
+          if (status === "SUBSCRIBED") refresh();
+        });
+      entry = { channel, observers: 0 };
+      checkoutChannels.set(subscriptionKey, entry);
+    }
+    const subscription = entry;
+    subscription.observers++;
+    return () => {
+      subscription.observers--;
+      // Allow another observer mounting during the same navigation to reuse it.
+      queueMicrotask(() => {
+        if (subscription.observers > 0 || checkoutChannels.get(subscriptionKey) !== subscription) return;
+        checkoutChannels.delete(subscriptionKey);
+        void supabase.removeChannel(subscription.channel);
+      });
+    };
+  }, [campaignId, queryClient, topic, userId]);
+
   return useQuery({
-    queryKey: ["campaign-checkout-paid", campaignId, user?.id],
-    enabled: Boolean(campaignId && user?.id),
+    queryKey: ["campaign-checkout-status", campaignId, userId],
+    enabled: Boolean(userId && topic),
     refetchOnWindowFocus: true,
     refetchInterval: 15_000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("read_campaign_checkout_paid", { target: campaignId! });
+      const { data, error } = await supabase.rpc("read_campaign_checkout_status", { target: campaignId });
       if (error) throw error;
-      return data ?? [];
+      return data as unknown as CampaignCheckoutStatus[];
     },
   });
+}
+
+export function expectedPayoutDate(fundedAt: string, days: number) {
+  const date = new Date(fundedAt);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 }
 
 export const usePayment = (onSuccess?: () => void) => {
   const { id } = useParams();
   const queryClient = useQueryClient();
-  const { data: paidIds } = useCampaignCheckoutPaid(id);
-  const testPaidIds = useMemo(() => new Set(paidIds ?? []), [paidIds]);
+  const { data: checkoutStatuses } = useCampaignCheckoutStatus(id);
+  const checkoutFundedIds = useMemo(() => new Set(checkoutStatuses?.map(item => item.application_id)), [checkoutStatuses]);
+  const checkoutPaidIds = useMemo(() => new Set(checkoutStatuses?.filter(item => item.distributed_at).map(item => item.application_id)), [checkoutStatuses]);
   const [isProcessingPayment, setIsProcessingPayment] = useState<string | null>(null);
 
   const calculateFeesAndTax = (payout: number, model?: string, campaignFeePercent?: number | null) => {
@@ -175,8 +232,8 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const openFundingCheckout = async (applicationIds: string[], processingId: string, description: string) => {
-    if (razorpayTestEnabled && applicationIds.some(id => testPaidIds.has(id))) {
-      toast.info("Select creators who haven’t already been paid.");
+    if (razorpayTestEnabled && applicationIds.some(id => checkoutFundedIds.has(id))) {
+      toast.info("Select creators who haven’t already been funded.");
       return;
     }
     if (!applicationIds.length) return;
@@ -214,8 +271,8 @@ export const usePayment = (onSuccess?: () => void) => {
             });
             if (razorpayTestEnabled) {
               if (!confirmation.error && confirmation.data?.status === "test_confirmed" && confirmation.data.campaignRecorded) {
-                await queryClient.invalidateQueries({ queryKey: ["campaign-checkout-paid"] });
-                toast.success("Payment confirmed. Selected creators moved to Paid.");
+                await queryClient.invalidateQueries({ queryKey: ["campaign-checkout-status"] });
+                toast.success("Funding confirmed. Selected creators are ready for distribution.");
               } else {
                 toast.info("Waiting for Razorpay to confirm the payment.");
               }
@@ -332,7 +389,8 @@ export const usePayment = (onSuccess?: () => void) => {
     handleApproveContent,
     handleMerchantFunding,
     handleBatchMerchantFunding,
-    testPaidIds,
+    checkoutFundedIds,
+    checkoutPaidIds,
     handleManualPayout,
     handlePayoutDistribution: handleSystemPayoutDistribution,
     handleBatchPayoutDistribution: handleBatchSystemPayoutDistribution,

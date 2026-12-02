@@ -56,11 +56,6 @@ import { toast } from "sonner";
 /* --------------------------------
    TYPES
 -------------------------------- */
-type RecentCampaign = {
-  name: string;
-  status: "Active" | "Pending" | "Completed";
-};
-
 // ⚡ MEMOIZED STAT CARD
 const StatCard = memo(({ stat }: { stat: any }) => {
   const { theme, themeKey } = useInfluencerTheme();
@@ -104,7 +99,7 @@ const InfluencerDashboard = () => {
   const [showEmailPrompt, setShowEmailPrompt] = useState(false);
   const [linkEmail, setLinkEmail] = useState("");
 
-  const { data: stats, isLoading, refetch: refetchStats } = useDashboardStats(user?.id || "");
+  const { data: stats, isLoading, refetch: refetchStats } = useDashboardStats(user?.id || "", true);
 
   // Use React Query to globally cache the profile on the dash so we don't spam API requests
   const { data: profile, isLoading: checkingBlockStatus, refetch: refetchProfile } = useQuery({

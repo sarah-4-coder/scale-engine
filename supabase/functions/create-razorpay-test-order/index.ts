@@ -79,7 +79,7 @@ serve(async (req) => {
       return json({ status: "test_confirmed", campaignRecorded: Boolean(receipt) });
     }
 
-    let quote: { campaign_id: string; amount_paise: number } | null = null;
+    let quote: { campaign_id: string; amount_paise: number; allocations: Record<string, unknown> } | null = null;
     if (body.applicationIds !== undefined) {
       const caller = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -105,7 +105,7 @@ serve(async (req) => {
     if (quote) {
       const { error: saveError } = await server.from("campaign_checkout_receipts").insert({
         order_id: order.id, payer_id: user.id, campaign_id: quote.campaign_id,
-        application_ids: body.applicationIds, amount_paise: amount,
+        application_ids: body.applicationIds, amount_paise: amount, allocations: quote.allocations,
       });
       if (saveError) throw saveError;
     }

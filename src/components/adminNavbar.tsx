@@ -1,16 +1,42 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { NotificationBell } from "./notifications/NotificationBell";
-import { LogOut, User, Menu, X } from "lucide-react";
+import { ArrowRight, CreditCard, LogOut, User, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
+import { useNotifications } from "@/hooks/useNotifications";
+import { toast } from "sonner";
+
+function AdminFundingBanner() {
+  const { notifications, markAsRead } = useNotifications();
+  const alert = notifications.find(item => !item.is_read && item.role === "admin" && item.type === "campaign_funding_confirmed");
+  if (!alert) return null;
+  const dismiss = () => {
+    void markAsRead(alert.id).catch(() => toast.error("Couldn’t dismiss the funding alert."));
+  };
+  const target = typeof alert.metadata?.campaign_id === "string"
+    ? `/admin/campaigns/${encodeURIComponent(alert.metadata.campaign_id)}?tab=payouts`
+    : "/admin/financials";
+  return (
+    <div className="border-t border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5 md:px-10">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2 text-sm" role="status">
+          <CreditCard className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-hidden="true" />
+          <div><strong className="font-semibold text-foreground">{alert.title}</strong><p className="break-words text-muted-foreground">{alert.message}</p></div>
+        </div>
+        <Link className="inline-flex items-center gap-1 text-sm font-medium text-emerald-300 hover:underline" to={target} onClick={dismiss}>
+          Review payouts <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+        <Button size="icon" variant="ghost" className="size-8" aria-label="Dismiss funding alert" onClick={dismiss}><X className="size-4" /></Button>
+      </div>
+    </div>
+  );
+}
 
 const AdminNavbar = () => {
   // Get the role directly from useAuth - no need to refetch manually
-  const { user, role, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { user, role } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   
@@ -48,7 +74,7 @@ const AdminNavbar = () => {
                 Financials
               </Link>
             )}
-            <NotificationBell />
+            <NotificationBell workspace />
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <User size={16} />
               <span className="truncate">{user?.email}</span>
@@ -61,7 +87,7 @@ const AdminNavbar = () => {
 
           {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center gap-2">
-            <NotificationBell />
+            <NotificationBell workspace />
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="p-2 hover:bg-accent rounded-lg transition-colors"
@@ -97,6 +123,7 @@ const AdminNavbar = () => {
           </div>
         )}
       </div>
+      {role === "admin" && <AdminFundingBanner />}
     </header>
   );
 };

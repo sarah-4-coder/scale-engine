@@ -1,3 +1,4 @@
+import { CampaignDetailTabs } from "@/components/CampaignDetailTabs";
 import { workspaceCampaignChanged, workspaceCampaignChangeAffects } from "@/hooks/useWorkspaceRealtime";
 import { razorpayEnabled, razorpayTestEnabled } from "@/lib/razorpayCheckout";
 import { useQueryClient } from "@tanstack/react-query";
@@ -207,7 +208,7 @@ const BrandCampaignDetails = () => {
   const [isVerified, setIsVerified] = useState(false);
   const [isProfileComplete, setIsProfileComplete] = useState(true);
 
-  const { isProcessingPayment, handleMerchantFunding, handleBatchMerchantFunding, testPaidIds } = usePayment(
+  const { isProcessingPayment, handleMerchantFunding, handleBatchMerchantFunding, checkoutFundedIds } = usePayment(
     () => fetchCampaignDetails()
   );
 
@@ -415,14 +416,14 @@ const BrandCampaignDetails = () => {
       if (applicant.status === "accepted") stats.accepted++;
       if (applicant.status === "completed") {
         stats.completed++;
-        if (applicant.funding_status === "unfunded" && !testPaidIds.has(applicant.id)) {
+        if (applicant.funding_status === "unfunded" && !checkoutFundedIds.has(applicant.id)) {
           unfunded.push(applicant);
           consolidatedTotal += (applicant.final_payout || 0) + (applicant.platform_fee_amount || 0);
         }
       }
     }
     return { stats, unfunded, consolidatedTotal };
-  }, [applicants, testPaidIds]);
+  }, [applicants, checkoutFundedIds]);
 
   if (workspaceLoading || (loading && activeBrandId)) {
     return (
@@ -478,6 +479,8 @@ const BrandCampaignDetails = () => {
               )}
             </div>
           </div>
+
+          <CampaignDetailTabs campaignId={campaign.id}>
 
           {/* ── Verification Banner ── */}
           {!isVerified && (
@@ -666,6 +669,7 @@ const BrandCampaignDetails = () => {
             </div>
           </div>
 
+          </CampaignDetailTabs>
         </div>
       </main>
 

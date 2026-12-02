@@ -7,7 +7,7 @@ Deno.serve(async request => {
   if (request.method !== "POST") return new Response(null, { status: 405 });
 
   const token = request.headers.get("x-notification-worker");
-  if (!token || !appUrl || !serviceKey || request.headers.get("authorization") !== "Bearer " + serviceKey) {
+  if (!token || !/^[a-f0-9]{64}$/i.test(token) || !appUrl || !serviceKey) {
     return new Response(null, { status: 401 });
   }
 
@@ -19,7 +19,7 @@ Deno.serve(async request => {
   const from = Deno.env.get("NOTIFICATION_EMAIL_FROM") || "Dotfluence <notifications@dotfluence.in>";
   if (!resendKey) return Response.json({ status: "missing_resend_key" }, { status: 503 });
 
-  const { data: messages, error } = await database.rpc("claim_notification_emails");
+  const { data: messages, error } = await database.rpc("claim_admin_funding_emails");
   if (error) return Response.json({ status: "queue_unavailable" }, { status: 503 });
 
   for (const message of messages ?? []) {
@@ -39,8 +39,8 @@ Deno.serve(async request => {
           body: JSON.stringify({
             from,
             to: [message.email],
-            subject: "New Dotfluence activity",
-            text: "You have a new notification. Sign in to Dotfluence to view it: https://platform.dotfluence.in",
+            subject: message.subject,
+            text: message.body,
           }),
           signal: AbortSignal.timeout(6_000),
         });

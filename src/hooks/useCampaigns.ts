@@ -257,7 +257,7 @@ export const useCampaignApplication = (campaignId: string, influencerId: string)
 // DASHBOARD STATS (Combined Query)
 // ============================================
 
-export const useDashboardStats = (userId: string) => {
+export const useDashboardStats = (userId: string, live = false) => {
   const queryClient = useQueryClient();
   const { data: influencer } = useInfluencerProfile(userId);
 
@@ -266,7 +266,7 @@ export const useDashboardStats = (userId: string) => {
     queryFn: async () => {
       if (!influencer) throw new Error('Creator profile is unavailable');
 
-      const [applications, transactions] = await Promise.all([
+      const [applications, transactions, distributions] = await Promise.all([
         supabase.from('campaign_influencers')
           .select('id, status, final_payout, net_payout, funding_status, campaigns(name, type)')
           .eq('influencer_id', influencer.id)
@@ -277,11 +277,14 @@ export const useDashboardStats = (userId: string) => {
           .eq('type', 'influencer_payout')
           .eq('status', 'completed')
           .order('created_at', { ascending: false }),
+        supabase.rpc('read_my_checkout_distributions'),
       ]);
       if (applications.error) throw applications.error;
       if (transactions.error) throw transactions.error;
+      if (distributions.error) throw distributions.error;
 
       const relations = applications.data ?? [];
+      const distributedAmounts = new Map((distributions.data ?? []).map(row => [row.application_id, row.net_paise]));
       const ledgerAmounts = new Map<string, number>();
       for (const entry of transactions.data ?? []) {
         if (entry.contract_id && !ledgerAmounts.has(entry.contract_id)) {
@@ -300,6 +303,9 @@ export const useDashboardStats = (userId: string) => {
         const ledgerAmount = ledgerAmounts.get(application.id);
         if (ledgerAmount !== undefined) {
           earnings += application.net_payout ?? ledgerAmount;
+        } else if (distributedAmounts.has(application.id)) {
+          const netPaise = distributedAmounts.get(application.id);
+          earnings += netPaise == null ? application.net_payout ?? 0 : netPaise / 100;
         } else if (application.status === 'paid' || application.funding_status === 'settled') {
           earnings += application.net_payout ?? 0;
         } else if (application.status === 'completed') {
@@ -321,20 +327,22 @@ export const useDashboardStats = (userId: string) => {
         agreedPayout,
         recentCampaigns: relations.slice(0, 3).map(application => ({
           name: application.campaigns?.name || 'Campaign',
-          status: (['completed', 'paid'].includes(application.status) ? 'Completed'
-            : application.status === 'accepted' ? 'Active' : 'Pending') as 'Active' | 'Completed' | 'Pending',
+          status: (distributedAmounts.has(application.id) || ledgerAmounts.has(application.id) || application.status === 'paid' || application.funding_status === 'settled'
+            ? 'Paid' : application.status === 'completed' ? 'Completed'
+            : application.status === 'accepted' ? 'Active' : 'Pending') as 'Active' | 'Completed' | 'Pending' | 'Paid',
         })),
       };
     },
     staleTime: 2 * 60 * 1000, // Cache for 2 minutes
     gcTime: 5 * 60 * 1000,
     enabled: !!(influencer as any)?.id,
+    refetchInterval: live ? 30_000 : false,
   });
 
   // ⚡ REAL-TIME DASHBOARD UPDATES
   useEffect(() => {
     //@ts-ignore
-    if (!influencer?.id) return;
+    if (!live || !influencer?.id) return;
 
     //@ts-ignore
     const subscription = supabase
@@ -360,7 +368,17 @@ export const useDashboardStats = (userId: string) => {
       subscription.unsubscribe();
     };
     //@ts-ignore
-  }, [influencer?.id, queryClient]);
+  }, [influencer?.id, live, queryClient]);
+
+  const influencerId = influencer?.id;
+  useEffect(() => {
+    if (!live || !userId || !influencerId) return;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['dashboard-stats', influencerId] }); };
+    const channel = supabase.channel(`creator-checkout:${userId}`, { config: { private: true } })
+      .on('broadcast', { event: 'changed' }, refresh)
+      .subscribe(status => { if (status === 'SUBSCRIBED') refresh(); });
+    return () => { void supabase.removeChannel(channel); };
+  }, [influencerId, live, queryClient, userId]);
 
   return query;
 };

@@ -43,7 +43,7 @@ export const NotificationDrawer = ({ notifications, unreadCount, markAsRead, isL
 
     // Role-based navigation
     if (n.role === "admin") {
-      navigate(`/admin/campaigns/${campaignId}`);
+      navigate(`/admin/campaigns/${encodeURIComponent(campaignId)}${n.type === "campaign_funding_confirmed" ? "?tab=payouts" : ""}`);
       return;
     }
 
