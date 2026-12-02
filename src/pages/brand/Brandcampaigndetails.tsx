@@ -207,7 +207,7 @@ const BrandCampaignDetails = () => {
   const [isVerified, setIsVerified] = useState(false);
   const [isProfileComplete, setIsProfileComplete] = useState(true);
 
-  const { isProcessingPayment, handleMerchantFunding, handleBatchMerchantFunding } = usePayment(
+  const { isProcessingPayment, handleMerchantFunding, handleBatchMerchantFunding, testPaidIds } = usePayment(
     () => fetchCampaignDetails()
   );
 
@@ -415,14 +415,14 @@ const BrandCampaignDetails = () => {
       if (applicant.status === "accepted") stats.accepted++;
       if (applicant.status === "completed") {
         stats.completed++;
-        if (applicant.funding_status === "unfunded") {
+        if (applicant.funding_status === "unfunded" && !testPaidIds.has(applicant.id)) {
           unfunded.push(applicant);
           consolidatedTotal += (applicant.final_payout || 0) + (applicant.platform_fee_amount || 0);
         }
       }
     }
     return { stats, unfunded, consolidatedTotal };
-  }, [applicants]);
+  }, [applicants, testPaidIds]);
 
   if (workspaceLoading || (loading && activeBrandId)) {
     return (
@@ -563,7 +563,7 @@ const BrandCampaignDetails = () => {
                               disabled={!!isProcessingPayment || (razorpayEnabled && !isVerified)}
                               title={razorpayEnabled && !isVerified ? "Account verification in progress — usually within 24 hours." : ""}
                             >
-                              {isProcessingPayment?.toString().startsWith("batch") ? "Processing..." : razorpayTestEnabled ? "Fund with Razorpay (test)" : "Fund all creators"}
+                              {isProcessingPayment?.toString().startsWith("batch") ? "Processing..." : razorpayTestEnabled ? "Fund with Razorpay" : "Fund all creators"}
                             </Button>
                           </div>
                         </div>

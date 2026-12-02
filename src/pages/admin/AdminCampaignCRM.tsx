@@ -163,6 +163,7 @@ const AdminCampaignDetails = () => {
     handleApproveContent,
     handlePayoutDistribution,
     handleBatchMerchantFunding,
+    testPaidIds,
     handleBatchPayoutDistribution,
     handleManualPayout
   } = usePayment(() => {
@@ -259,6 +260,9 @@ const AdminCampaignDetails = () => {
 
   // ── Filter Hook ─────────────────────────────────────────────────────────────
   const ALL_STAGE_IDS = COLUMNS.map(c => c.id);
+  const displayRows = useMemo(() => rows.map(row =>
+    row.status === "completed" && testPaidIds.has(row.id) ? { ...row, status: "paid" as const } : row
+  ), [rows, testPaidIds]);
   const {
     filters,
     filteredApplicants: filteredRows,
@@ -272,7 +276,7 @@ const AdminCampaignDetails = () => {
     availableNiches,
     locationSuggestions,
     isFiltered,
-  } = useKanbanFilters(rows, ALL_STAGE_IDS);
+  } = useKanbanFilters(displayRows, ALL_STAGE_IDS);
 
   const getColumnLabelAdmin = (status: string) => {
     const col = COLUMNS.find(c => c.id === getColumnForStatus(status));
@@ -281,6 +285,7 @@ const AdminCampaignDetails = () => {
 
   // ── Bulk Operations ─────────────────────────────────────────────────────────
   const handleBulkMove = useCallback(async (targetStatus: string) => {
+    if (selectedIds.some(id => testPaidIds.has(id))) throw new Error("Deselect paid creators before changing campaign records.");
     const dbStatus = targetStatus === "negotiation" ? "admin_negotiated"
       : targetStatus === "approved" ? "accepted"
       : targetStatus;
@@ -295,9 +300,10 @@ const AdminCampaignDetails = () => {
     if (error) throw error;
     setRows(prev => prev.map(r => selectedIds.includes(r.id) ? { ...r, status: dbStatus } : r));
     toast.success(`Moved ${selectedIds.length} influencer${selectedIds.length !== 1 ? "s" : ""} to ${COLUMNS.find(c => c.id === targetStatus)?.label || targetStatus}`);
-  }, [selectedIds]);
+  }, [testPaidIds, selectedIds]);
 
   const handleBulkRemove = useCallback(async () => {
+    if (selectedIds.some(id => testPaidIds.has(id))) throw new Error("Deselect paid creators before changing campaign records.");
     const { error } = await supabase
       .from("campaign_influencers")
       .delete()
@@ -305,7 +311,7 @@ const AdminCampaignDetails = () => {
     if (error) throw error;
     setRows(prev => prev.filter(r => !selectedIds.includes(r.id)));
     toast.success(`Removed ${selectedIds.length} influencer${selectedIds.length !== 1 ? "s" : ""} from campaign`);
-  }, [selectedIds]);
+  }, [testPaidIds, selectedIds]);
 
   const handleWhatsAppAll = useCallback((ids: string[]) => {
     const targets = rows.filter(r => ids.includes(r.id));
@@ -332,6 +338,7 @@ const AdminCampaignDetails = () => {
   const onDragEnd = async (result: any) => {
     const { destination, source, draggableId } = result;
 
+    if (testPaidIds.has(result.draggableId)) return;
     if (!destination) return;
     if (destination.droppableId === source.droppableId) return;
 
@@ -570,9 +577,9 @@ const AdminCampaignDetails = () => {
                             </Badge>
                           </div>
                           <div className="flex items-center gap-2">
-                            {column.id === 'completed' && filteredRows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded').length > 0 && (
+                            {column.id === 'completed' && filteredRows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded' && !testPaidIds.has(r.id)).length > 0 && (
                               <Button size="sm" variant="outline"
-                                onClick={() => handleBatchMerchantFunding(campaignId!, filteredRows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded'))}
+                                onClick={() => handleBatchMerchantFunding(campaignId!, filteredRows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded' && !testPaidIds.has(r.id)))}
                                 className="h-6 text-[9px] font-bold px-2 border-amber-500/50 text-amber-600 hover:bg-amber-50"
                               >Batch Fund</Button>
                             )}
@@ -728,7 +735,7 @@ const AdminCampaignDetails = () => {
                 </p>
               </div>
 
-              {campaign?.execution_model === 'agency' && rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded').length > 0 && (
+              {campaign?.execution_model === 'agency' && rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded' && !testPaidIds.has(r.id)).length > 0 && (
                 <div className="mt-8 p-6 bg-primary/5 rounded-2xl border-2 border-primary/20 border-dashed">
                   <div className="flex flex-col md:flex-row justify-between items-center gap-6">
                     <div>
@@ -745,17 +752,17 @@ const AdminCampaignDetails = () => {
                         <p className="text-[10px] uppercase font-bold text-muted-foreground">Total Consolidated Amount</p>
                         <p className="text-3xl font-black text-primary">
                           ₹{(
-                            rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded')
+                            rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded' && !testPaidIds.has(r.id))
                             .reduce((acc, curr) => acc + (curr.final_payout || 0) + (curr.platform_fee_amount || 0), 0)
                           ).toLocaleString()}
                         </p>
                         <p className="text-[10px] text-muted-foreground">
-                          {rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded').length} Influencers + Platform Fees
+                          {rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded' && !testPaidIds.has(r.id)).length} Influencers + Platform Fees
                         </p>
                       </div>
                       <Button 
                         size="lg" 
-                        onClick={() => handleBatchMerchantFunding(campaignId!, rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded'))}
+                        onClick={() => handleBatchMerchantFunding(campaignId!, rows.filter(r => r.status === 'completed' && r.funding_status === 'unfunded' && !testPaidIds.has(r.id)))}
                         className="bg-primary text-white shadow-xl shadow-primary/20 hover:scale-105 transition-transform"
                         disabled={!!isProcessingPayment}
                       >

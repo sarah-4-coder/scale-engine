@@ -61,10 +61,35 @@ serve(async (req) => {
       const payment = response.ok ? await response.json() : null;
       const confirmed = isCapturedPayment(payment) && payment.id === paymentId
         && payment.order_id === order.id && payment.amount === order.amount;
-      return json({ status: confirmed ? "test_confirmed" : "pending" });
+      if (!confirmed) return json({ status: "pending" });
+      const { data: receipt, error: readError } = await server.from("campaign_checkout_receipts")
+        .select("payment_id, amount_paise").eq("order_id", orderId).eq("payer_id", user.id).maybeSingle();
+      if (readError) throw readError;
+      if (receipt) {
+        if (Number(receipt.amount_paise) !== payment.amount || (receipt.payment_id && receipt.payment_id !== paymentId)) {
+          return json({ error: "Payment does not match the campaign receipt." }, 409);
+        }
+        if (!receipt.payment_id) {
+          const { error: saveError } = await server.from("campaign_checkout_receipts")
+            .update({ payment_id: paymentId, confirmed_at: new Date().toISOString() })
+            .eq("order_id", orderId).eq("payer_id", user.id).is("payment_id", null);
+          if (saveError) throw saveError;
+        }
+      }
+      return json({ status: "test_confirmed", campaignRecorded: Boolean(receipt) });
     }
 
-    const amount = body.amountPaise;
+    let quote: { campaign_id: string; amount_paise: number } | null = null;
+    if (body.applicationIds !== undefined) {
+      const caller = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: "Bearer " + token } },
+      });
+      const { data, error } = await caller.rpc("quote_campaign_checkout", { applications: body.applicationIds });
+      if (error || !data?.campaign_id) return json({ error: "Select eligible completed creators from the same campaign." }, 400);
+      quote = data;
+    }
+    const amount = quote?.amount_paise ?? body.amountPaise;
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100_000_000) {
       return json({ error: "The test amount must be between ₹1 and ₹10,00,000." }, 400);
     }
@@ -77,7 +102,14 @@ serve(async (req) => {
         || order.amount !== amount || order.currency !== "INR") {
       return json({ error: "Razorpay couldn’t create the test order. Check the Test Mode key pair." }, 502);
     }
-    return json({ id: order.id, amount: order.amount, currency: order.currency });
+    if (quote) {
+      const { error: saveError } = await server.from("campaign_checkout_receipts").insert({
+        order_id: order.id, payer_id: user.id, campaign_id: quote.campaign_id,
+        application_ids: body.applicationIds, amount_paise: amount,
+      });
+      if (saveError) throw saveError;
+    }
+    return json({ id: order.id, amount: order.amount, currency: order.currency, keyId: providerKey });
   } catch (error) {
     console.error("Test funding request failed:", error instanceof Error ? error.message : "Database operation did not complete");
     return json({ error: "Razorpay couldn’t complete the test funding request." }, 502);

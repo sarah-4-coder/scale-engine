@@ -1,5 +1,8 @@
+import { useAuth } from "@/hooks/useAuth";
 import { loadRazorpayCheckout, razorpayEnabled, razorpayPayoutsEnabled, razorpayTestEnabled, razorpayUnavailableMessage } from "@/lib/razorpayCheckout";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -29,7 +32,26 @@ export interface PaymentCampaign {
   };
 }
 
+export function useCampaignCheckoutPaid(campaignId?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["campaign-checkout-paid", campaignId, user?.id],
+    enabled: Boolean(campaignId && user?.id),
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("read_campaign_checkout_paid", { target: campaignId! });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
 export const usePayment = (onSuccess?: () => void) => {
+  const { id } = useParams();
+  const queryClient = useQueryClient();
+  const { data: paidIds } = useCampaignCheckoutPaid(id);
+  const testPaidIds = useMemo(() => new Set(paidIds ?? []), [paidIds]);
   const [isProcessingPayment, setIsProcessingPayment] = useState<string | null>(null);
 
   const calculateFeesAndTax = (payout: number, model?: string, campaignFeePercent?: number | null) => {
@@ -152,7 +174,11 @@ export const usePayment = (onSuccess?: () => void) => {
     }
   };
 
-  const openFundingCheckout = async (applicationIds: string[], processingId: string, description: string, testAmount?: number) => {
+  const openFundingCheckout = async (applicationIds: string[], processingId: string, description: string) => {
+    if (razorpayTestEnabled && applicationIds.some(id => testPaidIds.has(id))) {
+      toast.info("Select creators who haven’t already been paid.");
+      return;
+    }
     if (!applicationIds.length) return;
     if (!razorpayEnabled && !razorpayTestEnabled) {
       toast.info(razorpayUnavailableMessage);
@@ -164,9 +190,7 @@ export const usePayment = (onSuccess?: () => void) => {
     try {
       const Checkout = await loadRazorpayCheckout();
       const { data, error } = await supabase.functions.invoke(orderFunction, {
-        body: razorpayTestEnabled
-          ? { amountPaise: Math.round((testAmount || 5000) * 100) }
-          : { applicationIds },
+        body: { applicationIds },
       });
       if (error) {
         const details = await error.context?.json?.().catch(() => null);
@@ -174,10 +198,10 @@ export const usePayment = (onSuccess?: () => void) => {
       }
       if (!data?.id || !data?.amount) throw new Error("Funding order was incomplete.");
       const checkout = new Checkout({
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        key: razorpayTestEnabled ? data.keyId ?? import.meta.env.VITE_RAZORPAY_KEY_ID : import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount: data.amount,
         currency: data.currency,
-        name: razorpayTestEnabled ? "Dotfluence · Test Mode" : "Dotfluence",
+        name: "Dotfluence",
         description,
         order_id: data.id,
         handler: async (response: {
@@ -189,10 +213,11 @@ export const usePayment = (onSuccess?: () => void) => {
                 signature: response.razorpay_signature },
             });
             if (razorpayTestEnabled) {
-              if (!confirmation.error && confirmation.data?.status === "test_confirmed") {
-                toast.success("Razorpay test payment confirmed. Campaign balances are unchanged.");
+              if (!confirmation.error && confirmation.data?.status === "test_confirmed" && confirmation.data.campaignRecorded) {
+                await queryClient.invalidateQueries({ queryKey: ["campaign-checkout-paid"] });
+                toast.success("Payment confirmed. Selected creators moved to Paid.");
               } else {
-                toast.info("Razorpay has yet to confirm the test payment.");
+                toast.info("Waiting for Razorpay to confirm the payment.");
               }
               return;
             }
@@ -202,6 +227,8 @@ export const usePayment = (onSuccess?: () => void) => {
               toast.success("Campaign funding confirmed.");
             }
             onSuccess?.();
+          } catch {
+            toast.error("Couldn’t record the checkout result. Check Razorpay before paying again.");
           } finally {
             setIsProcessingPayment(null);
           }
@@ -217,13 +244,11 @@ export const usePayment = (onSuccess?: () => void) => {
   };
 
   const handleMerchantFunding = (applicant: PaymentApplicant, campaign: PaymentCampaign) =>
-    openFundingCheckout([applicant.id], applicant.id, campaign.name, (applicant.final_payout || campaign.base_payout || 0) + (applicant.platform_fee_amount ?? 0));
+    openFundingCheckout([applicant.id], applicant.id, campaign.name);
 
   const handleBatchMerchantFunding = (campaignId: string, influencers: PaymentApplicant[]) =>
     openFundingCheckout(influencers.map(applicant => applicant.id), "batch-fund-" + campaignId,
-      influencers.length + " creator applications", influencers.every(applicant => (applicant.final_payout ?? 0) > 0)
-        ? influencers.reduce((total, applicant) => total + (applicant.final_payout ?? 0) + (applicant.platform_fee_amount ?? 0), 0)
-        : undefined);
+      influencers.length + " creator applications");
 
   const handleManualPayout = async (applicant: any, campaign: any) => {
     setIsProcessingPayment('manual-payout-' + applicant.id);
@@ -307,6 +332,7 @@ export const usePayment = (onSuccess?: () => void) => {
     handleApproveContent,
     handleMerchantFunding,
     handleBatchMerchantFunding,
+    testPaidIds,
     handleManualPayout,
     handlePayoutDistribution: handleSystemPayoutDistribution,
     handleBatchPayoutDistribution: handleBatchSystemPayoutDistribution,

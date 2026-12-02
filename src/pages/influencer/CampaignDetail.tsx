@@ -1,3 +1,4 @@
+import { useCampaignCheckoutPaid } from "@/hooks/usePayment";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, memo } from "react";
@@ -110,6 +111,7 @@ const getRequiredLinksCount = (deliverables: string): number => {
 const CampaignDetail = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
   const { user } = useAuth();
+  const { data: checkoutPaidIds } = useCampaignCheckoutPaid(campaignId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {
@@ -831,7 +833,13 @@ const CampaignDetail = () => {
                     </div>
                   )}
 
-                  {(application?.status === 'completed' || application?.status === 'paid') && (
+                  {checkoutPaidIds?.includes(application.id) && application.funding_status !== "settled" && (
+                    <div id="payout" className="mx-4 mb-6 scroll-mt-24 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+                      <p className="font-semibold text-emerald-300">Payment completed</p>
+                      <p className="text-sm text-muted-foreground">Razorpay confirmed this campaign payment.</p>
+                    </div>
+                  )}
+                  {(!checkoutPaidIds?.includes(application.id) || application.funding_status === "settled") && (application?.status === 'completed' || application?.status === 'paid') && (
                     <div id="payout" className={`scroll-mt-24 mx-4 md:mx-6 mb-6 p-5 rounded-2xl border transition-all duration-300 ${agreementStyles.statusBg}`}>
                       {payoutTransaction?.created_at && (
                         <p className="mb-3 text-xs text-muted-foreground">
@@ -1462,7 +1470,7 @@ const CampaignDetail = () => {
                 )}
 
                 {/* COMPLETED OR PAID */}
-                {(application?.status === "completed" || application?.status === "paid") && (
+                {(!checkoutPaidIds?.includes(application.id) || application.funding_status === "settled") && (application?.status === "completed" || application?.status === "paid") && (
                   <div className="text-center py-6 md:py-8">
                     {application.status === 'paid' ? (
                       <div className="flex flex-col items-center">

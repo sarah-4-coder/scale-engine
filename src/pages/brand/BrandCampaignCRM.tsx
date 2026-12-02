@@ -195,7 +195,7 @@ const BrandCampaignCRM = () => {
     startAutoScroll();
   }, [onMouseMove, startAutoScroll]);
 
-  const { isProcessingPayment, handleApproveContent, handleMerchantFunding, handleBatchMerchantFunding } = usePayment(() => fetchData());
+  const { isProcessingPayment, handleApproveContent, handleMerchantFunding, handleBatchMerchantFunding, testPaidIds } = usePayment(() => fetchData());
 
   const COLUMNS = useMemo(() => {
     if (campaign?.type === "barter") {
@@ -247,6 +247,9 @@ const BrandCampaignCRM = () => {
   };
 
   const allStageIds = useMemo(() => COLUMNS.map(c => c.id), [COLUMNS]);
+  const displayRows = useMemo(() => applicants.map(row =>
+    row.status === "completed" && testPaidIds.has(row.id) ? { ...row, status: "paid" as const } : row
+  ), [applicants, testPaidIds]);
   const {
     filters,
     filteredApplicants,
@@ -260,9 +263,10 @@ const BrandCampaignCRM = () => {
     availableNiches,
     locationSuggestions,
     isFiltered,
-  } = useKanbanFilters(applicants, allStageIds);
+  } = useKanbanFilters(displayRows, allStageIds);
 
   const handleBulkMove = useCallback(async (targetStatus: string) => {
+    if (selectedIds.some(id => testPaidIds.has(id))) throw new Error("Deselect paid creators before changing campaign records.");
     if (campaignHandoverLocked(campaign)) {
       toast.error("Dotfluence is managing this campaign.");
       return;
@@ -281,9 +285,10 @@ const BrandCampaignCRM = () => {
     setApplicants(prev => prev.map(a => selectedIds.includes(a.id) ? { ...a, status: dbStatus } : a));
     setSelectedIds([]);
     toast.success(`Moved ${selectedIds.length} influencer${selectedIds.length !== 1 ? "s" : ""} to ${COLUMNS.find(c => c.id === targetStatus)?.label || targetStatus}`);
-  }, [selectedIds, COLUMNS, campaign]);
+  }, [testPaidIds, selectedIds, COLUMNS, campaign]);
 
   const handleBulkRemove = useCallback(async () => {
+    if (selectedIds.some(id => testPaidIds.has(id))) throw new Error("Deselect paid creators before changing campaign records.");
     if (campaignHandoverLocked(campaign)) {
       toast.error("Dotfluence is managing this campaign.");
       return;
@@ -294,7 +299,7 @@ const BrandCampaignCRM = () => {
     setApplicants(prev => prev.filter(a => !selectedIds.includes(a.id)));
     setSelectedIds([]);
     toast.success(`Removed ${selectedIds.length} influencer${selectedIds.length !== 1 ? "s" : ""} from campaign`);
-  }, [selectedIds, campaign]);
+  }, [testPaidIds, selectedIds, campaign]);
 
   const [whatsAppTargets, setWhatsAppTargets] = useState<string[]>([]);
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
@@ -345,6 +350,7 @@ const BrandCampaignCRM = () => {
       return;
     }
     const { destination, source, draggableId } = result;
+    if (testPaidIds.has(result.draggableId)) return;
     if (!destination) return;
     if (destination.droppableId === source.droppableId && destination.index === source.index) return;
     const newStatus = destination.droppableId;
@@ -584,9 +590,9 @@ const BrandCampaignCRM = () => {
                           }
                           <h4 className="font-bold text-sm">{column.label}</h4>
                         </button>
-                        {column.id === 'completed' && applicants.filter(a => a.status === 'completed' && a.funding_status === 'unfunded').length > 0 && (
+                        {column.id === 'completed' && applicants.filter(a => a.status === 'completed' && a.funding_status === 'unfunded' && !testPaidIds.has(a.id)).length > 0 && (
                           <button
-                            onClick={() => handleBatchMerchantFunding(id!, applicants.filter(a => a.status === 'completed' && a.funding_status === 'unfunded'))}
+                            onClick={() => handleBatchMerchantFunding(id!, applicants.filter(a => a.status === 'completed' && a.funding_status === 'unfunded' && !testPaidIds.has(a.id)))}
                             className="text-[10px] text-primary hover:underline font-bold uppercase ml-2"
                             disabled={!!isProcessingPayment || (razorpayEnabled && !isVerified)}
                           >
@@ -1106,7 +1112,7 @@ const KanbanCard = ({
 
           {columnId === "completed" && applicant.funding_status === "unfunded" && (
             <Button size="sm" className="w-full h-7 text-[10px] mt-2 bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/10" onClick={onFundCreator} disabled={isProcessingPayment || (razorpayEnabled && !isVerified)}>
-              {isProcessingPayment ? "Processing..." : razorpayTestEnabled ? "Fund with Razorpay (test)" : "Fund campaign"}
+              {isProcessingPayment ? "Processing..." : razorpayTestEnabled ? "Fund with Razorpay" : "Fund campaign"}
             </Button>
           )}
 
