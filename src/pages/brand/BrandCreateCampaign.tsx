@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -31,9 +31,10 @@ import {
 } from "@/components/ui/select";
 
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { CampaignPublishingPlans, useCampaignPublishingAccess } from "@/components/brand/CampaignPublishingPlans";
 
 const BrandCreateCampaign = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { activeBrandId, brands, isLoading: workspaceLoading } = useWorkspace();
@@ -60,6 +61,7 @@ const BrandCreateCampaign = () => {
 
   // Management Style
   const [managedByDotfluence, setManagedByDotfluence] = useState(false);
+  const publishing = useCampaignPublishingAccess(activeBrandId, user?.id, isVerified && !managedByDotfluence);
   const [payoutDelayDays, setPayoutDelayDays] = useState("7");
   const nichesQuery = useQuery({
     queryKey: ["campaign-niches"],
@@ -100,6 +102,10 @@ const BrandCreateCampaign = () => {
     setSaveError("");
     if (!user || !activeBrandId || !isVerified) {
       setSaveError("Select a verified brand workspace before publishing.");
+      return;
+    }
+    if (!managedByDotfluence && !publishing.canPublish) {
+      setSaveError("Choose a publishing plan or refresh your access status before publishing.");
       return;
     }
     if (!campaignName.trim() || !deliverables.trim() || !timeline.trim() || !contractAuthorized) {
@@ -174,11 +180,13 @@ const BrandCreateCampaign = () => {
       void queryClient.invalidateQueries({ queryKey: ["workspace-campaigns", user.id, activeBrandId] });
       void queryClient.invalidateQueries({ queryKey: ["brand-dashboard", user.id, activeBrandId] });
       void queryClient.invalidateQueries({ queryKey: ["workspace-self-managed-count", user.id, activeBrandId] });
+      void queryClient.invalidateQueries({ queryKey: ["campaign-publishing-access"] });
       void queryClient.invalidateQueries({ queryKey: ["agency-summary", user.id] });
       toast.success("Campaign created successfully! 🎉");
       navigate(`/company/campaigns/${data.id}`);
     } catch (error: any) {
       console.error("Campaign creation error:", error);
+      if (!managedByDotfluence) void publishing.query.refetch();
       setSaveError(error?.message || "Couldn’t publish this campaign. Your details are still here.");
     } finally {
       setIsLoading(false);
@@ -408,6 +416,37 @@ const BrandCreateCampaign = () => {
                   </div>
                 </div>
 
+                {!managedByDotfluence && activeBrandId && (
+                  publishing.query.isPending ? <p role="status" className="text-sm text-muted-foreground">Checking publishing access…</p>
+                    : publishing.query.isError ? (
+                      <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+                        Couldn’t check publishing access.
+                        <Button type="button" size="sm" variant="outline" onClick={() => void publishing.query.refetch()}>Retry</Button>
+                      </div>
+                    ) : role === "agency" ? (
+                      !publishing.canPublish && <div className="space-y-3 rounded-xl border bg-card p-4">
+                        <p className="font-medium">Agency publishing access required</p>
+                        <p className="text-sm text-muted-foreground">Manage publishing access from the agency dashboard. Your brief stays open here.</p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button asChild variant="outline" size="sm">
+                            <Link to="/agency/dashboard" target="_blank" rel="noopener">Open agency dashboard (new tab)</Link>
+                          </Button>
+                          <Button type="button" variant="outline" size="sm" disabled={publishing.query.isFetching}
+                            onClick={() => void publishing.query.refetch()}>Refresh access</Button>
+                        </div>
+                      </div>
+                    ) : publishing.query.data && (
+                      <>
+                        <CampaignPublishingPlans workspace={activeBrandId} access={publishing.query.data}
+                          monthlyActive={publishing.monthlyActive} canPublish={publishing.canPublish} />
+                        {publishing.query.data.pending_plan && (
+                          <Button type="button" size="sm" variant="outline" disabled={publishing.query.isFetching}
+                            onClick={() => void publishing.query.refetch()}>Refresh publishing access</Button>
+                        )}
+                      </>
+                    )
+                )}
+
                 {/* Fee Summary */}
                 <div className="p-4 bg-muted/20 border border-white/10 rounded-xl space-y-3">
                   <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Est. Cost Per Influencer</h3>
@@ -419,7 +458,7 @@ const BrandCreateCampaign = () => {
                     <span>
                       {managedByDotfluence ? "Agency Fee (17%):" : "Platform Fee (7%):"}
                       {!managedByDotfluence && completedCampaignsCount < 1 && (
-                        <span className="ml-2 text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">FREE (Trial)</span>
+                        <span className="ml-2 text-xs bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">First-campaign fee waiver</span>
                       )}
                     </span>
                     <span className={!managedByDotfluence && completedCampaignsCount < 1 ? "line-through opacity-50" : ""}>
@@ -429,7 +468,7 @@ const BrandCreateCampaign = () => {
                     </span>
                   </div>
                   <div className="pt-2 border-t border-white/10 flex justify-between font-bold">
-                    <span>Total Cost:</span>
+                    <span>Total per creator:</span>
                     <span className="text-primary text-lg">
                       ₹{managedByDotfluence
                          ? (previewPayout * 1.17).toFixed(2)
@@ -438,6 +477,7 @@ const BrandCreateCampaign = () => {
                            : (previewPayout * 1.07).toFixed(2)}
                     </span>
                   </div>
+                  <p className="text-xs text-muted-foreground">Publishing access is separate from this creator funding estimate.</p>
                 </div>
 
                 {/* Eligibility Criteria */}
@@ -517,7 +557,8 @@ const BrandCreateCampaign = () => {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={isLoading || !contractAuthorized || priorCampaignCount.isLoading || priorCampaignCount.isError}
+                    disabled={isLoading || !contractAuthorized || priorCampaignCount.isLoading || priorCampaignCount.isError
+                      || (!managedByDotfluence && (!publishing.canPublish || publishing.query.isError))}
                     className="flex-1 h-12 bg-primary hover:bg-primary/90 rounded-xl font-extrabold shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                   >
                     {isLoading ? (

@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User, Building2, BarChart3, Users, Settings } from "lucide-react";
+import { LogOut, User, Building2, BarChart3, Users, Settings, Wallet, Ticket } from "lucide-react";
 
 import { WorkspaceSwitcher } from "./brand/WorkspaceSwitcher";
 
@@ -43,7 +43,7 @@ const BrandNavbar = () => {
           </div>
 
           {/* Navigation Links */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1">
             <Button
               variant="ghost"
               onClick={() => navigate("/company/dashboard")}
@@ -65,8 +65,11 @@ const BrandNavbar = () => {
               className="text-foreground/70 hover:text-foreground"
             >
               <Users className="h-4 w-4 mr-2" />
-              Influencers
+              Influencer Discovery
             </Button>
+            {role === "brand" && <Button variant="ghost" onClick={() => navigate("/company/finance")} className="text-foreground/70 hover:text-foreground">
+              <Wallet className="mr-2 size-4" /> Finance
+            </Button>}
           </div>
 
           {/* Right Section */}
@@ -106,13 +109,19 @@ const BrandNavbar = () => {
                   Dashboard
                 </DropdownMenuItem>
                 
-                <DropdownMenuItem onClick={() => navigate("/company/campaigns")} className="md:hidden">
+                {role === "brand" && <><DropdownMenuItem onClick={() => navigate("/company/finance")}>
+                  <Wallet className="mr-2 size-4" /> Financial Hub
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate("/company/pricing")}>
+                  <Ticket className="mr-2 size-4" /> Plans & pricing
+                </DropdownMenuItem></>}
+                <DropdownMenuItem onClick={() => navigate("/company/campaigns")} className="lg:hidden">
                   <BarChart3 className="mr-2 h-4 w-4" />
                   Campaigns
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate("/company/influencers")} className="md:hidden">
+                <DropdownMenuItem onClick={() => navigate("/company/influencers")} className="lg:hidden">
                   <Users className="mr-2 h-4 w-4" />
-                  Influencers
+                  Influencer Discovery
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate(role === "agency" ? "/agency/roster" : "/company/roster")}>
                   <Users className="mr-2 h-4 w-4" />

@@ -64,6 +64,10 @@ const AdminManageInfluencers = lazy(
   () => import("./pages/admin/AdminManageInfluencers"),
 );
 const AdminFinancials = lazy(() => import("./pages/admin/AdminFinancials"));
+const AdminPaymentCenter = lazy(() => import("./pages/admin/AdminPaymentCenter"));
+const WorkspacePayments = lazy(() => import("./pages/brand/WorkspacePayments"));
+const CreatorSourcing = lazy(() => import("./pages/brand/CreatorSourcing"));
+const DiscoveryContactSettings = lazy(() => import("./pages/influencer/DiscoveryContactSettings"));
 
 const BrandDashboard = lazy(() => import("./pages/brand/BrandDashboard"));
 const BrandProfileSetup = lazy(() => import("./pages/brand/BrandProfileSetup"));
@@ -314,6 +318,30 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      {([
+        { path: "/company/finance" },
+        { path: "/company/finance/campaigns", section: "campaigns" },
+        { path: "/company/finance/ledger", section: "ledger" },
+        { path: "/company/pricing", section: "pricing" },
+      ] as const).map(({ path, ...page }) => (
+        <Route key={path} path={path} element={
+          <ProtectedRoute allowedRoles={["brand", "agency"]}>
+            <Suspense fallback={<PageLoader />}><BrandLayout><WorkspacePayments {...page} /></BrandLayout></Suspense>
+          </ProtectedRoute>
+        } />
+      ))}
+      {([
+        { path: "/agency/finance" },
+        { path: "/agency/finance/campaigns", section: "campaigns" },
+        { path: "/agency/finance/ledger", section: "ledger" },
+        { path: "/agency/pricing", section: "pricing" },
+      ] as const).map(({ path, ...page }) => (
+        <Route key={path} path={path} element={
+          <ProtectedRoute allowedRoles={["agency"]}>
+            <Suspense fallback={<PageLoader />}><BrandLayout><WorkspacePayments agencyView {...page} /></BrandLayout></Suspense>
+          </ProtectedRoute>
+        } />
+      ))}
 
       <Route
         path="/company/influencers"
@@ -344,6 +372,30 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      <Route path="/company/sourcing" element={
+        <ProtectedRoute allowedRoles={["brand", "agency"]}>
+          <Suspense fallback={<PageLoader />}><BrandLayout><CreatorSourcing /></BrandLayout></Suspense>
+        </ProtectedRoute>
+      } />
+      <Route path="/company/client-finance" element={
+        <ProtectedRoute allowedRoles={["agency"]}>
+          <BrandProfileCompletionGuard>
+            <Suspense fallback={<PageLoader />}><BrandLayout><WorkspacePayments clientView /></BrandLayout></Suspense>
+          </BrandProfileCompletionGuard>
+        </ProtectedRoute>
+      } />
+      <Route path="/dashboard/settings/discovery-contact" element={
+        <ProtectedRoute allowedRoles={["influencer"]}>
+          <ProfileCompletionGuard>
+            <Suspense fallback={<PageLoader />}><DiscoveryContactSettings /></Suspense>
+          </ProfileCompletionGuard>
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/sourcing" element={
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <Suspense fallback={<PageLoader />}><CreatorSourcing admin /></Suspense>
+        </ProtectedRoute>
+      } />
 
       {/* ========================================
           NEW: AGENCY ROUTES
@@ -604,11 +656,25 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
             <Suspense fallback={<PageLoader />}>
-              <AdminFinancials />
+              <AdminPaymentCenter />
             </Suspense>
           </ProtectedRoute>
         }
       />
+      {([
+        { path: "/admin/financials/payouts", section: "payouts" },
+        { path: "/admin/financials/publishing", section: "publishing" },
+        { path: "/admin/financials/influencer-purchases", section: "influencer-purchases" },
+        { path: "/admin/financials/ledger" },
+      ] as const).map(({ path, ...page }) => (
+        <Route key={path} path={path} element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <Suspense fallback={<PageLoader />}>
+              {"section" in page ? <AdminPaymentCenter {...page} /> : <AdminFinancials />}
+            </Suspense>
+          </ProtectedRoute>
+        } />
+      ))}
       <Route
         path="/admin/blocked-influencers"
         element={

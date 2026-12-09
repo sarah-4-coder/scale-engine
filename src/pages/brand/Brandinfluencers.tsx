@@ -4,6 +4,7 @@ import { assignWorkspaceCreators, campaignHandoverLocked, describeWorkspaceAssig
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +16,8 @@ import {
   Users,
   Search,
   Instagram,
+  LayoutGrid,
+  List,
   MapPin,
   TrendingUp,
   X,
@@ -24,6 +27,11 @@ import {
   Trash2
 } from "lucide-react";
 import BrandNavbar from "@/components/BrandNavbar";
+import { CreatorContactDialog } from "@/components/brand/CreatorContactDialog";
+import { DiscoverySubscription } from "@/components/brand/DiscoverySubscription";
+import { useDiscoverySubscription } from "@/hooks/useDiscoverySubscription";
+import { useAuth } from "@/hooks/useAuth";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Select,
@@ -57,16 +65,40 @@ interface InfluencerProfile {
 }
 
 const BrandInfluencers = () => {
+  const [params] = useSearchParams();
+  const { user } = useAuth();
   const [influencers, setInfluencers] = useState<InfluencerProfile[]>([]);
+  const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(() => params.get("search") ?? "");
   const [selectedNiche, setSelectedNiche] = useState<string>("all");
   const [selectedCity, setSelectedCity] = useState<string>("all");
   const [minFollowers, setMinFollowers] = useState<string>("");
   const [availableNiches, setAvailableNiches] = useState<string[]>([]);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
-  const { activeBrandId, brands } = useWorkspace();
-  const subscriptionTier = brands.find(brand => brand.id === activeBrandId)?.subscription_tier || "free";
+  const { activeBrandId } = useWorkspace();
+  const subscription = useDiscoverySubscription(activeBrandId);
+  const subscribed = subscription.data?.active === true && !!subscription.data.access_until
+    && new Date(subscription.data.access_until).getTime() > Date.now();
+  const profileAction = subscribed ? "View profile" : "View business contacts";
+  const creatorIds = useMemo(() => influencers.map(creator => creator.id), [influencers]);
+  const listContacts = useQuery({
+    queryKey: ["discovery-list-contacts", user?.id, activeBrandId, creatorIds],
+    enabled: view === "list" && !!activeBrandId && !!user && subscribed && creatorIds.length > 0,
+    gcTime: 0,
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      const batches = Array.from({ length: Math.ceil(creatorIds.length / 100) }, (_, index) =>
+        supabase.rpc("read_discovery_list_contacts", {
+          workspace: activeBrandId!, creators: creatorIds.slice(index * 100, (index + 1) * 100),
+        }).abortSignal(signal));
+      const groups = await Promise.all(batches);
+      const failed = groups.find(group => group.error);
+      if (failed?.error) throw failed.error;
+      return new Map(groups.flatMap(group => group.data ?? []).map(record => [record.creator_id, record]));
+    },
+  });
+  const [contactCreator, setContactCreator] = useState<InfluencerProfile | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkWhatsAppDialog, setShowBulkWhatsAppDialog] = useState(false);
   const [showBulkAICallDialog, setShowBulkAICallDialog] = useState(false);
@@ -114,7 +146,7 @@ const BrandInfluencers = () => {
           bio,
           profile_image_url
         `)
-        .eq("is_blocked", false)
+        .eq("is_blocked", false).eq("is_private", false).not("user_id", "is", null)
         .order("followers_count", { ascending: false });
 
       if (error) throw error;
@@ -126,9 +158,7 @@ const BrandInfluencers = () => {
       const cities = new Set<string>();
 
       data?.forEach((inf) => {
-        //@ts-expect-error
         inf.niches?.forEach((niche: string) => niches.add(niche));
-        //@ts-expect-error
         if (inf.city) cities.add(inf.city);
       });
 
@@ -260,16 +290,19 @@ const BrandInfluencers = () => {
           animate={{ opacity: 1, y: 0 }}
         >
           {/* Header */}
-          <div className="mb-8">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
             <h1 className="text-3xl font-bold flex items-center gap-2">
               <Users className="h-8 w-8 text-primary" />
-              Platform Influencers
+              Influencer Discovery
             </h1>
             <p className="text-muted-foreground mt-2">
-              Browse {influencers.length} verified influencers on DotFluence
+              Browse {influencers.length} creator profiles on Dotfluence
             </p>
+            </div>
           </div>
 
+          {activeBrandId && <DiscoverySubscription key={activeBrandId} workspace={activeBrandId} />}
           {/* Filters */}
           <Card className="mb-6 bg-card/50 backdrop-blur-xl">
             <CardContent className="p-6">
@@ -348,12 +381,19 @@ const BrandInfluencers = () => {
           </Card>
 
           {/* Results Count */}
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               Showing {filteredInfluencers.length} of {influencers.length}{" "}
               influencers
             </p>
-            {filteredInfluencers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <div role="group" aria-label="Discovery layout" className="flex gap-1 rounded-lg border bg-card p-1">
+                <Button type="button" size="sm" variant={view === "grid" ? "secondary" : "ghost"} aria-pressed={view === "grid"}
+                  onClick={() => setView("grid")}><LayoutGrid className="mr-1.5 size-4" />Grid</Button>
+                <Button type="button" size="sm" variant={view === "list" ? "secondary" : "ghost"} aria-pressed={view === "list"}
+                  onClick={() => setView("list")}><List className="mr-1.5 size-4" />List</Button>
+              </div>
+              {filteredInfluencers.length > 0 && (
                 <div className="flex items-center gap-2">
                     <Checkbox 
                         id="select-all" 
@@ -365,7 +405,8 @@ const BrandInfluencers = () => {
                         {selectedIds.length === filteredInfluencers.length ? "De-select All" : "Select all on page"}
                     </label>
                 </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Influencer Cards */}
@@ -377,6 +418,57 @@ const BrandInfluencers = () => {
                 Try adjusting your filters or search criteria
               </p>
             </Card>
+          ) : view === "list" ? (
+            <div className="overflow-hidden rounded-2xl border bg-card">
+              {subscribed && listContacts.isError && <div role="alert" className="flex flex-wrap items-center gap-2 border-b p-3 text-sm">
+                Couldn’t load business contacts. <Button size="sm" variant="outline" onClick={() => void listContacts.refetch()}>Retry</Button>
+              </div>}
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="w-10"><span className="sr-only">Select</span></TableHead>
+                  <TableHead>Influencer</TableHead><TableHead className="text-right">Followers</TableHead>
+                  <TableHead>Location</TableHead><TableHead>Niches & bio</TableHead>
+                  {subscribed && <TableHead>Business contacts</TableHead>}
+                  <TableHead><span className="sr-only">Profile action</span></TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {filteredInfluencers.map(influencer => {
+                    const contacts = subscribed ? listContacts.data?.get(influencer.id) : undefined;
+                    return <TableRow key={influencer.id}>
+                      <TableCell className="align-top">
+                        <Checkbox aria-label={`Select ${influencer.full_name}`} checked={selectedIds.includes(influencer.id)}
+                          onCheckedChange={() => handleToggleSelect(influencer.id)} />
+                      </TableCell>
+                      <TableCell className="min-w-48 align-top">
+                        <div className="flex items-center gap-2">
+                          <Avatar className="size-9 shrink-0">
+                            {influencer.profile_image_url && <AvatarImage src={influencer.profile_image_url} alt="" className="object-cover" />}
+                            <AvatarFallback>{influencer.full_name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div><p className="font-semibold">{influencer.full_name}</p><p className="text-xs text-muted-foreground">@{influencer.instagram_handle}</p></div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right align-top tabular-nums">{influencer.followers_count?.toLocaleString("en-IN") ?? "—"}</TableCell>
+                      <TableCell className="min-w-28 align-top">{[influencer.city, influencer.state].filter(Boolean).join(", ") || "—"}</TableCell>
+                      <TableCell className="min-w-52 align-top">
+                        {!!influencer.niches?.length && <div className="flex flex-wrap gap-1">{influencer.niches.map(niche => <Badge key={niche} variant="secondary">{niche}</Badge>)}</div>}
+                        {influencer.bio && <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">{influencer.bio}</p>}
+                        {!influencer.niches?.length && !influencer.bio && "—"}
+                      </TableCell>
+                      {subscribed && <TableCell className="min-w-40 align-top text-sm">
+                        {contacts ? <>
+                          {contacts.email && <p className="break-all">{contacts.email}</p>}
+                          {contacts.phone && <p className="whitespace-nowrap">{contacts.phone}</p>}
+                        </> : <span className="text-muted-foreground">{listContacts.isPending ? "Loading…" : listContacts.isError ? "Unavailable" : "Unlisted"}</span>}
+                      </TableCell>}
+                      <TableCell className="align-top">
+                        <Button variant="outline" size="sm" onClick={() => setContactCreator(influencer)}>{profileAction}</Button>
+                      </TableCell>
+                    </TableRow>;
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredInfluencers.map((influencer, index) => (
@@ -440,7 +532,7 @@ const BrandInfluencers = () => {
 
                       {/* Stats */}
                       <div className="flex items-center gap-4 mb-4 p-3 bg-muted/30 rounded-lg relative overflow-hidden">
-                        <div className={`text-center transition-all ${subscriptionTier === 'free' ? 'blur-sm select-none' : ''}`}>
+                        <div className="text-center">
                           <div className="flex items-center gap-1 justify-center">
                             <Users className="h-4 w-4 text-muted-foreground" />
                             <span className="font-bold text-lg">
@@ -453,7 +545,7 @@ const BrandInfluencers = () => {
                         </div>
 
                         {influencer.city && (
-                          <div className={`text-center flex-1 border-l pl-4 transition-all ${subscriptionTier === 'free' ? 'blur-sm select-none' : ''}`}>
+                          <div className="text-center flex-1 border-l pl-4">
                             <div className="flex items-center gap-1 justify-center">
                               <MapPin className="h-4 w-4 text-muted-foreground" />
                               <span className="text-sm font-medium">
@@ -465,29 +557,18 @@ const BrandInfluencers = () => {
                             </p>
                           </div>
                         )}
-
-                        {subscriptionTier === 'free' && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/5 z-10">
-                                <Badge className="bg-purple-600/90 text-white border-none text-[10px] uppercase font-black tracking-widest px-2 py-0.5">
-                                    Premium Only
-                                </Badge>
-                            </div>
-                        )}
                       </div>
 
                       {/* Bio */}
                       <div className="relative">
-                          <p className={`text-sm text-muted-foreground mb-4 line-clamp-2 transition-all ${subscriptionTier === 'free' ? 'blur-sm select-none' : ''}`}>
+                          <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
                             {influencer.bio || "No bio available for this creator profile."}
                           </p>
-                          {subscriptionTier === 'free' && (
-                                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 to-transparent" />
-                          )}
                       </div>
 
                       {/* Niches */}
                       {influencer.niches && influencer.niches.length > 0 && (
-                        <div className={`flex flex-wrap gap-2 mb-4 transition-all ${subscriptionTier === 'free' ? 'blur-sm select-none' : ''}`}>
+                        <div className="flex flex-wrap gap-2 mb-4">
                           {influencer.niches.slice(0, 3).map((niche) => (
                             <Badge
                               key={niche}
@@ -505,32 +586,9 @@ const BrandInfluencers = () => {
                         </div>
                       )}
 
-                      {/* Action Button */}
-                      <Button
-                        variant={subscriptionTier === 'free' ? "default" : "outline"}
-                        className={`w-full ${subscriptionTier === 'free' ? "bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 border-none shadow-lg shadow-purple-500/20" : ""}`}
-                        onClick={() => {
-                            if (subscriptionTier === 'free') {
-                                toast.info("Join our Silver or Gold plan to unlock Direct Access 🚀");
-                                return;
-                            }
-                            window.open(influencer.instagram_profile_url, "_blank");
-                        }}
-                      >
-                        {subscriptionTier === 'free' ? (
-                            <>Unlock Direct Access</>
-                        ) : (
-                            <>
-                                <Instagram className="h-4 w-4 mr-2" />
-                                View Profile
-                            </>
-                        )}
+                      <Button variant="outline" className="w-full" onClick={() => setContactCreator(influencer)}>
+                        {profileAction}
                       </Button>
-
-                      {/* Note */}
-                      <p className="text-xs text-center text-muted-foreground mt-3">
-                        Contact details available via admin
-                      </p>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -633,6 +691,17 @@ const BrandInfluencers = () => {
           </DialogContent>
         </Dialog>
       </main>
+      <Dialog open={!!contactCreator} onOpenChange={open => { if (!open) setContactCreator(null); }}>
+        {contactCreator && activeBrandId && <CreatorContactDialog key={activeBrandId + contactCreator.id} creator={contactCreator}
+          workspace={activeBrandId} onManagePlan={() => {
+            setContactCreator(null);
+            requestAnimationFrame(() => {
+              const section = document.getElementById("discovery-plan-section");
+              section?.focus({ preventScroll: true });
+              section?.scrollIntoView({ block: "start" });
+            });
+          }} />}
+      </Dialog>
     </div>
   );
 ;

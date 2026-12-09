@@ -11,12 +11,15 @@ import {
   Users, 
   Rocket, 
   Plus, 
-  ExternalLink, 
   Settings, 
   Inbox, 
-  Activity as ActivityIcon, 
   Briefcase,
-  Download 
+  Download,
+  ArrowRight,
+  Wallet,
+  Ticket,
+  Search,
+  type LucideIcon,
 } from "lucide-react";
 import { exportToCSV } from "@/utils/csvUtils";
 import { Button } from "@/components/ui/button";
@@ -90,59 +93,71 @@ const AgencyDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 p-4 pt-24 md:px-8 text-slate-200">
-      <div className="mx-auto mb-4 flex max-w-7xl items-center justify-end gap-2">
-        <NotificationBell workspace />
-      </div>
-      <div className="max-w-6xl mx-auto space-y-8">
-        {/* Welcome Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">
-              {agencyProfile?.agency_name || "Agency Operations"} 🏢
-            </h1>
-            <p className="text-slate-400">Command Center • {brands.length} active client brands</p>
+    <div className="min-h-screen bg-slate-950 text-slate-200">
+      <header className="border-b border-white/10 bg-slate-950">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-7">
+          <span className="flex items-center gap-2.5 font-semibold text-white"><Building2 className="size-5 text-violet-400" /> Dotfluence <span className="hidden border-l border-white/15 pl-2.5 text-sm font-normal text-slate-400 sm:inline">Agency workspace</span></span>
+          <div className="flex items-center gap-2">
+            <NotificationBell workspace />
+            <Button variant="ghost" size="sm" onClick={() => navigate("/agency/profile")} aria-label="Agency profile"><Settings className="size-4" /></Button>
           </div>
-          <div className="flex flex-wrap gap-2 sm:gap-3">
-            <Button 
-                onClick={() => navigate("/agency/roster")}
-                variant="outline"
-                className="border-purple-500/30 bg-purple-500/10 text-purple-400 hover:bg-purple-500/20"
-            >
-                <Users className="h-4 w-4 mr-2" /> Direct Roster
-            </Button>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-7 sm:py-8">
+        {/* Welcome Header */}
+        <div className="relative overflow-hidden rounded-3xl border border-violet-400/20 bg-gradient-to-br from-violet-950/70 via-slate-900 to-slate-950 p-6 sm:p-9">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              {agencyProfile?.agency_name || "Agency dashboard"}
+            </h1>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-300">Manage your client workspaces, creator applications, and campaign activity.</p>
+          </div>
             <Button 
                 onClick={() => navigate("/company/profile-setup?mode=new")}
-                className="bg-purple-600 hover:bg-purple-500 text-white font-bold shadow-lg shadow-purple-500/20"
+                className="bg-violet-600 font-semibold text-white hover:bg-violet-500"
             >
-                <Plus className="h-4 w-4 mr-2" /> Add New Client
+                <Plus className="mr-2 size-4" /> Add client
             </Button>
-            <Button 
-                variant="outline" 
-                onClick={() => navigate("/agency/profile")}
-                className="border-white/10 bg-white/5 text-white hover:bg-white/10"
-            >
-                <Settings className="h-4 w-4 mr-2" /> Agency Profile
-            </Button>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-4">
+            {[
+              { title: "Creator roster", path: "/agency/roster", Icon: Users },
+              { title: "Financial Hub", path: "/agency/finance", Icon: Wallet },
+              { title: "Plans & pricing", path: "/agency/pricing", Icon: Ticket },
+            ].map(({ title, path, Icon }) => (
+              <Button key={path} variant="outline" size="sm" className="border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                onClick={() => navigate(path)}><Icon className="mr-2 size-4 text-violet-300" />{title}</Button>
+            ))}
           </div>
         </div>
 
 
         {/* Global Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Total Clients" value={brands.length} icon={Building2} color="blue" />
-          <StatCard title="Portfolio Campaigns" value={totalCampaigns} icon={Briefcase} color="purple" />
-          <StatCard title="Active Running" value={activeCampaigns} icon={Rocket} color="orange" />
-          <StatCard title="Pending Review" value={pendingApplications} icon={Inbox} color="emerald" highlight={pendingApplications > 0} />
+          <StatCard title="Client workspaces" value={brands.length} icon={Building2} />
+          <StatCard title="Total campaigns" value={totalCampaigns} icon={Briefcase} />
+          <StatCard title="Active campaigns" value={activeCampaigns} icon={Rocket} />
+          <StatCard title="Applications to review" value={pendingApplications} icon={Inbox} highlight={pendingApplications > 0} />
         </div>
+
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-violet-400/25 bg-violet-400/5 p-5">
+          <div className="flex items-start gap-3">
+            <Search className="mt-1 size-5 shrink-0 text-violet-300" aria-hidden="true" />
+            <div><h2 className="font-semibold text-white">Find the right influencers for a client campaign</h2>
+            <p className="mt-1 text-sm text-slate-300">Give Dotfluence the brief. We’ll quote for sourcing and deliver a shortlist for your client.</p></div>
+          </div>
+          <Button variant="outline" className="border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+            onClick={() => navigate("/company/sourcing?from=agency")}>Explore managed sourcing <ArrowRight className="ml-2 size-4" /></Button>
+        </section>
 
         {/* Unified Command Tabs */}
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-          <TabsList className="bg-slate-900 border border-white/5 p-1 rounded-xl">
-            <TabsTrigger value="portfolio" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white rounded-lg px-6">
-               Portfolio
+          <TabsList className="grid h-auto w-full grid-cols-3 rounded-xl border border-white/10 bg-slate-900 p-1 sm:w-fit">
+            <TabsTrigger value="portfolio" className="rounded-lg px-2 data-[state=active]:bg-violet-600 data-[state=active]:text-white sm:px-6">
+               Clients
             </TabsTrigger>
-            <TabsTrigger value="crm" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white rounded-lg px-6 relative">
+            <TabsTrigger value="crm" className="relative rounded-lg px-2 data-[state=active]:bg-violet-600 data-[state=active]:text-white sm:px-6">
                CRM Inbox
                {pendingApplications > 0 && (
                    <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 text-[10px] flex items-center justify-center rounded-full border-2 border-slate-950 font-bold">
@@ -150,12 +165,13 @@ const AgencyDashboard = () => {
                    </span>
                )}
             </TabsTrigger>
-            <TabsTrigger value="activity" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white rounded-lg px-6">
-               Global Activity
+            <TabsTrigger value="activity" className="rounded-lg px-2 data-[state=active]:bg-violet-600 data-[state=active]:text-white sm:px-6">
+               Activity
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="portfolio" className="space-y-6">
+            <h2 className="text-lg font-semibold text-white">Client workspaces</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {brands.map((brand) => (
                     <BrandCard key={brand.id} brand={brand} onManage={handleManageBrand} onWarm={warmClientWorkspace} />
@@ -205,26 +221,28 @@ const AgencyDashboard = () => {
             </div>
           </TabsContent>
         </Tabs>
-      </div>
+      </main>
     </div>
   );
 };
 
 // --- Child Components ---
 
-const StatCard = ({ title, value, icon: Icon, color, highlight }: any) => (
-    <div className={`bg-slate-900/50 border ${highlight ? 'border-purple-500/50 shadow-lg shadow-purple-500/5' : 'border-white/10'} rounded-2xl p-6 transition-all`}>
-        <div className="flex items-center gap-4 mb-4">
-            <div className={`h-10 w-10 bg-${color}-500/20 rounded-xl flex items-center justify-center border border-${color}-500/30 text-${color}-400`}>
-                <Icon size={20} />
-            </div>
-            <h3 className="text-slate-400 text-xs font-bold uppercase tracking-wider">{title}</h3>
+const StatCard = ({ title, value, icon: Icon, highlight }: { title: string; value: number; icon: LucideIcon; highlight?: boolean }) => (
+    <div className={`rounded-2xl border bg-slate-900/70 p-5 ${highlight ? "border-violet-400/40" : "border-white/10"}`}>
+        <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium text-slate-300">{title}</h2>
+            <Icon className="size-9 rounded-xl bg-violet-400/10 p-2 text-violet-300" />
         </div>
-        <p className={`text-3xl font-bold ${highlight ? 'text-purple-400' : 'text-white'}`}>{value}</p>
+        <p className="mt-2 text-3xl font-semibold tabular-nums text-white">{value}</p>
     </div>
 );
 
-const BrandCard = ({ brand, onManage, onWarm }: any) => (
+const BrandCard = ({ brand, onManage, onWarm }: {
+  brand: { id: string; company_name: string; industry?: string | null; logo_url?: string | null };
+  onManage: (brandId: string) => void;
+  onWarm: (brandId: string) => void;
+}) => (
     <div
         className="bg-slate-900/50 border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500/50 transition-all group"
     >
@@ -249,25 +267,25 @@ const BrandCard = ({ brand, onManage, onWarm }: any) => (
                     onClick={() => onManage(brand.id)}
                     className="flex-1 bg-white/5 hover:bg-white/10 text-white border-white/10 h-10"
                 >
-                    <ExternalLink className="h-4 w-4 mr-2" /> Work on Client
+                    Open workspace <ArrowRight className="ml-2 size-4" />
                 </Button>
             </div>
         </div>
     </div>
 );
 
-const AddBrandCard = ({ onClick }: any) => (
-    <div 
+const AddBrandCard = ({ onClick }: { onClick: () => void }) => (
+    <button type="button"
         onClick={onClick}
-        className="border-2 border-dashed border-white/10 rounded-2xl p-6 flex flex-col items-center justify-center gap-4 hover:bg-white/5 cursor-pointer transition-all min-h-[220px]"
+        className="flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/20 p-6 transition-colors hover:border-violet-400/60 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
     >
         <div className="h-12 w-12 bg-white/5 rounded-full flex items-center justify-center border border-white/10">
             <Plus size={24} className="text-slate-500" />
         </div>
         <div className="text-center">
-            <p className="text-white font-medium text-sm">Add New Client</p>
+            <p className="text-sm font-medium text-white">Add client workspace</p>
         </div>
-    </div>
+    </button>
 );
 
 export default AgencyDashboard;

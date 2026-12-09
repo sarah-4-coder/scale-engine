@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { readCreatorContacts } from "@/lib/creatorContacts";
+import { BusinessContactListing } from "@/components/admin/InfluencerPurchases";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -423,6 +424,7 @@ const AdminManageInfluencers = () => {
             </div>
           </div>
 
+          <div className="mb-6"><BusinessContactListing /></div>
           {/* Advanced Filters */}
           <Card className="mb-10 bg-card/30 backdrop-blur-md border-border/40 shadow-none">
             <CardHeader className="pb-4">

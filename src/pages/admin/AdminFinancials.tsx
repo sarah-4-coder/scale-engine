@@ -1,345 +1,317 @@
-import { CampaignCheckoutFinance } from "@/components/CampaignCheckoutFinance";
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { 
-  TrendingUp, 
-  DollarSign, 
-  Clock, 
-  ArrowUpRight, 
-  ArrowDownRight,
-  Filter,
-  Download,
-  Search,
-  CheckCircle2,
-  Check
-} from "lucide-react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, ChevronRight, Copy, Download, ReceiptText, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { generateInvoice } from "@/lib/InvoiceGenerator";
+import { Link } from "react-router-dom";
 import AdminNavbar from "@/components/adminNavbar";
-import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { usePayment } from "@/hooks/usePayment";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { generateInvoice } from "@/lib/InvoiceGenerator";
+import { exportToCSV } from "@/utils/csvUtils";
 
-interface Transaction {
+type Activity = {
+  source: "ledger" | "checkout" | "publishing" | "discovery";
   id: string;
-  created_at: string;
-  amount: number;
-  type: 'brand_inflow' | 'influencer_payout' | 'platform_fee' | 'agency_fee';
-  status: 'pending' | 'completed' | 'failed';
-  description: string;
-  provider_tx_id?: string;
-  metadata?: any;
-  influencer_profiles?: {
-    full_name: string;
-    instagram_handle: string;
-  };
-  campaigns?: {
-    name: string;
-  };
+  occurred_at: string | null;
+  type: string;
+  status: string;
+  amount: number | null;
+  currency: string | null;
+  description: string | null;
+  reference: string | null;
+  campaign_id: string | null;
+  campaign_name: string | null;
+  brand_name: string | null;
+  agency_name: string | null;
+  creator_name: string | null;
+  instagram_handle: string | null;
+  billing_account: string | null;
+  access_until?: string | null;
+};
+
+const sourceLabels = { ledger: "Transaction ledger", checkout: "Campaign checkout", publishing: "Publishing access", discovery: "Influencer Discovery" };
+const typeLabels: Record<string, string> = {
+  brand_inflow: "Brand collection", influencer_payout: "Creator payout", platform_fee: "Platform fee",
+  agency_fee: "Agency fee", checkout_funding: "Checkout funding", recorded_distribution: "Recorded distribution",
+  publishing_pass: "Campaign pass", publishing_subscription: "Monthly subscription",
+  discovery_subscription: "Influencer Discovery subscription", verified_test: "Verified test payment",
+};
+const label = (value: string) => typeLabels[value] ?? value.replace(/_/g, " ");
+const account = (row: Activity) => row.source === "discovery" && row.agency_name && row.brand_name
+  ? `${row.agency_name} / ${row.brand_name}`
+  : row.billing_account || [row.agency_name, row.brand_name].filter(Boolean).join(" / ") || "Unassigned";
+const formatDate = (value: string | null) => value ? new Date(value).toLocaleString("en-IN", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+}) : "—";
+const formatAmount = (amount: number | null, currency: string | null) => amount == null ? "—" : currency === "INR"
+  ? "₹" + amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })
+  : [currency, amount.toLocaleString("en-IN")].filter(Boolean).join(" ");
+const ledgerDay = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" });
+const activitySources = [
+  { value: "", name: "All activity" },
+  { value: "ledger", name: "Ledger entries" },
+  { value: "checkout", name: "Campaign checkout" },
+  { value: "publishing", name: "Publishing access" },
+  { value: "discovery", name: "Discovery subscriptions" },
+];
+
+function ActivityStatus({ status }: { status: string }) {
+  const tone = ["completed", "confirmed", "activated", "recorded", "verified_test"].includes(status)
+    ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+    : status === "pending" ? "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+    : ["failed", "declined"].includes(status) ? "border-destructive/25 bg-destructive/10 text-destructive" : "";
+  return <Badge variant="outline" className={`capitalize ${tone}`}>{label(status)}</Badge>;
 }
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-interface VerifiedInfluencer {
-  id: string;
-  final_payout: number;
-  net_payout: number;
-  tds_amount: number;
-  funding_status: 'unfunded' | 'settled' | 'funded';
-  campaigns: { name: string };
-  influencer_profiles: {
-    full_name: string;
-    instagram_handle: string;
-    upi_id: string | null;
-    account_number: string | null;
-    ifsc_code: string | null;
-    bank_name: string | null;
-    bank_account_name: string | null;
-  };
-}
-
-const AdminFinancials = () => {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const { 
-    isProcessingPayment, 
-    handlePayoutDistribution, 
-    handleBatchPayoutDistribution 
-  } = usePayment(() => {
-    fetchData();
-  });
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      
-      // Fetch Transactions
-      const { data: txData } = await supabase
-        .from("transactions")
-        .select(`
-          *,
-          influencer_profiles(full_name, instagram_handle),
-          campaigns(name)
-        `)
-        .order("created_at", { ascending: false });
-
-      if (txData) setTransactions(txData as any);
-    } catch (e: any) {
-      toast.error("Failed to fetch data");
-    } finally {
-      setLoading(false);
+async function readActivity(signal: AbortSignal) {
+  const rows: Activity[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.rpc("read_admin_finance_activity", { page_offset: offset }).abortSignal(signal);
+    if (error?.code === "PGRST202" && offset === 0) {
+      const legacy = await supabase.from("transactions")
+        .select("id,created_at,type,status,amount,currency,description,provider_tx_id,campaign_id,campaigns(name),influencer_profiles(full_name,instagram_handle)")
+        .order("created_at", { ascending: false }).abortSignal(signal);
+      if (legacy.error) throw legacy.error;
+      return {
+        legacy: true,
+        rows: (legacy.data ?? []).map((t): Activity => ({
+          source: "ledger", id: t.id, occurred_at: t.created_at, type: t.type, status: t.status,
+          amount: t.amount, currency: t.currency, description: t.description, reference: t.provider_tx_id,
+          campaign_id: t.campaign_id, campaign_name: t.campaigns?.name ?? null, brand_name: null, agency_name: null,
+          creator_name: t.influencer_profiles?.full_name ?? null, instagram_handle: t.influencer_profiles?.instagram_handle ?? null, billing_account: null,
+        })),
+      };
     }
-  };
+    if (error) throw error;
+    const page = data as unknown as Activity[];
+    rows.push(...page);
+    if (page.length < 500) return { rows, legacy: false };
+  }
+}
 
-  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function AdminFinancials() {
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const stats = {
-    totalRevenue: transactions
-      .filter(t => (t.type === 'platform_fee' || t.type === 'agency_fee') && t.status === 'completed')
-      .reduce((acc, t) => acc + t.amount, 0),
-    totalInflow: transactions
-      .filter(t => t.type === 'brand_inflow' && t.status === 'completed')
-      .reduce((acc, t) => acc + t.amount, 0),
-    totalPayout: transactions
-      .filter(t => t.type === 'influencer_payout' && t.status === 'completed')
-      .reduce((acc, t) => acc + t.amount, 0),
+  const [source, setSource] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
+  const [client, setClient] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [visible, setVisible] = useState(50);
+  const [selected, setSelected] = useState<Activity | null>(null);
+  const query = useQuery({
+    queryKey: ["admin-finance-activity", user?.id],
+    queryFn: ({ signal }) => readActivity(signal),
+    enabled: !!user,
+    refetchInterval: 15_000,
+  });
+  const rows = query.data?.rows ?? [];
+  const term = search.toLowerCase().trim();
+  const dateRows = fromDate || toDate ? rows.filter(row => {
+    if (!row.occurred_at) return false;
+    const day = ledgerDay.format(new Date(row.occurred_at));
+    return (!fromDate || day >= fromDate) && (!toDate || day <= toDate);
+  }) : rows;
+  const sourceRows = dateRows.filter(row => !source || row.source === source);
+  const filtered = sourceRows.filter(row => (!category || row.type === category)
+    && (!status || row.status === status) && (!client || account(row) === client)
+    && (!term || [row.id, row.reference, row.campaign_name, row.creator_name, row.instagram_handle,
+      row.description, account(row), label(row.type)].some(value => value?.toLowerCase().includes(term))));
+  const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  const controls = [
+    { title: "Category", placeholder: "All categories", value: category, change: setCategory, options: unique(sourceRows.map(row => row.type)), text: label },
+    { title: "Status", placeholder: "All statuses", value: status, change: setStatus, options: unique(sourceRows.map(row => row.status)), text: label },
+    { title: "Client", placeholder: "All clients", value: client, change: setClient, options: unique(sourceRows.map(account)), text: (key: string) => key },
+  ];
+  const hasFilters = !!(search || source || category || status || client || fromDate || toDate);
+  const resetFilters = () => {
+    setSearch(""); setSource(""); setCategory(""); setStatus(""); setClient("");
+    setFromDate(""); setToDate(""); setVisible(50);
   };
-
-  const filtered = transactions.filter(t => 
-    t.description.toLowerCase().includes(search.toLowerCase()) ||
-    t.type.toLowerCase().includes(search.toLowerCase())
-  );
+  const completedRupees = (types: string[]) => dateRows.reduce((total, row) =>
+    row.source === "ledger" && row.currency === "INR" && row.status === "completed" && types.includes(row.type)
+      ? total + (row.amount ?? 0) : total, 0);
+  const exportResults = () => exportToCSV(filtered.map(row => ({
+    ...row,
+    account: account(row),
+    category: label(row.type),
+  })).map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [
+    key, typeof value === "string" && /^[\s]*[=+@-]/.test(value) ? "'" + value : value,
+  ]))), "Dotfluence_Finance_Activity", [
+    { key: "source", header: "Source" }, { key: "id", header: "Record ID" },
+    { key: "occurred_at", header: "Date UTC" }, { key: "category", header: "Category" },
+    { key: "account", header: "Client" }, { key: "campaign_name", header: "Campaign" },
+    { key: "creator_name", header: "Creator" }, { key: "amount", header: "Amount" },
+    { key: "currency", header: "Currency" }, { key: "status", header: "Status" },
+    { key: "reference", header: "Reference" }, { key: "description", header: "Description" }, { key: "access_until", header: "Discovery access until UTC" },
+  ]);
 
   return (
-    <div className="min-h-screen bg-background pb-10">
+    <div className="min-h-screen bg-background">
       <AdminNavbar />
-      
-      <main className="container mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+        <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Financial Hub</h1>
-            <p className="text-muted-foreground mt-1">Manage ledger entries and influencer settlements.</p>
+            <Link to="/admin/financials" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Financial Hub</Link>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">Transaction ledger</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Collections, creator payouts, fees, and publishing access.</p>
+            {query.dataUpdatedAt > 0 && <p className="mt-2 text-xs text-muted-foreground">Last synced {formatDate(new Date(query.dataUpdatedAt).toISOString())} IST</p>}
           </div>
-          <div className="flex gap-3">
-            <Button variant="outline" size="sm" onClick={() => fetchData()}>
-              Refresh
-            </Button>
-            <Button size="sm">
-              <Download className="mr-2 h-4 w-4" /> Export All
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="mr-2 size-4" />Refresh</Button>
+            <Button disabled={!filtered.length} onClick={exportResults}><Download className="mr-2 size-4" />Export results</Button>
           </div>
-        </div>
-
-        <CampaignCheckoutFinance />
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card className="bg-primary/5 border-primary/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground uppercase flex justify-between">
-                Total Revenue
-                <TrendingUp className="h-4 w-4 text-primary" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary">₹{stats.totalRevenue.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground mt-1">Earnings from platform & agency fees</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-amber-500/5 border-amber-500/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground uppercase flex justify-between">
-                Total Payouts
-                <Clock className="h-4 w-4 text-amber-500" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-amber-500">₹{stats.totalPayout.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground mt-1">Total amount distributed to influencers</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-emerald-500/5 border-emerald-500/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground uppercase flex justify-between">
-                Total Inflow
-                <DollarSign className="h-4 w-4 text-emerald-500" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-emerald-500">₹{stats.totalInflow.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground mt-1">Total money received from brands</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-              <div>
-                <CardTitle>Transactions</CardTitle>
-                <CardDescription>Real-time audit trail of all financial movements.</CardDescription>
+        </header>
+        {query.data?.legacy && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          Showing existing ledger transactions. The finance activity migration is required to sync checkout and publishing records here.
+        </p>}
+        <section aria-label="Completed ledger totals" className="grid gap-3 sm:grid-cols-3">
+          {[
+            { title: "Collections", amount: completedRupees(["brand_inflow"]), Icon: ArrowDownLeft },
+            { title: "Creator payouts", amount: completedRupees(["influencer_payout"]), Icon: ArrowUpRight },
+            { title: "Platform & agency fees", amount: completedRupees(["platform_fee", "agency_fee"]), Icon: ReceiptText },
+          ].map(({ title, amount, Icon }) => (
+            <div key={title} className="rounded-2xl border bg-card p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+                <Icon aria-hidden="true" className="size-9 rounded-xl bg-primary/10 p-2 text-primary" />
               </div>
-              <div className="relative w-full md:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Search ledger..." 
-                  className="pl-9"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
+              <p className="mt-2 text-2xl font-semibold tabular-nums">{query.data ? formatAmount(amount, "INR") : "—"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Completed ledger entries · {fromDate || toDate ? "Selected dates" : "All dates"}</p>
             </div>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Description</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 opacity-50">Loading ledger entries...</TableCell>
+          ))}
+        </section>
+        <section aria-label="Finance activity" className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
+          <div role="group" aria-label="Activity source" className="flex flex-wrap gap-2">
+            {activitySources.map(item => (
+              <Button key={item.value} size="sm" variant={source === item.value ? "default" : "outline"}
+                aria-pressed={source === item.value} onClick={() => {
+                  setSource(item.value); setCategory(""); setStatus(""); setClient(""); setVisible(50);
+                }}>
+                {item.name}
+              </Button>
+            ))}
+          </div>
+          <label className="relative block">
+            <span className="sr-only">Search finance activity</span>
+            <Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-muted-foreground" />
+            <Input className="pl-9" placeholder="Search campaign, client, creator, or reference" value={search}
+              onChange={event => { setSearch(event.target.value); setVisible(50); }} />
+          </label>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {controls.map(control => (
+              <label key={control.title} className="grid min-w-0 gap-1.5 text-sm font-medium">
+                {control.title}
+                <select className="h-10 min-w-0 rounded-md border bg-background px-2" value={control.value}
+                  onChange={event => { control.change(event.target.value); setVisible(50); }}>
+                  <option value="">{control.placeholder}</option>
+                  {unique(control.value ? [...control.options, control.value] : control.options).map(key => <option key={key} value={key}>{control.text(key)}</option>)}
+                </select>
+              </label>
+            ))}
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium">From (IST)
+              <Input type="date" value={fromDate} max={toDate || undefined} onChange={event => {
+                const value = event.target.value;
+                setFromDate(value); if (toDate && value > toDate) setToDate(value); setVisible(50);
+              }} />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium">To (IST)
+              <Input type="date" value={toDate} min={fromDate || undefined} onChange={event => {
+                const value = event.target.value;
+                setToDate(value); if (value && fromDate && value < fromDate) setFromDate(value); setVisible(50);
+              }} />
+            </label>
+          </div>
+          <div className="flex min-h-8 items-center justify-between gap-3 border-t pt-3">
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {query.data ? `Showing ${Math.min(visible, filtered.length)} of ${filtered.length} records` : "Finance activity"}
+            </p>
+            {hasFilters && <Button size="sm" variant="ghost" onClick={resetFilters}>Clear filters</Button>}
+          </div>
+          {query.isError && <p role="alert" className="text-sm text-destructive">Couldn’t sync finance activity. Use Refresh to try again.</p>}
+          {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading activity…</p>
+            : filtered.length ? <>
+              <div className="space-y-2 md:hidden">
+                {filtered.slice(0, visible).map(row => (
+                  <button type="button" key={row.source + ":" + row.type + ":" + row.id} onClick={() => setSelected(row)}
+                    className="block w-full rounded-xl border p-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="font-semibold">{label(row.type)}</span>
+                      <span className="whitespace-nowrap font-medium tabular-nums">{formatAmount(row.amount, row.currency)}</span>
+                    </span>
+                    <span className="mt-1 block text-sm text-muted-foreground">{account(row)}{row.campaign_name ? ` · ${row.campaign_name}` : ""}</span>
+                    <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      {formatDate(row.occurred_at)} <ActivityStatus status={row.status} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="hidden overflow-hidden rounded-xl border md:block">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Client & campaign</TableHead>
+                  <TableHead className="text-right">Amount</TableHead><TableHead>Status</TableHead><TableHead>Details</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>{filtered.slice(0, visible).map(row => (
+                  <TableRow key={row.source + ":" + row.type + ":" + row.id}>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(row.occurred_at)}</TableCell>
+                    <TableCell><div className="font-medium">{label(row.type)}</div><div className="text-xs text-muted-foreground">{sourceLabels[row.source]}</div></TableCell>
+                    <TableCell><div>{account(row)}</div><div className="text-xs text-muted-foreground">{row.campaign_name ?? row.creator_name}</div></TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatAmount(row.amount, row.currency)}</TableCell>
+                    <TableCell><ActivityStatus status={row.status} /></TableCell>
+                    <TableCell><Button variant="ghost" size="sm" aria-label={`View ${label(row.type)} details`} onClick={() => setSelected(row)}>View <ChevronRight className="ml-1 size-4" /></Button></TableCell>
                   </TableRow>
-                ) : filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 opacity-50">No transactions found.</TableCell>
-                  </TableRow>
-                ) : (
-                  filtered.map((t) => (
-                    <TableRow 
-                      key={t.id} 
-                      className="cursor-pointer hover:bg-muted/50 transition-colors"
-                      onClick={() => setSelectedTx(t)}
-                    >
-                      <TableCell className="text-xs font-mono text-muted-foreground">
-                        {new Date(t.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={cn(
-                          "capitalize",
-                          t.type === 'brand_inflow' && "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-                          t.type === 'influencer_payout' && "bg-rose-500/10 text-rose-500 border-rose-500/20",
-                          (t.type === 'platform_fee' || t.type === 'agency_fee') && "bg-primary/10 text-primary border-primary/20",
-                        )}>
-                          {t.type.replace('_', ' ')}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-bold">
-                        <span className="flex items-center gap-1">
-                          {t.type === 'brand_inflow' || t.type === 'platform_fee' || t.type === 'agency_fee' 
-                            ? <ArrowUpRight className="h-3 w-3 text-emerald-500" />
-                            : <ArrowDownRight className="h-3 w-3 text-rose-500" />
-                          }
-                          ₹{t.amount.toLocaleString()}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={t.status === 'completed' ? 'default' : 'secondary'} className="capitalize">
-                          {t.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{t.description}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                ))}</TableBody>
+              </Table>
+              </div>
+              {visible < filtered.length && <Button variant="outline" onClick={() => setVisible(value => value + 50)}>Show more</Button>}
+            </> : !query.isError && <p className="py-5 text-center text-sm text-muted-foreground">No records match these filters.</p>}
+        </section>
       </main>
-
-      {/* Transaction Detail Modal */}
-      <Dialog open={!!selectedTx} onOpenChange={() => setSelectedTx(null)}>
-        <DialogContent className="max-w-md">
+      <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
+        {selected && <DialogContent className="max-h-[85vh] overflow-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              Transaction Details
-              {selectedTx && (
-                <Badge variant={selectedTx.status === 'completed' ? 'default' : 'secondary'}>
-                  {selectedTx.status}
-                </Badge>
-              )}
-            </DialogTitle>
+            <DialogTitle>{label(selected.type)}</DialogTitle>
+            <DialogDescription>{selected.description || sourceLabels[selected.source]}</DialogDescription>
           </DialogHeader>
-          
-          {selectedTx && (
-            <div className="space-y-6 py-4">
-              <div className="flex justify-between items-center p-4 bg-muted/30 rounded-lg border border-dashed">
-                <span className="text-sm text-muted-foreground uppercase tracking-wider font-semibold">Amount</span>
-                <span className="text-2xl font-bold text-primary">₹{selectedTx.amount.toLocaleString()}</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-muted-foreground">Type</label>
-                  <p className="capitalize text-sm font-medium">{selectedTx.type.replace('_', ' ')}</p>
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-muted-foreground">Date</label>
-                  <p className="text-sm font-medium">{new Date(selectedTx.created_at).toLocaleString()}</p>
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-muted-foreground">Influencer</label>
-                  <p className="text-sm font-medium">{selectedTx.influencer_profiles?.full_name || 'N/A'}</p>
-                  <p className="text-xs text-muted-foreground">@{selectedTx.influencer_profiles?.instagram_handle || 'N/A'}</p>
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-muted-foreground">Campaign</label>
-                  <p className="text-sm font-medium">{selectedTx.campaigns?.name || 'Global Settlement'}</p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] uppercase font-bold text-muted-foreground">Description</label>
-                <p className="text-sm p-3 bg-muted/20 rounded border italic">"{selectedTx.description}"</p>
-              </div>
-
-              {selectedTx.provider_tx_id && (
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-muted-foreground">Razorpay Order ID</label>
-                  <p className="text-xs font-mono text-muted-foreground bg-muted/10 p-2 rounded truncate">{selectedTx.provider_tx_id}</p>
-                </div>
-              )}
-
-              <div className="pt-4 flex justify-between gap-2">
-                <Button 
-                  variant="outline" 
-                  className="flex-1"
-                  onClick={() => generateInvoice(selectedTx)}
-                >
-                  <Download className="mr-2 h-4 w-4" /> Invoice
-                </Button>
-                <Button variant="ghost" onClick={() => setSelectedTx(null)}>Close</Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-4">
+            <span className="text-2xl font-semibold tabular-nums">{formatAmount(selected.amount, selected.currency)}</span>
+            <ActivityStatus status={selected.status} />
+          </div>
+          <dl className="grid grid-cols-2 gap-4 text-sm">
+            {[
+              ["Date (IST)", formatDate(selected.occurred_at)], ["Source", sourceLabels[selected.source]],
+              ["Client", account(selected)], ["Campaign", selected.campaign_name],
+              ["Creator", selected.creator_name], ["Instagram", selected.instagram_handle],
+              ["Record ID", selected.id], ["Payment reference", selected.reference],
+              ...(selected.access_until ? [["Discovery access until (IST)", formatDate(selected.access_until)]] : []),
+            ].map(([title, value]) => (
+              <div key={title} className="min-w-0"><dt className="text-muted-foreground">{title}</dt><dd className="break-words font-medium">{value || "—"}</dd></div>
+            ))}
+          </dl>
+          {selected.type === "recorded_distribution" && <p className="text-sm text-muted-foreground">This entry records an app distribution. It does not confirm a bank transfer.</p>}
+          <div className="flex flex-wrap gap-2">
+            {selected.reference && <Button variant="outline" onClick={() => {
+              void navigator.clipboard.writeText(selected.reference!).then(
+                () => toast.success("Payment reference copied."),
+                () => toast.error("Couldn’t copy the reference."),
+              );
+            }}><Copy className="mr-2 size-4" />Copy reference</Button>}
+            {selected.campaign_id && <Button asChild variant="outline"><Link to={"/admin/campaigns/" + selected.campaign_id + "?tab=payouts"}>Open campaign</Link></Button>}
+            {selected.source === "ledger" && <Button variant="outline" onClick={() => generateInvoice({
+              ...selected, created_at: selected.occurred_at, provider_tx_id: selected.reference,
+              influencer_profiles: { full_name: selected.creator_name, instagram_handle: selected.instagram_handle },
+              campaigns: { name: selected.campaign_name },
+            })}>Print invoice</Button>}
+          </div>
+        </DialogContent>}
       </Dialog>
     </div>
   );
-};
-
-export default AdminFinancials;
+}

@@ -74,6 +74,7 @@ const AdminNavbar = () => {
                 Financials
               </Link>
             )}
+            {role === "admin" && <Link to="/admin/sourcing" className="text-sm text-muted-foreground hover:text-foreground">Sourcing</Link>}
             <NotificationBell workspace />
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <User size={16} />
@@ -107,6 +108,8 @@ const AdminNavbar = () => {
             >
               Dashboard
             </Link>
+            {role === "admin" && <Link to="/admin/sourcing" className="block px-2 py-2 text-sm text-muted-foreground hover:text-foreground"
+              onClick={() => setIsMenuOpen(false)}>Sourcing requests</Link>}
             <div className="flex items-center gap-2 text-sm text-muted-foreground px-2 py-2">
               <User size={16} />
               <span className="truncate">{user?.email}</span>

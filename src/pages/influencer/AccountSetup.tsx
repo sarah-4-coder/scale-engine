@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { OnboardingDiscoveryContact } from "@/components/influencer/OnboardingDiscoveryContact";
+import { saveOnboardingDiscoveryContact } from "@/lib/creatorContacts";
 import { 
   ShieldCheck, 
   MapPin, 
@@ -42,6 +44,7 @@ const AccountSetup = () => {
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [bio, setBio] = useState("");
+  const [discoveryContact, setDiscoveryContact] = useState({ email: "", phone: "" });
   const [instagramHandle, setInstagramHandle] = useState("");
   const [selectedNiches, setSelectedNiches] = useState<string[]>([]);
   const [profileImage, setProfileImage] = useState<File | null>(null);
@@ -134,6 +137,7 @@ const AccountSetup = () => {
 
       // 1. Upload Image
       const imageUrl = await uploadImage(user.id);
+      await saveOnboardingDiscoveryContact(discoveryContact);
 
       // 2. Update Profile
       const { error: profileError } = await supabase
@@ -335,6 +339,7 @@ const AccountSetup = () => {
                  </div>
               </div>
 
+              <OnboardingDiscoveryContact contact={discoveryContact} onChange={setDiscoveryContact} />
               <div className="space-y-4">
                 <Button 
                   type="submit" 

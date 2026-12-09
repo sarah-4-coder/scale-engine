@@ -2,3 +2,9 @@ project_id = "rqveozfdmfixstogpdzx"
 
 [functions.send-notification-emails]
 verify_jwt = false
+
+[functions.publishing-checkout]
+verify_jwt = false
+
+[functions.sourcing-test-checkout]
+verify_jwt = false

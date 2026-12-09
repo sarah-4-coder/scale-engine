@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { memo } from "react";
 import { motion } from "framer-motion";
-import { LogOut, Landmark, Inbox } from "lucide-react";
+import { LogOut, Landmark, Inbox, Contact } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -154,6 +154,11 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
               </svg>
             </Button>
           </motion.div>
+          <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard/settings/discovery-contact")}
+            aria-label="Discovery contact settings" title="Discovery contact settings"
+            className={`h-8 w-8 md:h-10 md:w-10 ${currentTheme === 'dark' ? 'text-white hover:bg-white/10' : 'text-black hover:bg-black/5'}`}>
+            <Contact className="size-4 md:size-5" />
+          </Button>
           {/* NOTIFICATIONS */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}

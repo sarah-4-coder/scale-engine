@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { campaignHandoverLocked, readWorkspaceCampaign } from "@/lib/workspaceCampaigns";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useState, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -718,7 +718,7 @@ const BrandCampaignDetails = () => {
                       <p className="text-[10px] uppercase font-bold text-muted-foreground mb-1">Contact Phone</p>
                       <p className="font-bold flex items-center gap-1.5 text-xs">
                         <Phone className="h-3 w-3 text-primary" />
-                        {selectedApplicant.influencer_profiles.phone_number || "N/A"}
+                        {selectedApplicant.influencer_profiles.phone_number || <Link className="text-primary underline" to={"/company/influencers?search=" + encodeURIComponent(selectedApplicant.influencer_profiles.instagram_handle || "")}>Unlock in Discovery</Link>}
                       </p>
                     </div>
                     <div className="flex flex-col p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">

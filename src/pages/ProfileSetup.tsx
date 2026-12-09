@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import { readCreatorContacts } from "@/lib/creatorContacts";
+import { readCreatorContacts, saveOnboardingDiscoveryContact } from "@/lib/creatorContacts";
+import { OnboardingDiscoveryContact } from "@/components/influencer/OnboardingDiscoveryContact";
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
@@ -82,6 +83,7 @@ const ProfileSetup = () => {
   const [fullName, setFullName] = useState("");
   const [instagramHandle, setInstagramHandle] = useState("");
   const [phone, setPhone] = useState("");
+  const [discoveryContact, setDiscoveryContact] = useState({ email: "", phone: "" });
   const [upiId, setUpiId] = useState("");
   const [bankName, setBankName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -322,6 +324,7 @@ const ProfileSetup = () => {
 
       const profileImageUrl = profileImage ? await uploadProfileImage(user.id) : profileImagePreview;
       if (profileImage && !profileImageUrl) return;
+      await saveOnboardingDiscoveryContact(discoveryContact);
 
       //@ts-ignore
       const { error } = await supabase.from("influencer_profiles").upsert({
@@ -515,13 +518,15 @@ const ProfileSetup = () => {
                 </section>
 
                 <Input
-                  placeholder="Phone number"
+                  placeholder="Account phone number"
+                  aria-label="Account phone number"
                   className="h-11 text-base"
                   value={phone}
                   onChange={(e) =>
                     setPhone(e.target.value.replace(/[^0-9]/g, ""))
                   }
                 />
+                <OnboardingDiscoveryContact contact={discoveryContact} onChange={setDiscoveryContact} />
               </>
             )}
 

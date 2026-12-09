@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock3, CreditCard, ArrowRight, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -76,7 +76,7 @@ function CampaignPayments({ items, canDistribute, showCampaignLink, onReview }: 
 }
 
 export function CampaignCheckoutFinance({ campaignId }: { campaignId?: string }) {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const canDistribute = role === "admin";
   const query = useCampaignCheckoutStatus(campaignId, !campaignId);
   const client = useQueryClient();
@@ -92,6 +92,41 @@ export function CampaignCheckoutFinance({ campaignId }: { campaignId?: string })
       Number(Boolean(a.distributed_at)) - Number(Boolean(b.distributed_at)) || a.funded_at.localeCompare(b.funded_at),
     )).sort((a, b) => Number(Boolean(a[0].distributed_at)) - Number(Boolean(b[0].distributed_at)));
   }, [query.data]);
+  const campaignIds = groups.map(items => items[0].campaign_id).sort();
+  const ownership = useQuery({
+    queryKey: ["admin-finance-ownership", user?.id, campaignIds],
+    enabled: canDistribute && !campaignId && campaignIds.length > 0,
+    queryFn: async () => {
+      const [campaigns, brands, agencies] = await Promise.all([
+        supabase.from("campaigns").select("id, brand_id").in("id", campaignIds),
+        supabase.from("brand_profiles").select("id, company_name, agency_id"),
+        supabase.from("agency_profiles").select("id, agency_name"),
+      ]);
+      if (campaigns.error || brands.error || agencies.error) throw campaigns.error ?? brands.error ?? agencies.error;
+      const brandById = new Map(brands.data.map(brand => [brand.id, brand]));
+      const agencyById = new Map(agencies.data.map(agency => [agency.id, agency.agency_name]));
+      return Object.fromEntries(campaigns.data.map(campaign => {
+        const brand = brandById.get(campaign.brand_id);
+        return [campaign.id, {
+          key: brand?.id ?? "unassigned",
+          category: brand?.agency_id ? agencyById.get(brand.agency_id) ?? "Agency" : "Direct brands",
+          categoryKey: brand?.agency_id ?? "direct",
+          brand: brand?.company_name ?? "Unassigned workspace",
+        }];
+      }));
+    },
+  });
+  const accounts = new Map<string, { name: string; brands: Map<string, { name: string; campaigns: CampaignCheckoutStatus[][] }> }>();
+  for (const items of groups) {
+    const owner = ownership.data?.[items[0].campaign_id];
+    const accountKey = owner?.categoryKey ?? "unassigned";
+    const account = accounts.get(accountKey) ?? { name: owner?.category ?? "Unassigned workspace", brands: new Map() };
+    const brandKey = owner?.key ?? "unassigned";
+    const brand = account.brands.get(brandKey) ?? { name: owner?.brand ?? "Unassigned workspace", campaigns: [] };
+    brand.campaigns.push(items);
+    account.brands.set(brandKey, brand);
+    accounts.set(accountKey, account);
+  }
   const selectionTotal = selection.every(item => item.net_paise !== null)
     ? selection.reduce((total, item) => total + (item.net_paise ?? 0), 0)
     : null;
@@ -106,6 +141,7 @@ export function CampaignCheckoutFinance({ campaignId }: { campaignId?: string })
     onSuccess: count => {
       setSelection([]);
       void client.invalidateQueries({ queryKey: ["campaign-checkout-status"] });
+      void client.invalidateQueries({ queryKey: ["admin-finance-activity"] });
       toast.success(count ? "Creator payout distribution recorded." : "These payouts were already recorded.");
     },
     onError: error => toast.error(error.message || "Couldn’t record the distribution."),
@@ -122,7 +158,24 @@ export function CampaignCheckoutFinance({ campaignId }: { campaignId?: string })
       <div className="space-y-8">
         {query.isPending ? <p role="status" className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Loading campaign payments…</p> : query.isError
           ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-5"><p className="text-sm">Couldn’t load campaign payments.</p><Button size="sm" variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>
-          : groups.length ? groups.map(items => <CampaignPayments key={items[0].campaign_id} items={items} canDistribute={canDistribute} showCampaignLink={!campaignId} onReview={setSelection} />)
+          : groups.length ? (
+            campaignId || !canDistribute ? groups.map(items => <CampaignPayments key={items[0].campaign_id} items={items} canDistribute={canDistribute} showCampaignLink={false} onReview={setSelection} />)
+              : ownership.isPending ? <p role="status">Loading campaign workspaces…</p>
+              : <>
+                {ownership.isError && <div className="flex items-center gap-3 text-sm">Couldn’t load workspace names. <Button variant="outline" size="sm" onClick={() => void ownership.refetch()}>Retry</Button></div>}
+                {[...accounts.entries()].sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([key, account]) => (
+                  <section key={key} className="space-y-4 rounded-2xl border bg-muted/20 p-4 sm:p-6">
+                    <h3 className="text-lg font-semibold">{account.name}</h3>
+                    {[...account.brands.entries()].sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([brandKey, brand]) => (
+                      <div key={brandKey} className="space-y-5 rounded-xl border bg-background p-4">
+                        <h4 className="border-b pb-3 font-semibold text-primary">{brand.name}</h4>
+                        {brand.campaigns.map(items => <CampaignPayments key={items[0].campaign_id} items={items} canDistribute showCampaignLink onReview={setSelection} />)}
+                      </div>
+                    ))}
+                  </section>
+                ))}
+              </>
+          )
           : <div className="rounded-xl border border-dashed border-border px-5 py-10 text-center">
               <Wallet className="mx-auto mb-3 size-6 text-muted-foreground" />
               <p className="font-medium">No confirmed funding yet</p>
