@@ -1,19 +1,21 @@
+import { useAuth } from "@/hooks/useAuth";
+import { useDashboardStats } from "@/hooks/useCampaigns";
+import { StudioSettingsTabs } from "@/components/influencer/CreatorStudio";
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { ArrowLeft, CreditCard, Landmark, CheckCircle2 } from "lucide-react";
+import { CreditCard, Landmark, CheckCircle2 } from "lucide-react";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
-import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackground";
-import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 
 const PaymentSettings = () => {
-  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { data: totals } = useDashboardStats(user?.id ?? "");
+  const payout = (value?: number) => value == null ? "—" : "₹" + value.toLocaleString("en-IN");
   const { theme, themeKey } = useInfluencerTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"upi" | "bank">("upi");
@@ -93,23 +95,11 @@ const PaymentSettings = () => {
 
   return (
     <div className="min-h-screen relative overflow-hidden transition-colors duration-500" style={{ background: theme.background }}>
-      <ThemedStudioBackground themeKey={themeKey} />
-      <InfluencerNavbar currentTheme={themeKey} />
       
       <main className="creator-page relative z-10 container mx-auto px-4 py-5 sm:py-8 max-w-2xl">
-        <p className={"mb-3 text-sm " + theme.muted}>If you save both methods, UPI is used for platform payouts.</p>
-        <Button 
-          variant="ghost" 
-          onClick={() => navigate("/dashboard")}
-          className={`mb-6 -ml-2 ${theme.muted} hover:text-foreground`}
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
-        </Button>
-
-        <div className="mb-8">
-          <h1 className={`creator-title text-xl sm:text-3xl font-bold ${theme.text}`}>Payment Settings</h1>
-          <p className={`${theme.muted} mt-1`}>Manage where you receive your payouts.</p>
-          
+        <div className="studio-columns"><section className="studio-panel"><StudioSettingsTabs />
+        <div className="mb-4">
+          <p className={theme.muted}>If you save both methods, UPI is used for platform payouts.</p>
           {razorpayId && (
             <div className={`mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 text-primary' : 'bg-blue-500/10 border-blue-500/20 text-primary'} text-xs font-bold uppercase tracking-wider border`}>
               <CheckCircle2 size={12} />
@@ -120,7 +110,7 @@ const PaymentSettings = () => {
 
         <div className="flex gap-4 mb-6">
           <button
-            onClick={() => setActiveTab("upi")}
+            onClick={() => setActiveTab("upi")} aria-pressed={activeTab === "upi"}
             className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${
               activeTab === "upi" 
                 ? (themeKey === 'dark' ? "border-blue-600 bg-blue-600/10 text-primary" : "border-blue-600 bg-blue-600/10 text-primary")
@@ -132,7 +122,7 @@ const PaymentSettings = () => {
             {activeTab === "upi" && <CheckCircle2 size={16} className="ml-auto" />}
           </button>
           <button
-            onClick={() => setActiveTab("bank")}
+            onClick={() => setActiveTab("bank")} aria-pressed={activeTab === "bank"}
             className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${
               activeTab === "bank" 
                 ? (themeKey === 'dark' ? "border-blue-600 bg-blue-600/10 text-primary" : "border-blue-600 bg-blue-600/10 text-primary")
@@ -220,6 +210,22 @@ const PaymentSettings = () => {
             </Button>
           </CardContent>
         </Card>
+        </section>
+        <aside className="studio-side">
+          <div className="studio-profile-hero">
+            <div>
+              <p className="studio-muted">Paid so far</p>
+              <strong className="studio-stat-value">{payout(totals?.earnings)}</strong>
+              <p className="studio-muted mt-3">Awaiting payout</p>
+              <strong className="studio-stat-value">{payout(totals?.awaitingPayout)}</strong>
+            </div>
+          </div>
+          <section className="studio-panel">
+            <h2 className="text-lg font-bold">Why add payout details?</h2>
+            <p className="studio-muted">Your campaign payouts are sent to the payment details saved here.</p>
+          </section>
+        </aside>
+        </div>
       </main>
     </div>
   );

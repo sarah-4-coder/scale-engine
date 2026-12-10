@@ -6,9 +6,6 @@ import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
 import { useLeads, MediaKitLead } from "@/hooks/useLeads";
 import { useSearchParams } from "react-router-dom";
 import { useInfluencerProfile } from "@/hooks/useCampaigns";
-import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
-import MobileBottomNav from "@/components/influencer/MobileBottomNav";
-import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackground";
 import {
   Inbox,
   Briefcase,
@@ -212,42 +209,18 @@ const Leads = () => {
       className="min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500"
       style={{ background: theme.background }}
     >
-      <ThemedStudioBackground themeKey={themeKey} />
-      <InfluencerNavbar currentTheme={themeKey} />
-      <MobileBottomNav />
 
       <main className="creator-page relative z-10 px-4 md:px-8 pt-4 pb-5 md:py-12 max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="creator-page-heading flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-6">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 md:gap-3 flex-wrap">
-              <h1 className={`text-2xl md:text-4xl font-semibold tracking-tight ${theme.text}`}>Brand Leads</h1>
-              {pendingCount > 0 && (
-                <span className="bg-blue-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-[0_0_15px_rgba(37,99,235,0.5)]">
-                  {pendingCount} new
-                </span>
-              )}
-            </div>
-            <p className={`${theme.muted} text-sm mt-1`}>Brands who want to collaborate with you</p>
-          </div>
-          <button
-            onClick={refetch}
-            className={`p-2.5 rounded-xl border transition-all ${
-              themeKey === "dark"
-                ? "bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white"
-                : "bg-transparent border-slate-200 text-slate-400 hover:bg-slate-50"
-            }`}
-          >
-            <RefreshCw size={16} />
-          </button>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          {pendingCount > 0 && <span className="studio-chip">{pendingCount} new</span>}
+          <button type="button" onClick={refetch} className="studio-icon-button ml-auto" aria-label="Refresh leads"><RefreshCw size={16} /></button>
         </div>
-
         {/* Filter tabs */}
-        <div className="flex flex-wrap gap-2 items-center mb-8">
+        <div className="studio-segments studio-lead-filter">
           {(["all", "pending", "responded", "closed", "rejected"] as const).map(f => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() => setFilter(f)} aria-pressed={filter === f}
               className={`px-4 py-2.5 rounded-xl text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all capitalize border h-10 ${
                 filter === f
                   ? themeKey === "dark"

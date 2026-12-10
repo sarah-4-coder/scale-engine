@@ -1,3 +1,4 @@
+import CreatorStudio from "@/components/influencer/CreatorStudio";
 import { useLocation } from "react-router-dom";
 import { AccountFrame } from "./components/auth/AccountFrame";
 import { lazy, Suspense } from "react";
@@ -395,7 +396,7 @@ const AppRoutes = () => {
       <Route path="/dashboard/settings/discovery-contact" element={
         <ProtectedRoute allowedRoles={["influencer"]}>
           <ProfileCompletionGuard>
-            <Suspense fallback={<PageLoader />}><DiscoveryContactSettings /></Suspense>
+            <Suspense fallback={<PageLoader />}><CreatorStudio><DiscoveryContactSettings /></CreatorStudio></Suspense>
           </ProfileCompletionGuard>
         </ProtectedRoute>
       } />
@@ -470,7 +471,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <InfluencerDashboard />
+                <CreatorStudio><InfluencerDashboard /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>
@@ -505,7 +506,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <AllCampaigns />
+                <CreatorStudio><AllCampaigns /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>
@@ -518,7 +519,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <MyCampaigns />
+                <CreatorStudio><MyCampaigns /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>
@@ -530,7 +531,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <MediaKitSetup/>
+                <CreatorStudio><MediaKitSetup /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>
@@ -543,7 +544,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <CampaignDetail />
+                <CreatorStudio><CampaignDetail /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>
@@ -556,7 +557,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <Leads />
+                <CreatorStudio><Leads /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>
@@ -569,7 +570,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["influencer"]}>
             <ProfileCompletionGuard>
               <Suspense fallback={<PageLoader />}>
-                <PaymentSettings />
+                <CreatorStudio><PaymentSettings /></CreatorStudio>
               </Suspense>
             </ProfileCompletionGuard>
           </ProtectedRoute>

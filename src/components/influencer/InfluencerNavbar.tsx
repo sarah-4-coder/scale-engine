@@ -6,7 +6,7 @@ import { memo } from "react";
 import { motion } from "framer-motion";
 import { Sun, Moon, LogOut, Landmark, Inbox, Contact } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { signOutCreator } from "@/lib/signOutCreator";
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
@@ -41,22 +41,6 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
   // @ts-ignore
   const influencerId = stats?.influencerId || null;
   const leadsBadge = useLeadsBadge(influencerId);
-
-  const handleLogout = async () => {
-    if ("serviceWorker" in navigator && localStorage.getItem("creator-push-owner")) {
-      const registration = await navigator.serviceWorker.getRegistration("/dashboard").catch(() => undefined);
-      const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
-      if (subscription) {
-        await subscription.unsubscribe().catch(() => false);
-        await supabase.functions.invoke("creator-notification-pilot", {
-          body: { action: "remove", subscription: { endpoint: subscription.endpoint } },
-        }).catch(() => {});
-      }
-      localStorage.removeItem("creator-push-owner");
-    }
-    await supabase.auth.signOut({ scope: "local" });
-    window.location.replace("https://dotfluence.in");
-  };
 
   return (    <div className={`creator-topbar sticky top-0 z-30 backdrop-blur-[20px] border-b transition-colors duration-300 ${
       currentTheme === "dark" 
@@ -190,7 +174,7 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
             <DropdownMenuContent align="end" className="min-w-48">
               <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => navigate("/dashboard/settings/payment")}>Payout settings</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => navigate("/dashboard/settings/discovery-contact")}>Discovery contact</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => void handleLogout()}>Sign out</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => void signOutCreator()}>Sign out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {/* LOGOUT */}
@@ -203,7 +187,7 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
             <Button
               variant="ghost"
               size="icon"
-              onClick={handleLogout}
+              onClick={signOutCreator}
               title="Logout"
               className={`hover:text-red-400 transition-colors h-8 w-8 md:h-10 md:w-10 ${
                 currentTheme === 'dark' ? 'hover:bg-white/10' : 'hover:bg-black/5'

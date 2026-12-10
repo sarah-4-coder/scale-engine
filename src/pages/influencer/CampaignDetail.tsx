@@ -1,3 +1,4 @@
+import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
 import { expectedPayoutDate, useCampaignCheckoutStatus } from "@/hooks/usePayment";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -31,7 +32,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { generateInvoice } from "@/lib/InvoiceGenerator";
-import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
 import AmbientLayer from "@/components/ambient/AmbientLayer";
 import {
@@ -45,7 +45,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DetailSkeleton } from "@/components/influencer/Skeletons";
-import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackground";
 import {
   useCampaign,
   useCampaignApplication,
@@ -70,6 +69,7 @@ interface Campaign {
   admin_user_id: string;
   payout_delay_days?: number;
   brand_profiles?: {
+    company_name?: string;
     description: string;
     industry: string;
     city: string;
@@ -141,7 +141,7 @@ const CampaignDetail = () => {
   interface Contract {
     id: string;
     status: string;
-    // Add other fields as needed
+    signed_at?: string | null;
   }
 
   const { data: contract } = useContract(
@@ -543,7 +543,6 @@ const CampaignDetail = () => {
           className="absolute inset-0"
           style={{ background: theme.background }}
         />
-        <InfluencerNavbar currentTheme={themeKey} />
         <main className="creator-page relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
           <DetailSkeleton theme={theme} />
         </main>
@@ -561,19 +560,6 @@ const CampaignDetail = () => {
 
   return (
     <div className="min-h-screen relative overflow-hidden">
-      {/* Animated Background */}
-      <motion.div
-        className="absolute inset-0"
-        animate={{
-          backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
-        }}
-        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-        style={{ background: theme.background }}
-      />
-
-      {/* Navbar */}
-      <InfluencerNavbar currentTheme={themeKey} />
-
       <main className="creator-page relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
         {/* Back Button */}
         <Button
@@ -588,7 +574,7 @@ const CampaignDetail = () => {
 
         {/* Campaign Header Card */}
         <Card className={`${theme.card} ${theme.radius} mb-4 md:mb-6`}>
-          <CardHeader className="p-3 md:p-6">
+          <CardHeader className="p-3 md:p-6"><StudioCampaignArt name={campaign.name} seed={campaign.id}>{campaign.brand_profiles?.is_verified && <span className="studio-chip">Verified identity</span>}<span className="studio-chip">{campaign.type === "barter" ? "Barter" : "Paid campaign"}</span></StudioCampaignArt>
             <div className="flex flex-col gap-3">
               <div className="flex-1 min-w-0">
                 <CardTitle className={`creator-title break-words text-lg md:text-2xl ${theme.text} mb-1 md:mb-2`}>
@@ -761,6 +747,15 @@ const CampaignDetail = () => {
             </div>
           </CardContent>
         </Card>
+        <div className="studio-panel mb-4 md:mb-6">
+          <div className="studio-step-track" aria-label="Campaign progress">
+            {["Applied", "Offer", "Agreement", "Content", "Payout"].map((label, index) => {
+              const stage = ({ applied: 0, shortlisted: 1, negotiating: 1, admin_negotiated: 1, accepted: 2, funded: 2, product_sent: 2, content_submitted: 3, content_posted: 3, content_rejected: 3, completed: 4, paid: 5 } as Record<string, number>)[application.status];
+              return <span key={label} data-completed={stage !== undefined && index < stage ? "" : undefined}
+                aria-current={stage === index ? "step" : undefined}>{label}</span>;
+            })}
+          </div>
+        </div>
 
         {/* PARTNERSHIP AGREEMENT SECTION */}
         {application && (application.status === "accepted" || application.status === "product_sent" || application.status === "shortlisted" || application.status === "content_posted" || application.status === "completed" || application.status === "paid") && (
@@ -802,7 +797,7 @@ const CampaignDetail = () => {
                         <h3 className={`text-sm md:text-base font-semibold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-blue-50'}`}>Partnership Agreement</h3>
                         <p className={`text-[9px] md:text-xs font-medium ${themeKey === 'light' ? 'text-blue-700/70' : 'text-primary/60'}`}>
                           {contract?.status === 'signed' 
-                            ? `Digitally Signed on ${new Date(contract.signed_at).toLocaleDateString()}` 
+                            ? (contract.signed_at ? `Digitally signed on ${new Date(contract.signed_at).toLocaleDateString()}` : "Digitally signed")
                             : "Requires secure digital signature"}
                         </p>
                       </div>

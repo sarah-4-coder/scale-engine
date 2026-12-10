@@ -49,7 +49,7 @@ async function notificationRegistration(scope: string) {
 
 const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-export function CreatorPhoneAccess({ userId, workspace = false }: { userId: string; workspace?: boolean }) {
+export function CreatorPhoneAccess({ userId, workspace = false, compact = false }: { userId: string; workspace?: boolean; compact?: boolean }) {
   const scope = workspace ? "/" : "/dashboard";
   const ownerKey = workspace ? "workspace-push-owner" : "creator-push-owner";
   const [installed, setInstalled] = useState(standalone);
@@ -126,11 +126,18 @@ export function CreatorPhoneAccess({ userId, workspace = false }: { userId: stri
       <Button variant="ghost" onClick={closePrompt}>Maybe later</Button>
     </DialogContent>
   </Dialog>
-  <section className="mx-auto mt-6 max-w-7xl space-y-2 rounded-xl border bg-card p-3">
-    {!workspace && <h2 className="font-semibold">Dotfluence on your phone</h2>}
-    {!workspace && !installed && <><p className="text-sm text-muted-foreground">Open your creator dashboard from your home screen. Sign in with the same account to see your campaigns.</p>
-      <Button variant="outline" onClick={install}>Add to home screen</Button>
-      {instructions && <p role="status" className="text-sm">{ios ? "Open the Share menu, choose Add to Home Screen, then Add. If the option is missing, open this page in Safari." : "Open your browser menu and choose Install app or Add to Home screen. If unavailable, try Chrome."}</p>}</>}
+  <section className={compact ? "studio-phone-controls" : "mx-auto mt-6 max-w-7xl space-y-2 rounded-xl border bg-card p-3"}>
+    {compact ? (!installed && <div className="studio-quick-row">
+      <div><b>Add to home screen</b><p className="studio-muted">Open Dotfluence like an app</p></div>
+      <Button variant="secondary" className="studio-ghost studio-small-button" onClick={install}>Add</Button>
+    </div>) : <>
+      {!workspace && <h2 className="font-semibold">Dotfluence on your phone</h2>}
+      {!workspace && !installed && <>
+        <p className="text-sm text-muted-foreground">Open your creator dashboard from your home screen. Sign in with the same account to see your campaigns.</p>
+        <Button variant="outline" onClick={install}>Add to home screen</Button>
+      </>}
+    </>}
+    {!workspace && instructions && !installed && <p role="status" className="text-sm">{ios ? "Open the Share menu, choose Add to Home Screen, then Add. If the option is missing, open this page in Safari." : "Open your browser menu and choose Install app or Add to Home Screen. If unavailable, try Chrome."}</p>}
     {status.isError && <Button variant="ghost" onClick={()=>void status.refetch()}>Retry notification settings</Button>}
     {status.data?.enabled && <div className="space-y-2 border-t pt-3"><h3 className="text-sm font-medium">Test notifications</h3>
       {ios && !installed ? <p className="text-sm">Use Share → Add to Home Screen, then open Dotfluence from that icon to enable notifications on iOS 16.4 or later.</p>

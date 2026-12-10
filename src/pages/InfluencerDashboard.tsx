@@ -1,3 +1,8 @@
+import StudioApplicationRow, { StudioCampaignStatus } from "@/components/influencer/StudioApplicationRow";
+import { useCreatorCampaignActions } from "@/hooks/useCreatorCampaignActions";
+import { StudioHeader } from "@/components/influencer/CreatorStudio";
+import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { creatorProfileFields, missingCreatorProfileFields } from "@/lib/creatorProfileCompletion";
 import { CreatorPhoneAccess } from "@/components/influencer/CreatorPhoneAccess";
 import { directWhatsAppEnabled, WhatsAppPreference } from "@/components/influencer/WhatsAppPreference";
@@ -6,88 +11,46 @@ import { directWhatsAppEnabled, WhatsAppPreference } from "@/components/influenc
 import { readCreatorContacts } from "@/lib/creatorContacts";
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { memo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
-  Calendar,
-  DollarSign,
-  BarChart3,
-  Sparkles,
-  X,
-  AlertCircle,
-  Mail,
-  Link,
-  ChevronRight,
-  Info,
   ShieldCheck,
+  Share2,
   ArrowRight,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import InfluencerNavbar from "@/components/influencer/InfluencerNavbar";
-import MobileBottomNav from "@/components/influencer/MobileBottomNav";
+import type { Database } from "@/integrations/supabase/types";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { ThemeKey } from "@/theme/themes";
 import {
   StatCardSkeleton,
   CardSkeleton,
 } from "@/components/influencer/Skeletons";
-import { useDashboardStats } from "@/hooks/useCampaigns";
+import { useDashboardStats, useMyCampaigns } from "@/hooks/useCampaigns";
 import { ProfileLinkCard } from "@/components/influencer/ProfileLinkCard";
 import BlockedAccountScreen from "@/components/BlockedAccountScreen";
 import ProfileSetupDrawer from "@/components/influencer/ProfileSetupDrawer";
 import BankDetailsModal from "@/components/influencer/BankDetailsModal";
-import ThemedStudioBackground from "@/components/influencer/ThemedStudioBackground";
 import { ShareMyCard } from "@/components/influencer/ShareMyCard";
 import { toast } from "sonner";
 
 /* --------------------------------
    TYPES
 -------------------------------- */
-// ⚡ MEMOIZED STAT CARD
-const StatCard = memo(({ stat }: { stat: any }) => {
-  const { theme, themeKey } = useInfluencerTheme();
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.3 }}
-      className="w-full"
-    >
-      <Card className={`${theme.card} transition-all duration-300 hover:scale-[1.02]`}>
-      <CardHeader className="flex flex-row justify-between items-center pb-2 px-4 pt-4 md:px-6 md:pt-6">
-        <CardTitle className={`text-[10px] uppercase font-black tracking-widest ${theme.muted}`}>{stat.title}</CardTitle>
-        <stat.icon className={`h-4 w-4 ${themeKey === 'dark' ? 'text-primary' : 'text-primary'}`} />
-      </CardHeader>
-
-      <CardContent className="px-4 md:px-6 pb-4 md:pb-6">
-        <div className={`text-xl md:text-3xl font-semibold tabular-nums ${stat.title === "Paid" ? "creator-paid" : stat.title === "Awaiting payout" ? "creator-pending" : theme.text}`}>{stat.value}</div>
-        <p className={`text-[10px] font-bold mt-1 ${theme.muted}`}>{stat.note}</p>
-      </CardContent>
-    </Card>
-    </motion.div>
-  );
-});
-
-StatCard.displayName = "StatCard";
-
+type DashboardProfile = Pick<Database["public"]["Tables"]["influencer_profiles"]["Row"],
+  "id" | "full_name" | "followers_count" | "instagram_handle" | "is_blocked" | "niches" |
+  "profile_completed" | "profile_image_url" | "city" | "state"> & {
+  custom_data?: { created_via?: string } | null;
+};
 const InfluencerDashboard = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { hash } = useLocation();
 
   const {
     theme,
@@ -110,9 +73,9 @@ const InfluencerDashboard = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("influencer_profiles")
-        .select("id, custom_data, full_name, followers_count, instagram_handle, is_blocked, niches, profile_completed, profile_image_url")
+        .select("id, custom_data, full_name, followers_count, instagram_handle, is_blocked, niches, profile_completed, profile_image_url, city, state")
         .eq("user_id", user?.id)
-        .maybeSingle();
+        .maybeSingle().overrideTypes<DashboardProfile | null, { merge: false }>();
 
       if (error) throw error;
       if (!data || !user?.id) return data;
@@ -127,16 +90,11 @@ const InfluencerDashboard = () => {
   const followers = stats?.followers || profile?.followers_count;
   const activeCampaigns = stats?.activeCampaigns || 0;
   const formatPayout = (amount?: number) => amount == null ? "—" : "₹" + amount.toLocaleString("en-IN");
-  const recentCampaigns = stats?.recentCampaigns || [];
+
 
   // Check modals when profile loads
   useEffect(() => {
     if (!profile || !user) return;
-    
-    // One-time prompt for email if missing
-    if (!profile.email && !sessionStorage.getItem('dismissed_email_prompt')) {
-      setShowEmailPrompt(true);
-    }
 
     // Check for completed campaigns without payout details
     const checkPayouts = async () => {
@@ -153,7 +111,7 @@ const InfluencerDashboard = () => {
           .select('*', { count: 'exact', head: true })
           .eq('influencer_id', profile.id)
           .eq('status', 'completed');
-        
+
         if (count && count > 0) {
           setShowBankModal(true);
         }
@@ -175,7 +133,7 @@ const InfluencerDashboard = () => {
             // @ts-ignore
             .update({ email: linkEmail })
             .eq('id', profile.id);
-        
+
         if (error) throw error;
 
         toast.success("Email linked successfully!");
@@ -188,33 +146,34 @@ const InfluencerDashboard = () => {
 
   const missingProfileFields = profile ? missingCreatorProfileFields(profile) : [];
 
+  const [sharing, setSharing] = useState(false);
+  const { data: recentApplications = [], isLoading: loadingApplications } = useMyCampaigns(profile?.id ?? "");
+  const initials = fullName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  const handle = profile?.instagram_handle?.replace(/^@/, "");
+  const location = [profile?.city, profile?.state].filter(Boolean).join(", ");
   const statsConfig = [
-    {
-      title: "Active Campaigns",
-      value: activeCampaigns,
-      icon: Calendar,
-      note: "Currently running",
-    },
-    {
-      title: "Paid",
-      value: formatPayout(stats?.earnings),
-      icon: DollarSign,
-      note: "Recorded payouts",
-    },
-    {
-      title: "Awaiting payout",
-      value: formatPayout(stats?.awaitingPayout),
-      icon: DollarSign,
-      note: "Completed campaigns",
-    },
-    {
-      title: "Agreed",
-      value: formatPayout(stats?.agreedPayout),
-      icon: DollarSign,
-      note: "Active campaigns",
-    },
+    { title: "Active campaigns", value: activeCampaigns, note: "Currently running" },
+    { title: "Paid", value: formatPayout(stats?.earnings), note: "Recorded payouts" },
+    { title: "Awaiting payout", value: formatPayout(stats?.awaitingPayout), note: "Completed campaigns" },
+    { title: "Agreed", value: formatPayout(stats?.agreedPayout), note: "Active campaigns" },
   ];
-
+  const applications = recentApplications.map(application => ({
+    ...application,
+    campaigns: application.campaigns && {
+      ...application.campaigns,
+      type: "type" in application.campaigns && typeof application.campaigns.type === "string" ? application.campaigns.type : null,
+    },
+  }));
+  const getCreatorAction = useCreatorCampaignActions(profile?.id ?? "", applications);
+  const actionItems = applications.flatMap(application => {
+    const action = getCreatorAction(application);
+    return action && application.campaigns ? [{ application, campaign: application.campaigns, action }] : [];
+  });
+  useEffect(() => {
+    if (hash !== "#creator-alerts" && hash !== "#creator-profile") return;
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, checkingBlockStatus, themeLoading]);
   if (themeLoading || checkingBlockStatus) {
     return (
       <div
@@ -238,15 +197,11 @@ const InfluencerDashboard = () => {
       className={`influencer-portal min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500`}
       style={{ background: theme.background }}
     >
-      <ThemedStudioBackground themeKey={themeKey} />
 
-      <InfluencerNavbar currentTheme={themeKey} />
-      <MobileBottomNav />
-
-      <main className="relative z-10 px-4 md:px-6 py-4 md:py-8">
+      <main className="relative z-10">
 
         <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
-          
+
           {/* MAGIC LINK ACCOUNT BLOCKER */}
           {profile?.custom_data?.created_via === 'magic_link' && !profile?.profile_completed && (
             <motion.div 
@@ -255,7 +210,7 @@ const InfluencerDashboard = () => {
                 className={`w-full ${themeKey === 'dark' ? 'bg-gradient-to-br from-indigo-900/40 to-slate-900/60' : 'bg-gradient-to-br from-purple-100 to-white'} border-2 ${themeKey === 'dark' ? 'border-purple-500/20' : 'border-purple-100'} rounded-xl p-4 md:rounded-[2.5rem] md:p-12 flex flex-col md:flex-row items-center justify-between gap-3 md:gap-8 shadow-sm relative overflow-hidden`}
             >
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,#ffffff11,transparent_50%)]" />
-                
+
                 <div className="relative z-10 flex items-center gap-6">
                     <div className={`h-16 w-16 rounded-3xl ${themeKey === 'dark' ? 'bg-white/10 text-white border-white/10' : 'bg-purple-600 text-white border-purple-600 shadow-lg shadow-purple-200'} backdrop-blur-xl flex items-center justify-center border`}>
                         <ShieldCheck className="w-8 h-8" />
@@ -267,7 +222,7 @@ const InfluencerDashboard = () => {
                         </p>
                     </div>
                 </div>
-                
+
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
                     <Button 
                         size="lg" 
@@ -290,122 +245,107 @@ const InfluencerDashboard = () => {
             </aside>
           )}
 
-          {/* EMAIL PROMPT (CASE 3/ONE-TIME) */}
-          {showEmailPrompt && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="bg-blue-600/10 border border-blue-500/30 rounded-2xl p-4 flex items-center justify-between gap-4"
-              >
-                  <div className="flex items-center gap-3">
-                      <Mail className="w-5 h-5 text-primary" />
-                      <div>
-                        <p className="text-sm font-bold">Add email to secure your account</p>
-                        <p className="text-xs text-muted-foreground">This helps you recover your account if you change your phone number.</p>
-                      </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                      <Input 
-                        placeholder="email@example.com"
-                        value={linkEmail}
-                        onChange={(e) => setLinkEmail(e.target.value)}
-                        className="bg-black/20 border-white/10 h-9 w-48 text-xs"
-                      />
-                      <Button size="sm" variant="outline" onClick={handleLinkEmail} className="h-9 px-4 text-xs font-bold">Link Email</Button>
-                      <button onClick={() => {
-                          setShowEmailPrompt(false);
-                          sessionStorage.setItem('dismissed_email_prompt', 'true');
-                      }} className="p-1 hover:bg-white/5 rounded-full"><X size={14}/></button>
-                  </div>
-              </motion.div>
-          )}
+          <div className="studio-dashboard">
+            <StudioHeader title="Hey," emphasis={fullName.split(" ")[0]} subtitle="Creator workspace"
+              action={<Button className="studio-button" asChild><Link to="/dashboard/campaigns/all">Find campaigns <ArrowRight size={17} /></Link></Button>} />
 
-          <header className="creator-intro">
-            <div className="min-w-0">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">Creator workspace</p>
-              <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">{fullName}</h1>
-            </div>
-            <Button onClick={() => navigate("/dashboard/campaigns/all")}>Find campaigns <ArrowRight className="size-4" /></Button>
-          </header>
-          <section aria-label="Campaign and payout totals" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-            {isLoading ? [1, 2, 3, 4].map(i => <StatCardSkeleton key={i} />)
-              : statsConfig.map(stat => <StatCard key={stat.title} stat={stat} />)}
-          </section>
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-4">
-              <Card className={`${theme.card}`}>
-                <CardHeader className="px-4 pt-4 md:px-6 md:pt-6">
-                  <CardTitle className={`text-base font-semibold md:text-xl ${theme.text}`}>
-                    Campaign activity
-                  </CardTitle>
-                  <CardDescription className={`${theme.muted} font-bold text-[10px] uppercase tracking-wider`}>Latest application updates</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3 px-4 md:px-6 pb-6">
-                  {isLoading ? (
-                    <div className="space-y-3">
-                      <CardSkeleton />
-                      <CardSkeleton />
-                    </div>
-                  ) : (
-                    <>
-                      {recentCampaigns.length === 0 && (
-                        <p className={`text-sm italic ${theme.muted}`}>
-                          Your applications will appear here.
-                        </p>
-                      )}
-
-                      {recentCampaigns.map((c, i) => (
-                        <div
-                          key={i}
-                          className={`flex justify-between items-center gap-2 p-2.5 sm:p-4 rounded-lg border transition-all ${
-                            themeKey === 'dark' 
-                              ? 'bg-white/5 border-white/5 hover:bg-white/10' 
-                              : 'bg-black/5 border-black/5 hover:bg-black/10'
-                          }`}
-                        >
-                          <span className={`font-black text-sm ${theme.text}`}>
-                            {c.name}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] uppercase font-black tracking-widest px-3 py-1 rounded-full ${
-                              c.status === "Paid" ? "creator-paid border-current" : c.status === "Active"
-                                ? "border-primary/40 text-primary bg-primary/10"
-                                : c.status === "Pending"
-                                  ? "creator-pending border-current"
-                                  : "border-gray-500/50 text-gray-500 bg-gray-500/10"
-                            }`}
-                          >
-                            {c.status}
-                          </Badge>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              <div className="flex flex-wrap gap-3">
-                <Button variant="outline" onClick={() => navigate("/dashboard/campaigns/my")}>My applications</Button>
-                <Button variant="outline" onClick={() => navigate("/dashboard/settings/payment")}>Payment settings</Button>
+            <section id="creator-profile" className="studio-profile-hero" aria-label="Creator profile">
+              <div className="studio-avatar">
+                {profile?.profile_image_url ? <img src={profile.profile_image_url} alt="" /> : <span aria-hidden="true">{initials}</span>}
               </div>
-            </div>
-            <div className="min-w-0 space-y-6">
-              <ProfileLinkCard userId={user?.id || ""} />
+              <div className="studio-profile-details">
+                <h2>{handle ? "@" + handle : fullName}</h2>
+                <p className="studio-muted">
+                  {[
+                    followers == null ? "" : new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(followers) + " followers",
+                    location,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+                {!!profile?.niches?.length && <div className="studio-chips">{profile.niches.map(niche => <span className="studio-chip" key={niche}>{niche}</span>)}</div>}
+              </div>
+              {handle && <Button className="studio-share" variant="secondary" onClick={() => setSharing(true)}><Share2 size={18} /> Share my card</Button>}
+            </section>
 
-              {profile?.instagram_handle && (
-                <ShareMyCard
-                  handle={profile.instagram_handle}
-                  fullName={fullName}
-                  themeKey={themeKey as any}
-                />
-              )}
+            {actionItems.length > 0 && <section aria-label="Needs your action">
+              <h2 className="mb-2 text-xl font-bold">Needs your action</h2>
+              <div className="studio-carousel">
+                {actionItems.map(({ application, campaign, action }) => <Link key={application.id} className="studio-panel"
+                  to={`/dashboard/campaigns/my/${campaign.id}#${action.section}`}>
+                  <StudioCampaignArt name={campaign.brand_profiles?.company_name || campaign.name} seed={campaign.id} size="tile">
+                    {campaign.brand_profiles?.company_name && <span className="studio-chip">{campaign.brand_profiles.company_name}</span>}
+                  </StudioCampaignArt>
+                  <p className="mt-3 break-words font-bold">{campaign.name}</p>
+                  <div><StudioCampaignStatus status={application.status} /></div>
+                  <span className="studio-chip studio-chip-active mt-2">{action.label} <ArrowRight size={14} /></span>
+                </Link>)}
+              </div>
+            </section>}
 
+            <section aria-label="Campaign and payout totals" className="studio-stats">
+              {isLoading ? [1, 2, 3, 4].map(i => <StatCardSkeleton key={i} />) : statsConfig.map(stat => (
+                <div className="studio-panel" key={stat.title}>
+                  <p className="studio-muted">{stat.title}</p>
+                  <strong className="studio-stat-value">{stat.value}</strong>
+                  <p className="studio-muted">{stat.note}</p>
+                </div>
+              ))}
+            </section>
 
+            <div className="studio-columns">
+              <section className="studio-panel">
+                <h2 className="text-xl font-bold">Campaign activity</h2>
+                <p className="studio-muted">Latest application updates</p>
+                <div className="mt-2">
+                  {loadingApplications && <CardSkeleton />}
+                  {!loadingApplications && !recentApplications.length && <p className="studio-muted py-3">Your applications will appear here.</p>}
+                  {applications.slice(0, 5).map(application => {
+                    const campaign = application.campaigns;
+                    return campaign && <StudioApplicationRow key={application.id}
+                      campaign={{ ...campaign, company: campaign.brand_profiles?.company_name }}
+                      status={application.status}
+                      payout={application.final_payout ?? application.requested_payout ?? campaign.base_payout}
+                      action={getCreatorAction(application)} />;
+                  })}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button className="studio-ghost studio-small-button" variant="secondary" asChild><Link to="/dashboard/campaigns/my">My applications</Link></Button>
+                  <Button className="studio-ghost studio-small-button" variant="secondary" asChild><Link to="/dashboard/settings/payment">Payment settings</Link></Button>
+                </div>
+              </section>
+              <div className="studio-side">
+                <ProfileLinkCard userId={user?.id || ""} />
+                <section id="creator-alerts" className="studio-panel">
+                  <h3 className="text-lg font-bold">Quick setup</h3>
+                  {directWhatsAppEnabled && <WhatsAppPreference compact />}
+                  {user && <CreatorPhoneAccess key={user.id} userId={user.id} compact />}
+                  {profile && !profile.email && (
+                    <div className="studio-setup-row">
+                      <button type="button" className="studio-backup-email" aria-expanded={showEmailPrompt} onClick={() => setShowEmailPrompt(value => !value)}>
+                        <span><b>Add a backup email</b><span className="studio-muted block">Helps you recover your account</span></span>
+                        <ArrowRight size={18} />
+                      </button>
+                      {showEmailPrompt && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); void handleLinkEmail(); }}>
+                        <Input className="min-w-0 flex-1" aria-label="Backup email" placeholder="email@example.com" type="email" value={linkEmail} onChange={event => setLinkEmail(event.target.value)} required />
+                        <Button className="studio-button" type="submit">Link email</Button>
+                        <Button className="studio-ghost" variant="secondary" type="button" onClick={() => {
+                          setShowEmailPrompt(false);
+
+                        }}>Dismiss</Button>
+                      </form>}
+                    </div>
+                  )}
+                  {profile && missingProfileFields.length > 0 && <Button className="studio-ghost" variant="secondary" onClick={() => setShowProfileDrawer(true)}>Fill missing profile details</Button>}
+                </section>
+              </div>
             </div>
           </div>
         </div>
-        {user && <CreatorPhoneAccess key={user.id} userId={user.id} />}
-        {directWhatsAppEnabled && <div className="mx-auto mt-6 max-w-7xl"><WhatsAppPreference /></div>}
+        {handle && <Dialog open={sharing} onOpenChange={setSharing}>
+          <DialogContent className="creator-dialog">
+            <DialogTitle>Share my card</DialogTitle>
+            <ShareMyCard handle={handle} fullName={fullName} themeKey={themeKey} />
+          </DialogContent>
+        </Dialog>}
       </main>
 
       {/* DRAWERS & MODALS */}
