@@ -68,16 +68,16 @@ const MobileBottomNav = memo(() => {
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               to={item.path}
-              className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-center ${active ? "bg-primary/10" : ""}`}
+              className={`relative flex min-h-[3.5rem] min-w-0 flex-col items-center justify-center gap-1 rounded-lg text-center ${active ? "bg-primary/10" : ""}`}
             >
               <Icon
-                className={`size-4 ${
+                className={`size-5 ${
                   active 
                     ? "text-primary"
                     : (themeKey === 'dark' ? "text-slate-500" : "text-slate-400")
                 }`}
               />
-              <span className="text-[10px] font-medium text-foreground">{item.label === "My Campaigns" ? "My work" : item.label === "Dashboard" ? "Home" : item.label}</span>
+              <span className="text-xs leading-tight font-medium text-foreground">{item.label === "My Campaigns" ? "My work" : item.label === "Dashboard" ? "Home" : item.label}</span>
               {'badge' in item && item.badge > 0 && (
                 <span className="absolute top-0 right-0 w-4 h-4 bg-primary text-primary-foreground text-[9px] font-black rounded-full flex items-center justify-center">
                   {item.badge > 9 ? '9+' : item.badge}

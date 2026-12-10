@@ -1,5 +1,5 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Ellipsis } from "lucide-react";
+import { Menu } from "lucide-react";
 import { setCreatorAppearance } from "@/contexts/InfluencerThemeContext";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { memo } from "react";
@@ -186,11 +186,11 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
           </motion.div>
 
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button className="md:hidden" variant="ghost" size="icon" aria-label="Creator account menu"><Ellipsis className="size-5" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => navigate("/dashboard/settings/payment")}>Payout settings</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => navigate("/dashboard/settings/discovery-contact")}>Discovery contact</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleLogout()}>Sign out</DropdownMenuItem>
+            <DropdownMenuTrigger asChild><Button className="md:hidden" variant="ghost" size="icon" aria-label="Creator account menu"><Menu className="size-5" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => navigate("/dashboard/settings/payment")}>Payout settings</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => navigate("/dashboard/settings/discovery-contact")}>Discovery contact</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 px-3 text-base" onSelect={() => void handleLogout()}>Sign out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {/* LOGOUT */}

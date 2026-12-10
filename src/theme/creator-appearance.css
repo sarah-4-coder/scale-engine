@@ -34,7 +34,7 @@ body[data-creator-appearance] {
 /* Creator app chrome and small-screen layout. */
 @media (max-width: 767px) {
   .creator-mobile-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .creator-bottom-space { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
+  .creator-bottom-space { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
   .creator-topbar { padding-top: env(safe-area-inset-top, 0px); }
   .creator-topbar button { min-width: 44px; min-height: 44px; }
 
