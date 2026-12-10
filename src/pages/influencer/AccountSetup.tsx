@@ -1,4 +1,5 @@
 import { useState, useEffect, memo } from "react";
+import { markProfileCompleted } from "@/lib/profileStatus";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,8 +35,8 @@ const AccountSetup = () => {
   const { theme, themeKey } = useInfluencerTheme();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [step, setStep] = useState(1);
-  const [razorpayId, setRazorpayId] = useState("");
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Profile Data
   const [profile, setProfile] = useState<any>(null);
@@ -58,12 +59,21 @@ const AccountSetup = () => {
         return;
       }
 
-      const { data: profileData } = await supabase
+      const { data: profileData, error: profileError } = await supabase
         .from("influencer_profiles")
         .select("id, profile_completed, city, state, bio, instagram_handle, niches, profile_image_url")
         .eq("user_id", user.id)
         .maybeSingle();
 
+      if (profileError) {
+        setLoadError(true);
+        setLoading(false);
+        return;
+      }
+      if (!profileData) {
+        navigate("/profile-setup", { replace: true });
+        return;
+      }
       if (profileData) {
         setProfile(profileData);
         if (profileData.profile_completed) {
@@ -79,17 +89,22 @@ const AccountSetup = () => {
       }
 
       // Fetch niches
-      const { data: nichesData } = await supabase.from("niches").select("name");
+      const { data: nichesData, error: nichesError } = await supabase.from("niches").select("name");
+      setLoadError(!!nichesError);
       setAllNiches(nichesData?.map(n => n.name) || []);
       
       setLoading(false);
     };
 
     init();
-  }, [user, navigate]);
+  }, [user, navigate, attempt]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (file && (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024)) {
+      toast.error("Choose an image smaller than 5 MB.");
+      return;
+    }
     if (file) {
       setProfileImage(file);
       const reader = new FileReader();
@@ -156,7 +171,7 @@ const AccountSetup = () => {
       if (profileError) throw profileError;
 
       toast.success("Profile completed! Welcome aboard.");
-      await queryClient.invalidateQueries({ queryKey: ["profileStatus", user.id] });
+      await markProfileCompleted(queryClient, user.id);
       navigate("/dashboard", { replace: true });
     } catch (error: any) {
       console.error("Setup error:", error);
@@ -166,10 +181,12 @@ const AccountSetup = () => {
     }
   };
 
+  if (loadError) return <div role="alert" className="space-y-3 p-6 text-center"><p>We couldn’t load your profile details.</p><Button onClick={() => { setLoadError(false); setLoading(true); setAttempt(n => n + 1); }}>Try again</Button></div>;
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+        <Loader2 className="w-10 h-10 animate-spin text-primary" />
       </div>
     );
   }
@@ -181,15 +198,6 @@ const AccountSetup = () => {
     >
       <ThemedStudioBackground themeKey={themeKey} />
       
-      {/* ProgressBar */}
-      <div className="fixed top-0 left-0 w-full h-1.5 z-50 bg-black/10">
-        <motion.div
-          className="h-full bg-blue-600 shadow-[0_0_15px_rgba(139,92,246,0.5)]"
-          initial={{ width: 0 }}
-          animate={{ width: `${(step / 3) * 100}%` }}
-        />
-      </div>
-
       <div className="max-w-xl mx-auto space-y-8 py-12 px-4 relative z-10">
         
         <header className="space-y-4 text-center md:text-left">
@@ -199,7 +207,7 @@ const AccountSetup = () => {
            </div>
            <div className="space-y-2">
               <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight text-white">
-                Complete Your <span style={{ color: theme.primary }}>Creative Profile</span>
+                Complete Your <span style={{ color: "hsl(var(--primary))" }}>Creative Profile</span>
               </h1>
               <p className="text-base font-medium text-white/70">
                 Tell us more about yourself to unlock full platform access.
@@ -212,7 +220,7 @@ const AccountSetup = () => {
               <div className="space-y-6">
                 <div className="text-center md:text-left">
                   <h3 className="text-lg font-black flex items-center gap-2 justify-center md:justify-start text-slate-900">
-                    <Sparkles className="w-5 h-5" style={{ color: theme.primary }} /> Creative Identity
+                    <Sparkles className="w-5 h-5" style={{ color: "hsl(var(--primary))" }} /> Creative Identity
                   </h3>
                   <p className="text-sm text-slate-500 font-medium">Add your details to attract more brands.</p>
                 </div>
@@ -286,12 +294,6 @@ const AccountSetup = () => {
                         required
                       />
                     </div>
-                    {razorpayId && (
-                      <div className={`mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 text-blue-600' : 'bg-blue-500/10 border-blue-500/20 text-blue-400'} text-xs font-bold uppercase tracking-wider border`}>
-                        <CheckCircle2 size={12} />
-                        Razorpay Linked: {razorpayId}
-                      </div>
-                    )}
                   </div>
                   
                   <div>
@@ -344,7 +346,7 @@ const AccountSetup = () => {
                 <Button 
                   type="submit" 
                   disabled={submitting}
-                   className={`w-full h-16 rounded-2xl text-white font-black text-lg transition-all hover:scale-[1.02] active:scale-100 ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 shadow-xl shadow-blue-500/20'}`}
+                   className={`w-full h-16 rounded-2xl text-white font-black text-lg transition-all hover:scale-[1.02] active:scale-100 ${themeKey === 'dark' ? 'bg-white text-primary' : 'bg-blue-600 shadow-xl shadow-blue-500/20'}`}
                 >
                   {submitting ? (
                     <div className="flex items-center gap-2">

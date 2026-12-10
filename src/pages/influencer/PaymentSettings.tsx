@@ -111,7 +111,7 @@ const PaymentSettings = () => {
           <p className={`${theme.muted} mt-1`}>Manage where you receive your payouts.</p>
           
           {razorpayId && (
-            <div className={`mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 text-blue-600' : 'bg-blue-500/10 border-blue-500/20 text-blue-400'} text-xs font-bold uppercase tracking-wider border`}>
+            <div className={`mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 text-primary' : 'bg-blue-500/10 border-blue-500/20 text-primary'} text-xs font-bold uppercase tracking-wider border`}>
               <CheckCircle2 size={12} />
               Razorpay Linked: {razorpayId}
             </div>
@@ -123,7 +123,7 @@ const PaymentSettings = () => {
             onClick={() => setActiveTab("upi")}
             className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${
               activeTab === "upi" 
-                ? (themeKey === 'dark' ? "border-blue-600 bg-blue-600/10 text-blue-400" : "border-blue-600 bg-blue-600/10 text-blue-600")
+                ? (themeKey === 'dark' ? "border-blue-600 bg-blue-600/10 text-primary" : "border-blue-600 bg-blue-600/10 text-primary")
                 : `${themeKey === 'dark' ? 'border-white/10 bg-white/5 text-white/50' : 'border-black/5 bg-black/5 text-black/50'} hover:border-blue-500/30`
             }`}
           >
@@ -135,7 +135,7 @@ const PaymentSettings = () => {
             onClick={() => setActiveTab("bank")}
             className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${
               activeTab === "bank" 
-                ? (themeKey === 'dark' ? "border-blue-600 bg-blue-600/10 text-blue-400" : "border-blue-600 bg-blue-600/10 text-blue-600")
+                ? (themeKey === 'dark' ? "border-blue-600 bg-blue-600/10 text-primary" : "border-blue-600 bg-blue-600/10 text-primary")
                 : `${themeKey === 'dark' ? 'border-white/10 bg-white/5 text-white/50' : 'border-black/5 bg-black/5 text-black/50'} hover:border-blue-500/30`
             }`}
           >
@@ -214,7 +214,7 @@ const PaymentSettings = () => {
             <Button 
                 onClick={handleSave} 
                 disabled={isLoading} 
-                className={`w-full mt-6 ${themeKey === 'dark' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-blue-600 hover:bg-blue-700'} text-white font-bold h-12 rounded-xl`}
+                className={`w-full mt-6 ${themeKey === 'dark' ? 'bg-primary hover:bg-primary/90' : 'bg-primary hover:bg-primary/90'} text-white font-bold h-12 rounded-xl`}
             >
               {isLoading ? "Saving..." : "Save Payment Details"}
             </Button>

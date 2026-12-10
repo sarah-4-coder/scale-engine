@@ -4,6 +4,7 @@ import { readCreatorContacts, saveOnboardingDiscoveryContact } from "@/lib/creat
 import { OnboardingDiscoveryContact } from "@/components/influencer/OnboardingDiscoveryContact";
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { FunctionsHttpError } from "@supabase/supabase-js";
+import { markProfileCompleted } from "@/lib/profileStatus";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +15,6 @@ import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
-import AuthBackground from "@/components/auth/AuthBackground";
 import {
   Upload,
   Camera,
@@ -326,13 +326,11 @@ const ProfileSetup = () => {
       if (profileImage && !profileImageUrl) return;
       await saveOnboardingDiscoveryContact(discoveryContact);
 
-      //@ts-ignore
-      const { error } = await supabase.from("influencer_profiles").upsert({
-        user_id: user.id,
+      const fields = {
         full_name: fullName.trim(),
         instagram_handle: handle,
         instagram_profile_url: "https://instagram.com/" + handle,
-        phone_number: phone,
+        phone_number: phone.trim(),
         followers_count: followersCount,
         city,
         state,
@@ -344,22 +342,32 @@ const ProfileSetup = () => {
         ...(bankName.trim() && accountNumber.trim() && ifscCode.trim()
           ? { bank_name: bankName.trim(), account_number: accountNumber.trim(), ifsc_code: ifscCode.trim() }
           : {}),
-      }, { onConflict: 'user_id' }).select('id').single();
-
-      if (error) {
-        toast.error("Failed to save profile");
-        return;
+      };
+      const profiles = supabase.from("influencer_profiles");
+      // An upsert reads EXCLUDED private fields, which the browser role cannot select.
+      const updateOwnProfile = () => profiles.update(fields).eq("user_id", user.id).select("id");
+      const updated = await updateOwnProfile().maybeSingle();
+      if (updated.error) throw updated.error;
+      if (!updated.data) {
+        const inserted = await profiles.insert({ ...fields, user_id: user.id }).select("id").single();
+        if (inserted.error?.code === "23505") {
+          // Another submission may have created this user's row in the meantime.
+          const retried = await updateOwnProfile().single();
+          if (retried.error) throw inserted.error;
+        } else if (inserted.error) {
+          throw inserted.error;
+        }
       }
 
       fireConfetti(true);
       toast.success("🎉 Campaigns unlocked!");
-      await queryClient.invalidateQueries({ queryKey: ["profileStatus", user.id] });
+      await markProfileCompleted(queryClient, user.id);
       await queryClient.invalidateQueries({ queryKey: ["influencer-profile", user.id] });
       const campaignId = searchParams.get("campaign");
       navigate(campaignId ? "/dashboard/campaigns/all?campaign=" + encodeURIComponent(campaignId) : "/dashboard", { replace: true });
     } catch (error) {
       console.error("Error submitting profile:", error);
-      toast.error(error instanceof Error ? error.message : "Something went wrong");
+      toast.error(error instanceof Error ? error.message : "Your profile couldn’t be saved. Your entries are still here. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -384,7 +392,6 @@ const ProfileSetup = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center relative">
-      <AuthBackground />
 
       <div className="w-full max-w-md px-4 md:px-8 py-6 md:py-8 relative z-10">
         {/* PROGRESS BAR */}

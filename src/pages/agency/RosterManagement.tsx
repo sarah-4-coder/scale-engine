@@ -1,4 +1,5 @@
 import { workspaceCampaignListChanged } from "@/hooks/useWorkspaceRealtime";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 import { assignWorkspaceCreators, campaignHandoverLocked, describeWorkspaceAssignment } from "@/lib/workspaceCampaigns";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useState, useEffect, useMemo } from "react";
@@ -648,14 +649,9 @@ const RosterManagement = () => {
               exit={{ opacity: 0, y: -10 }}
               className="space-y-6"
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <h1 className="roster-heading text-3xl sm:text-4xl font-bold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
-                    Creator roster
-                  </h1>
-                  <p className="text-slate-400">Import and organize creators, then assign them to campaigns.</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
+              <WorkspacePageHeader title="Creator roster"
+                description="Import and organize creators, then assign them to campaigns."
+                actions={<>
                   <Button variant="outline" onClick={handleDeleteAll} className="bg-white/5 border-white/10 hover:bg-red-500/10 hover:text-red-400">
                     Clear Workspace
                   </Button>
@@ -665,8 +661,8 @@ const RosterManagement = () => {
                   <Button className="bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/20" onClick={() => setShowSaveDialog(true)}>
                     <Save className="h-4 w-4 mr-2" /> Save Passport
                   </Button>
-                </div>
-              </div>
+                </>}
+              />
 
               <Card className="bg-slate-900/50 border-white/10 p-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">

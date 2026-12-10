@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.sourcing-test-checkout]
 verify_jwt = false
+
+[functions.creator-notification-pilot]
+verify_jwt = false

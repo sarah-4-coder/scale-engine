@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { Notification } from "@/types/notification";
 
 interface NotificationDrawerProps {
+  deviceControls?: React.ReactNode;
   notifications: Notification[];
   unreadCount: number;
   markAsRead: (id?: string) => Promise<void>;
@@ -14,7 +15,7 @@ interface NotificationDrawerProps {
   onClose: () => void;
 }
 
-export const NotificationDrawer = ({ notifications, unreadCount, markAsRead, isLoading, isError, onRetry, onClose }: NotificationDrawerProps) => {
+export const NotificationDrawer = ({ deviceControls, notifications, unreadCount, markAsRead, isLoading, isError, onRetry, onClose }: NotificationDrawerProps) => {
   const navigate = useNavigate();
   const { setActiveBrandId } = useWorkspace();
   const markRead = (id?: string) => {
@@ -32,7 +33,15 @@ export const NotificationDrawer = ({ notifications, unreadCount, markAsRead, isL
     }
 
     const campaignId = n.metadata?.campaign_id;
-    if (!campaignId) return;
+    if (!campaignId) {
+      const workspace = n.metadata?.workspace_id;
+      if ((n.role === "agency" || n.role === "brand") && typeof workspace === "string") setActiveBrandId(workspace);
+      if (n.type === "account_registered" && n.role === "admin") navigate(n.metadata?.account_role === "influencer" ? "/admin/influencers" : "/admin/brands");
+      if (n.type === "sourcing_request") navigate(n.role === "admin" ? "/admin/sourcing" : "/company/sourcing");
+      if (n.type === "publishing_request") navigate(n.role === "admin" ? "/admin/financials/publishing" : n.role === "agency" ? "/agency/pricing" : "/company/pricing");
+      if (n.type === "account_verification") navigate(workspace ? "/company/profile" : "/agency/profile");
+      return;
+    }
 
     if (n.role === "brand" || n.role === "agency") {
       const workspaceId = n.metadata?.workspace_id;
@@ -70,6 +79,7 @@ export const NotificationDrawer = ({ notifications, unreadCount, markAsRead, isL
       </div>
 
       <div className="max-h-[400px] overflow-y-auto">
+        {deviceControls}
         {isLoading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading notifications…</p>}
         {isError && <button type="button" className="p-4 text-sm text-primary" onClick={onRetry}>Couldn’t load notifications. Retry</button>}
         {!isLoading && !isError && notifications.length === 0 && (
@@ -88,7 +98,7 @@ export const NotificationDrawer = ({ notifications, unreadCount, markAsRead, isL
             }`}
           >
             <p className="font-medium text-sm">{n.title}</p>
-            <p className="text-xs text-muted-foreground mt-1">{n.message}</p>
+            <p className="text-xs text-muted-foreground mt-1">{n.metadata?.workspace_name && <span>{n.metadata.workspace_name} · </span>}{n.message}</p>
           </button>
         ))}
       </div>

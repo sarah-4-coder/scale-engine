@@ -18,6 +18,8 @@ const AgencyProfileSetup = () => {
   const [nameEdited, setNameEdited] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -47,14 +49,14 @@ const AgencyProfileSetup = () => {
         setWebsite(profile?.website || "");
       } catch (error: any) {
         console.error("Error fetching agency profile:", error);
-        toast.error("Failed to load profile data");
+        setLoadError(true);
       } finally {
         setIsFetching(false);
       }
     };
 
     fetchAgencyProfile();
-  }, [navigate]);
+  }, [navigate, attempt]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,6 +106,8 @@ const AgencyProfileSetup = () => {
       setIsLoading(false);
     }
   };
+
+  if (loadError) return <div role="alert" className="space-y-3 p-6 text-center"><p>We couldn’t load your agency profile.</p><Button onClick={() => { setLoadError(false); setIsFetching(true); setAttempt(n => n + 1); }}>Try again</Button></div>;
 
   if (isFetching) {
     return (

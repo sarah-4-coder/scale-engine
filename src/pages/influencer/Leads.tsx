@@ -24,7 +24,7 @@ import { formatDistanceToNow } from "date-fns";
 
 const STATUS_CONFIG = {
   pending: { label: "Pending", color: "text-amber-400 bg-amber-500/10 border-amber-500/20" },
-  responded: { label: "Responded", color: "text-blue-400 bg-blue-500/10 border-blue-500/20" },
+  responded: { label: "Responded", color: "text-primary bg-blue-500/10 border-blue-500/20" },
   closed: { label: "Closed", color: "text-white/30 bg-white/5 border-white/10" },
   rejected: { label: "Rejected", color: "text-rose-400 bg-rose-500/10 border-rose-500/20" },
 };
@@ -77,7 +77,7 @@ const LeadCard = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4 mb-4">
         <div className={`flex items-center gap-2 text-xs ${theme.muted}`}>
           <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-500/10" : "bg-blue-50"}`}>
-            <Briefcase size={14} className={themeKey === "dark" ? "text-blue-400" : "text-blue-600"} />
+            <Briefcase size={14} className={themeKey === "dark" ? "text-primary" : "text-primary"} />
           </div>
           <div className="flex flex-col">
             <span className="text-[9px] uppercase tracking-wider opacity-50 font-bold">Type</span>
@@ -86,7 +86,7 @@ const LeadCard = ({
         </div>
         <div className={`flex items-center gap-2 text-xs ${theme.muted}`}>
           <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-500/10" : "bg-blue-50"}`}>
-            <DollarSign size={14} className={themeKey === "dark" ? "text-blue-400" : "text-blue-600"} />
+            <DollarSign size={14} className={themeKey === "dark" ? "text-primary" : "text-primary"} />
           </div>
           <div className="flex flex-col">
             <span className="text-[9px] uppercase tracking-wider opacity-50 font-bold">Budget</span>
@@ -94,7 +94,7 @@ const LeadCard = ({
           </div>
         </div>
         <div className={`flex items-center gap-2 text-xs ${theme.muted} sm:col-span-2`}>
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-400/10 text-blue-400" : "bg-blue-50 text-blue-600"}`}>
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-400/10 text-primary" : "bg-blue-50 text-primary"}`}>
              <Mail size={14} />
           </div>
           <div className="flex flex-col min-w-0">
@@ -252,7 +252,7 @@ const Leads = () => {
                 filter === f
                   ? themeKey === "dark"
                     ? "bg-blue-600 border-blue-500 text-white shadow-[0_4px_15px_rgba(37,99,235,0.4)]"
-                    : "bg-white border-transparent text-blue-600 shadow-sm"
+                    : "bg-white border-transparent text-primary shadow-sm"
                   : "bg-transparent border-transparent " + (themeKey === "dark" ? "text-white/40 hover:text-white" : "text-slate-400 hover:text-slate-700")
               } ${themeKey === 'dark' ? 'bg-white/5' : 'bg-slate-100'}`}
             >

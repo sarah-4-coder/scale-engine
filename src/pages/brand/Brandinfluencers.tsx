@@ -27,6 +27,7 @@ import {
   Trash2
 } from "lucide-react";
 import BrandNavbar from "@/components/BrandNavbar";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 import { CreatorContactDialog } from "@/components/brand/CreatorContactDialog";
 import { DiscoverySubscription } from "@/components/brand/DiscoverySubscription";
 import { useDiscoverySubscription } from "@/hooks/useDiscoverySubscription";
@@ -284,23 +285,13 @@ const BrandInfluencers = () => {
     <div className="min-h-screen bg-background">
       <BrandNavbar />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="workspace-page">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          {/* Header */}
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <Users className="h-8 w-8 text-primary" />
-              Influencer Discovery
-            </h1>
-            <p className="text-muted-foreground mt-2">
-              Browse {influencers.length} creator profiles on Dotfluence
-            </p>
-            </div>
-          </div>
+          <WorkspacePageHeader className="mb-6" title="Influencer Discovery"
+            description={"Browse " + influencers.length.toLocaleString("en-IN") + " creator profiles on Dotfluence."} />
 
           {activeBrandId && <DiscoverySubscription key={activeBrandId} workspace={activeBrandId} />}
           {/* Filters */}
@@ -476,13 +467,14 @@ const BrandInfluencers = () => {
                   key={influencer.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
+                  transition={{ delay: Math.min(index, 5) * 0.035 }}
                 >
-                  <Card className="bg-card/50 backdrop-blur-xl hover:border-primary/50 transition-all h-full relative">
-                    <CardContent className="p-6 relative">
+                  <Card className="relative h-full overflow-hidden border-border bg-card transition-colors hover:border-primary/50">
+                    <CardContent className="relative p-5">
                       {/* Checkbox for selection */}
                       <div className="absolute top-4 right-4 z-10">
                         <Checkbox 
+                          aria-label={"Select " + influencer.full_name}
                           checked={selectedIds.includes(influencer.id)}
                           onCheckedChange={() => handleToggleSelect(influencer.id)}
                           className="border-purple-500/30 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
@@ -490,23 +482,16 @@ const BrandInfluencers = () => {
                       </div>
 
                       {/* Profile Header */}
-                      <div className="flex items-start gap-4 mb-4">
-                        <Avatar className="h-16 w-16 ring-2 ring-primary/20">
+                      <div className="mb-5 flex min-w-0 flex-col items-start gap-3 border-b pb-4">
+                        <Avatar className="h-24 w-24 rounded-xl">
                           {influencer.profile_image_url ? (
                             <AvatarImage
                               src={influencer.profile_image_url}
                               alt={influencer.full_name}
                               className="object-cover"
                             />
-                          ) : (
-                            <AvatarImage
-                              src={`https://ui-avatars.com/api/?name=${encodeURIComponent(
-                                influencer.full_name
-                              )}&background=random`}
-                              alt={influencer.full_name}
-                            />
-                          )}
-                          <AvatarFallback>
+                          ) : null}
+                          <AvatarFallback className="rounded-xl bg-secondary text-2xl font-semibold text-primary">
                             {influencer.full_name
                               .split(" ")
                               .map((n) => n[0])
@@ -514,7 +499,7 @@ const BrandInfluencers = () => {
                           </AvatarFallback>
                         </Avatar>
 
-                        <div className="flex-1 min-w-0">
+                        <div className="w-full min-w-0">
                           <h3 className="font-semibold text-lg truncate">
                             {influencer.full_name}
                           </h3>

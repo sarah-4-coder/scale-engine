@@ -15,22 +15,16 @@ const HeroSection = ({ onOpenBrandForm }: HeroSectionProps) => {
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
         }`}
       >
-        <p className="text-[10px] font-black uppercase tracking-[0.5em] text-primary mb-8">
-          SaaS-ENABLED // INFLUENCE ORCHESTRATION
-        </p>
-        <h1 className="font-heading text-6xl md:text-[9rem] font-black leading-[0.8] mb-12 tracking-tighter uppercase">
-          SCALING <br /> <span className="text-primary">WITHOUT MESS.</span>
+        <h1 className="mx-auto mb-7 max-w-5xl font-heading text-5xl font-semibold leading-[.98] tracking-tighter sm:text-7xl lg:text-8xl">
+          Your next campaign<br /><span className="text-primary">starts with a creator.</span>
         </h1>
-        <p className="text-muted-foreground text-lg md:text-2xl max-w-3xl mx-auto mb-16 font-light leading-relaxed">
-          An automated infrastructure built for high-scale brand activations. From influencer
-          onboarding to campaign completion—everything is{' '}
-          <span className="text-white font-bold italic">perfectly orchestrated</span> through our
-          proprietary SaaS platform.
+        <p className="mx-auto mb-10 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          Find creators, review applications, and manage deliverables and payouts in one workspace.
         </p>
 
         <div className="flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-8 justify-center items-center">
-          <button onClick={onOpenBrandForm} className="btn-protocol px-12 py-5 rounded-sm text-xs">
-            Request Brand Access
+          <button onClick={onOpenBrandForm} className="rounded-xl bg-primary px-7 py-3.5 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+            Request brand access
           </button>
           <a
             href="/login"

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +25,7 @@ import {
   Clock,
 } from "lucide-react";
 import BrandNavbar from "@/components/BrandNavbar";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 
 interface Campaign {
   id: string;
@@ -50,7 +51,8 @@ const CAMPAIGNS_PER_PAGE = 20;
 const BrandAllCampaigns = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { activeBrandId, isLoading: workspaceLoading } = useWorkspace();
+  const { activeBrandId, brands, isLoading: workspaceLoading } = useWorkspace();
+  const brand = brands.find(item => item.id === activeBrandId);
   const campaignQuery = useQuery({
     queryKey: ["workspace-campaigns", user?.id, activeBrandId],
     enabled: !!user && !!activeBrandId && !workspaceLoading,
@@ -121,30 +123,17 @@ const BrandAllCampaigns = () => {
     <div className="min-h-screen bg-background">
       <BrandNavbar />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="workspace-page">
         <div>
-          {/* Header */}
-          <div className="flex flex-col items-center justify-between mb-8">
-            <div>
-              <h1 className="text-3xl font-bold flex items-center gap-2">
-                <BarChart3 className="h-8 w-8 text-primary" />
-                My Campaigns
-              </h1>
-              <p className="text-muted-foreground mt-2">
-                Manage and monitor your influencer campaigns
-              </p>
-            </div>
-            {/* <Button
-              onClick={() => navigate("/brand/campaigns/new")}
-              className="bg-primary hover:bg-primary/90"
-            >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Create Campaign
-            </Button> */}
-          </div>
+          <WorkspacePageHeader className="mb-6" title="Campaigns" context={brand?.company_name}
+            description="Track campaign status, creator applications, and deliverables."
+            actions={brand?.is_verified && <Button asChild>
+              <Link to="/company/campaigns/new"><PlusCircle className="mr-2 size-4" /> Create campaign</Link>
+            </Button>}
+          />
 
           {/* Summary Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card className="bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium text-muted-foreground">

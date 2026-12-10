@@ -4,6 +4,7 @@ import { ArrowLeft, ClipboardList, Search, Users } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import BrandNavbar from "@/components/BrandNavbar";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 import AdminNavbar from "@/components/adminNavbar";
 import { TestServiceCheckout } from "@/components/TestServiceCheckout";
 import { Badge } from "@/components/ui/badge";
@@ -215,17 +216,18 @@ export default function CreatorSourcing({ admin = false }: { admin?: boolean }) 
   return (
     <div className="min-h-screen bg-background">
       {admin ? <AdminNavbar /> : <BrandNavbar />}
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6">
+      <main className={admin ? "mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6" : "workspace-page space-y-6"}>
         {!admin && <Link to={fromAgency ? "/agency/dashboard" : "/company/dashboard"} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> {fromAgency ? "Agency dashboard" : "Workspace dashboard"}
         </Link>}
-        <header className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8">
-          <Search className="mb-3 size-7 text-primary" aria-hidden="true" />
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{admin ? "Sourcing requests" : "Find the right influencers for your campaign"}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {admin ? "Review incoming briefs, send quotes, and deliver creator shortlists." : "Already have a campaign brief? Give Dotfluence your audience, budget, and timeline. We’ll quote for the search and deliver a shortlist you can review and add to your campaign."}
-          </p>
-        </header>
+        {admin ? (
+          <header className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8">
+            <Search className="mb-3 size-7 text-primary" aria-hidden="true" />
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Sourcing requests</h1>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">Review incoming briefs, send quotes, and deliver creator shortlists.</p>
+          </header>
+        ) : <WorkspacePageHeader title="Managed sourcing"
+          description="Share your campaign audience, budget, and timeline. Dotfluence will quote for a tailored creator shortlist." />}
         {!admin && !isLoading && !workspace && <div className="rounded-xl border p-4 text-sm">
           {error ? <Button variant="outline" onClick={() => void fetchWorkspaces()}>Retry loading your workspace</Button>
             : <Button asChild variant="outline"><Link to={role === "agency" ? "/company/profile-setup?mode=new" : "/company/profile-setup"}>Set up a workspace to submit a brief</Link></Button>}

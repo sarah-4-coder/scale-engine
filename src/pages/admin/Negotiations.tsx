@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { sendNotification } from "@/lib/notifications";
 import AdminNavbar from "@/components/adminNavbar";
 import { motion } from "framer-motion";
 import { 
@@ -106,18 +105,6 @@ const AdminNegotiations = () => {
     }
 
     toast.success("Negotiation accepted");
-    // 🔔 Notify influencer about acceptance
-    sendNotification({
-      user_id: row.influencer.user_id,
-      role: "influencer",
-      type: "negotiation_accepted",
-      title: "Offer accepted",
-      message: `Your payout of ₹${payout} was accepted`,
-      metadata: {
-        campaign_id: row.id,
-      },
-    }).catch(console.error);
-
     setRows((prev: any[]) =>
       prev.map((r: any) =>
         r.id === row.id

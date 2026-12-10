@@ -1,3 +1,4 @@
+import { markProfileCompleted } from "@/lib/profileStatus";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -78,7 +79,7 @@ const ProfileSetupDrawer = ({ open, onOpenChange, profile, onProfileUpdate }: Pr
 
       if (error) throw error;
 
-      await queryClient.invalidateQueries({ queryKey: ["profileStatus", data.user_id] });
+      await markProfileCompleted(queryClient, data.user_id);
       toast.success("Profile updated!");
       onProfileUpdate();
       onOpenChange(false);

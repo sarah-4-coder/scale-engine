@@ -1,3 +1,4 @@
+import { AccountFrame } from "./components/auth/AccountFrame";
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -10,6 +11,8 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 // EAGER LOADED COMPONENTS
 // ============================================
 import Index from "./pages/Index";
+import CreatorAppearance from "./theme/CreatorAppearance";
+import BusinessNavigation from "./components/BusinessNavigation";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -163,14 +166,14 @@ const AppRoutes = () => {
       <Route path="/i/:slug" element={<Suspense fallback={<PageLoader />}><PublicCampaignPreview /></Suspense>} />
       <Route path="/join/:hash" element={<Suspense fallback={<PageLoader />}><MagicLinkEntry /></Suspense>} />
       <Route path="/apply/:id" element={<Suspense fallback={<PageLoader />}><CampaignApply /></Suspense>} />
-      <Route path="/influencer-login" element={<Suspense fallback={<PageLoader />}><InfluencerLogin /></Suspense>} />
+      <Route path="/influencer-login" element={<Suspense fallback={<PageLoader />}><AccountFrame role="creator"><InfluencerLogin /></AccountFrame></Suspense>} />
 
       {/* Influencer Auth routes */}
       <Route
         path="/login"
         element={
           <AuthPage>
-            <Login />
+            <AccountFrame role="creator"><Login /></AccountFrame>
           </AuthPage>
         }
       />
@@ -178,7 +181,7 @@ const AppRoutes = () => {
         path="/signup"
         element={
           <AuthPage>
-            <Signup />
+            <AccountFrame role="creator"><Signup /></AccountFrame>
           </AuthPage>
         }
       />
@@ -188,7 +191,7 @@ const AppRoutes = () => {
         path="/company/login"
         element={
           <AuthPage>
-            <BrandLogin />
+            <AccountFrame role="brand"><BrandLogin /></AccountFrame>
           </AuthPage>
         }
       />
@@ -196,19 +199,19 @@ const AppRoutes = () => {
         path="/company/signup"
         element={
           <AuthPage>
-            <BrandSignup />
+            <AccountFrame role="brand"><BrandSignup /></AccountFrame>
           </AuthPage>
         }
       />
 
-      <Route path="/agency/login" element={<AuthPage><BrandLogin agency /></AuthPage>} />
+      <Route path="/agency/login" element={<AuthPage><AccountFrame role="agency"><BrandLogin agency /></AccountFrame></AuthPage>} />
 
       {/* NEW: Agency Auth routes */}
       <Route
         path="/agency/signup"
         element={
           <AuthPage>
-            <AgencySignup />
+            <AccountFrame role="agency"><AgencySignup /></AccountFrame>
           </AuthPage>
         }
       />
@@ -237,7 +240,7 @@ const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["brand", "agency"]}>
             <BrandLayout>
               <Suspense fallback={<PageLoader />}>
-                <BrandProfileSetup />
+                <AccountFrame role="brand" setup><BrandProfileSetup /></AccountFrame>
               </Suspense>
             </BrandLayout>
           </ProtectedRoute>
@@ -428,7 +431,7 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute allowedRoles={["agency"]}>
             <Suspense fallback={<PageLoader />}>
-              <BrandLayout><AgencyProfileSetup /></BrandLayout>
+              <BrandLayout><AccountFrame role="agency" setup><AgencyProfileSetup /></AccountFrame></BrandLayout>
             </Suspense>
           </ProtectedRoute>
         }
@@ -467,7 +470,7 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute allowedRoles={["influencer"]}>
             <Suspense fallback={<PageLoader />}>
-              <AccountSetup />
+              <AccountFrame role="creator" setup><AccountSetup /></AccountFrame>
             </Suspense>
           </ProtectedRoute>
         }
@@ -478,7 +481,7 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute allowedRoles={["influencer"]}>
             <Suspense fallback={<PageLoader />}>
-              <ProfileSetup />
+              <AccountFrame role="creator" setup><ProfileSetup /></AccountFrame>
             </Suspense>
           </ProtectedRoute>
         }
@@ -706,6 +709,8 @@ const App = () => (
         <AuthProvider>
           <WorkspaceProvider>
               <RosterSessionBanner />
+              <BusinessNavigation />
+              <CreatorAppearance />
               <AppRoutes />
           </WorkspaceProvider>
         </AuthProvider>

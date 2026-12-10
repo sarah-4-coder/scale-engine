@@ -51,7 +51,7 @@ const MobileBottomNav = memo(() => {
     },
   ];
 
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) => location.pathname === path || (path !== "/dashboard" && location.pathname.startsWith(path + "/"));
 
   return (
     <motion.div
@@ -72,26 +72,29 @@ const MobileBottomNav = memo(() => {
           return (
             <motion.button
               key={item.path}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
               onClick={() => navigate(item.path)}
               whileTap={{ scale: 0.9 }}
-              className="relative flex flex-col items-center justify-center w-12 h-12"
+              className="relative flex flex-1 flex-col items-center justify-center gap-1 h-12"
             >
               <Icon
                 className={`h-6 w-6 transition-all duration-300 ${
                   active 
-                    ? "text-blue-600 scale-110" 
+                    ? "text-primary scale-110"
                     : (themeKey === 'dark' ? "text-slate-500" : "text-slate-400")
                 }`}
               />
+              <span className="text-[10px] font-medium text-foreground">{item.label === "My Campaigns" ? "My work" : item.label}</span>
               {'badge' in item && item.badge > 0 && (
-                <span className="absolute top-0 right-0 w-4 h-4 bg-blue-600 text-white text-[9px] font-black rounded-full flex items-center justify-center">
+                <span className="absolute top-0 right-0 w-4 h-4 bg-primary text-primary-foreground text-[9px] font-black rounded-full flex items-center justify-center">
                   {item.badge > 9 ? '9+' : item.badge}
                 </span>
               )}
               {active && (
                 <motion.div
                   layoutId="activeIndicator"
-                  className="absolute -bottom-1 w-1 h-1 rounded-full bg-blue-600 shadow-[0_0_8px_#2563eb]"
+                  className="absolute -bottom-1 w-1 h-1 rounded-full bg-primary"
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                 />
               )}

@@ -499,8 +499,8 @@ const BrandCampaignCRM = () => {
 
       <main className="w-full px-4 py-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 max-w-screen-2xl mx-auto">
-          <div className="flex items-center gap-3">
+        <div className="workspace-panel mx-auto mb-6 flex max-w-screen-2xl flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <Button variant="ghost" size="sm" onClick={() => navigate(`/company/campaigns/${id}`)}>
               <ArrowLeft className="h-4 w-4 mr-1" /> Campaign Overview
             </Button>

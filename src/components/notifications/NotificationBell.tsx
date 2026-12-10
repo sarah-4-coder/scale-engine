@@ -1,3 +1,5 @@
+import { CreatorPhoneAccess } from "@/components/influencer/CreatorPhoneAccess";
+import { useAuth } from "@/hooks/useAuth";
 import { Bell } from "lucide-react";
 import { useState } from "react";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -5,6 +7,7 @@ import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
 import { NotificationDrawer } from "./NotificationDrawer";
 
 export const NotificationBell = ({ workspace = false }: { workspace?: boolean }) => {
+  const { user, role } = useAuth();
   const { unreadCount, notifications, markAsRead, isLoading, isError, refetch } = useNotifications();
   const { themeKey } = useInfluencerTheme();
   const [open, setOpen] = useState(false);
@@ -29,7 +32,7 @@ export const NotificationBell = ({ workspace = false }: { workspace?: boolean })
         )}
       </button>
 
-      {open && <NotificationDrawer unreadCount={unreadCount} notifications={notifications} markAsRead={markAsRead} isLoading={isLoading} isError={isError} onRetry={() => void refetch()} onClose={() => setOpen(false)} />}
+      {open && <NotificationDrawer deviceControls={user && ["admin","brand","agency"].includes(role ?? "") ? <CreatorPhoneAccess userId={user.id} workspace /> : undefined} unreadCount={unreadCount} notifications={notifications} markAsRead={markAsRead} isLoading={isLoading} isError={isError} onRetry={() => void refetch()} onClose={() => setOpen(false)} />}
     </div>
   );
 };

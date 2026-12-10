@@ -36,19 +36,7 @@ const BrandLogin = ({ agency = false }: { agency?: boolean }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
-      {/* Animated background */}
-      <motion.div
-        className="absolute inset-0"
-        animate={{
-          backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
-        }}
-        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-        style={{
-          background:
-            "radial-gradient(circle at 20% 20%, #10b981, transparent 40%), radial-gradient(circle at 80% 80%, #3b82f6, transparent 40%), #020617",
-        }}
-      />
+    <div style={{ background: "radial-gradient(circle at 20% 20%, #10b981, transparent 40%), radial-gradient(circle at 80% 80%, #3b82f6, transparent 40%), #020617" }} className="business-entry min-h-screen flex items-center justify-center relative overflow-hidden">
 
       {/* Glass card */}
       <motion.div

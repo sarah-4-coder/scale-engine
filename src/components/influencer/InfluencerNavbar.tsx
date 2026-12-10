@@ -1,7 +1,8 @@
+import { setCreatorAppearance } from "@/contexts/InfluencerThemeContext";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { memo } from "react";
 import { motion } from "framer-motion";
-import { LogOut, Landmark, Inbox, Contact } from "lucide-react";
+import { Sun, Moon, LogOut, Landmark, Inbox, Contact } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -40,6 +41,17 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
   const leadsBadge = useLeadsBadge(influencerId);
 
   const handleLogout = async () => {
+    if ("serviceWorker" in navigator && localStorage.getItem("creator-push-owner")) {
+      const registration = await navigator.serviceWorker.getRegistration("/dashboard").catch(() => undefined);
+      const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+      if (subscription) {
+        await subscription.unsubscribe().catch(() => false);
+        await supabase.functions.invoke("creator-notification-pilot", {
+          body: { action: "remove", subscription: { endpoint: subscription.endpoint } },
+        }).catch(() => {});
+      }
+      localStorage.removeItem("creator-push-owner");
+    }
     await supabase.auth.signOut({ scope: "local" });
     window.location.replace("https://dotfluence.in");
   };
@@ -59,7 +71,7 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
           <h1
             className={`text-xl md:text-2xl font-black tracking-tighter cursor-pointer hover:opacity-80 transition-all duration-300 bg-gradient-to-r bg-clip-text text-transparent ${
               currentTheme === 'dark' 
-                ? 'from-white via-blue-200 to-blue-300' 
+                ? 'from-white via-blue-200 to-blue-300'
                 : 'from-blue-600 via-blue-700 to-blue-900'
             }`}
             onClick={() => navigate("/dashboard")}
@@ -71,7 +83,7 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
           <div className={`hidden md:flex items-center gap-2 px-4 py-2 rounded-full transition-colors duration-300 ${
             currentTheme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-blue-50 border border-blue-100 shadow-sm'
           }`}>
-            <span className={`text-[10px] font-black uppercase tracking-widest ${currentTheme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+            <span className={`text-[10px] font-black uppercase tracking-widest ${currentTheme === 'dark' ? 'text-primary' : 'text-primary'}`}>
               {userName}
             </span>
           </div>
@@ -79,6 +91,9 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
 
         {/* RIGHT - Actions */}
         <div className="flex items-center gap-1 md:gap-2 relative">
+          <Button variant="ghost" size="icon" aria-label={currentTheme === "dark" ? "Use light appearance" : "Use dark appearance"} onClick={() => setCreatorAppearance(currentTheme === "dark" ? "light" : "dark")}>
+            {currentTheme === "dark" ? <Sun className="size-4 text-foreground" /> : <Moon className="size-4 text-foreground" />}
+          </Button>
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}

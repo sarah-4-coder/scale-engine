@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PlusCircle, AlertCircle } from "lucide-react";
 import BrandNavbar from "@/components/BrandNavbar";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -217,22 +218,14 @@ const BrandCreateCampaign = () => {
     <div className="min-h-screen bg-background">
       <BrandNavbar />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="workspace-page">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="max-w-4xl mx-auto"
         >
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <PlusCircle className="h-8 w-8 text-primary" />
-              Create New Campaign
-            </h1>
-            <p className="text-muted-foreground mt-2">
-              Launch your influencer marketing campaign
-            </p>
-          </div>
+          <WorkspacePageHeader className="mb-6" title="Create campaign"
+            description="Add your brief, deliverables, and creator budget." />
 
           {/* Info Alert */}
           {/* <Alert className="mb-6 bg-blue-500/5 border-blue-500/30">

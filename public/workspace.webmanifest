@@ -1,0 +1,23 @@
+{
+  "id": "/company/login",
+  "start_url": "/company/login",
+  "scope": "/",
+  "display": "standalone",
+  "name": "Dotfluence Workspace",
+  "short_name": "Dotfluence",
+  "description": "Your Dotfluence workspace and notifications",
+  "theme_color": "#090f1c",
+  "background_color": "#090f1c",
+  "icons": [
+    {
+      "src": "/creator-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/creator-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

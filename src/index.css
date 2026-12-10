@@ -4,6 +4,24 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .workspace-page {
+    @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-7 sm:py-8;
+  }
+
+  .workspace-page-header {
+    @apply relative flex flex-wrap items-end justify-between gap-5 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card px-5 py-6 sm:px-7 sm:py-8;
+  }
+
+  .workspace-panel {
+    @apply min-w-0 rounded-2xl border border-border bg-card;
+  }
+
+  .workspace-icon {
+    @apply grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary;
+  }
+}
+
 @layer base {
   :root {
     --background: 0 0% 2%;

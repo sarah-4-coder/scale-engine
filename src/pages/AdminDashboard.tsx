@@ -1,3 +1,4 @@
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -217,22 +218,10 @@ const AdminDashboard = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          {/* Welcome Section */}
-          <div className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/60">
-                Admin Station 🛡️
-              </h2>
-              <p className="text-muted-foreground mt-2 text-lg">
-                High-level oversight of DotFluence execution
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-               <Button onClick={() => navigate("/admin/campaigns")} variant="outline" className="rounded-full px-6">
-                Explore All Campaigns
-               </Button>
-            </div>
-          </div>
+          <WorkspacePageHeader className="mb-8" context="Administration" title="Campaign operations"
+            description="Review handover requests and manage campaign execution."
+            actions={<Button onClick={() => navigate("/admin/campaigns")}>View campaigns <ArrowRight className="size-4" /></Button>}
+          />
 
           {/* Pending Handovers Alert Card */}
           {pendingHandovers.length > 0 && (

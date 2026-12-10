@@ -88,7 +88,7 @@ const InfluencerLogin = () => {
       <div className="w-full max-w-md relative z-10">
         <Link 
           to="/login" 
-          className={`inline-flex items-center gap-2 text-sm font-bold ${theme.muted} hover:text-blue-600 mb-8 transition-colors group`}
+          className={`inline-flex items-center gap-2 text-sm font-bold ${theme.muted} hover:text-primary mb-8 transition-colors group`}
         >
           <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to main login
         </Link>
@@ -99,7 +99,7 @@ const InfluencerLogin = () => {
         >
           <Card className={`${theme.card} border-white/10 shadow-2xl rounded-[2.5rem] overflow-hidden`}>
             <CardHeader className="text-center pt-12 pb-8">
-              <div className="w-16 h-16 bg-blue-600/20 rounded-2xl flex items-center justify-center mx-auto mb-6 text-blue-600 border border-blue-600/20">
+              <div className="w-16 h-16 bg-blue-600/20 rounded-2xl flex items-center justify-center mx-auto mb-6 text-primary border border-blue-600/20">
                 <Phone className="w-8 h-8" />
               </div>
               <CardTitle className={`text-3xl font-black tracking-tight ${theme.text}`}>Influencer Login</CardTitle>
@@ -137,7 +137,7 @@ const InfluencerLogin = () => {
                     <Button 
                       type="submit" 
                       disabled={isAuthenticating}
-                      className="w-full h-14 rounded-2xl text-lg font-black bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-600/20"
+                      className="w-full h-14 rounded-2xl text-lg font-black bg-primary hover:bg-primary/90 text-white shadow-xl shadow-blue-600/20"
                     >
                       {isAuthenticating ? <Loader2 className="w-6 h-6 animate-spin" /> : <>Send OTP <ArrowRight className="ml-2 w-5 h-5" /></>}
                     </Button>
@@ -168,7 +168,7 @@ const InfluencerLogin = () => {
                       <button 
                         type="button"
                         onClick={() => setStep('phone')}
-                        className="text-xs font-bold text-blue-600 hover:underline ml-1"
+                        className="text-xs font-bold text-primary hover:underline ml-1"
                       >
                         Change phone number
                       </button>
@@ -177,7 +177,7 @@ const InfluencerLogin = () => {
                     <Button 
                       type="submit" 
                       disabled={isAuthenticating}
-                      className="w-full h-14 rounded-2xl text-lg font-black bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-600/20"
+                      className="w-full h-14 rounded-2xl text-lg font-black bg-primary hover:bg-primary/90 text-white shadow-xl shadow-blue-600/20"
                     >
                       {isAuthenticating ? <Loader2 className="w-6 h-6 animate-spin" /> : "Verify & Login"}
                     </Button>

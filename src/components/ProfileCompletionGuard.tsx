@@ -1,3 +1,4 @@
+import { profileStatusKey } from "@/lib/profileStatus";
 import { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,7 +10,7 @@ const ProfileCompletionGuard = ({ children }: { children: ReactNode }) => {
   const { user, role, loading: authLoading } = useAuth();
 
   const { data: profileStatus, isLoading: checking, isError, refetch } = useQuery({
-    queryKey: ['profileStatus', user?.id],
+    queryKey: profileStatusKey(user?.id),
     enabled: !authLoading && !!user && role === 'influencer',
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes to prevent lag on every page switch
     queryFn: async () => {

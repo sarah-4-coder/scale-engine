@@ -6,7 +6,7 @@ import BrandNavbar from "@/components/BrandNavbar";
 import { CampaignCheckoutFinance } from "@/components/CampaignCheckoutFinance";
 import { FinanceLinks } from "@/components/FinanceLinks";
 import { WorkspaceFinanceLedger } from "@/components/brand/WorkspaceFinanceLedger";
-import { WorkspaceSwitcher } from "@/components/brand/WorkspaceSwitcher";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 import { CampaignPublishingPlans, useCampaignPublishingAccess } from "@/components/brand/CampaignPublishingPlans";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -58,12 +58,12 @@ function WorkspacePricing({ workspace }: { workspace: string }) {
   const { query, monthlyActive, canPublish } = useCampaignPublishingAccess(workspace, user?.id, true);
   return (
     <>
-      <header className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-card px-5 py-12 text-center sm:py-16">
-        <p className="text-sm font-semibold text-primary">{role === "agency" ? "Agency pricing" : "Brand pricing"}</p>
-        <h1 className="mx-auto mt-3 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">Run one campaign or manage them all</h1>
-        <p className="mx-auto mt-4 max-w-xl leading-relaxed text-muted-foreground">
-          Start with one free campaign. Choose a pass for your next brief or monthly access if you publish regularly.
-          {role === "agency" && " One plan covers your agency’s client workspaces."}
+      <header className="mx-auto max-w-3xl px-2 py-6 text-center sm:py-10">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-primary">{role === "agency" ? "Agency" : "Brand"} publishing</p>
+        <h1 className="font-serif text-4xl font-medium leading-tight tracking-tight sm:text-6xl">Campaign plans &amp; pricing</h1>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          Publish your first campaign free. After that, pay per campaign or get unlimited publishing for a month.
+          {role === "agency" && " One plan covers your client workspaces."}
         </p>
       </header>
       {params.get("checkout") === "test" && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
@@ -133,34 +133,18 @@ export default function WorkspacePayments({ section, agencyView = false, clientV
   const financePath = agencyView ? "/agency/finance" : "/company/finance";
   return (
     <div className="min-h-screen bg-background">
-      {agencyView ? (
-        <header className="border-b bg-card">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-            <Link to="/agency/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold hover:text-primary">
-              <ArrowLeft className="size-4" /> Agency dashboard
-            </Link>
-            {section && section !== "pricing" && <div className="max-w-full [&>div]:mb-0 [&>div]:px-0"><WorkspaceSwitcher /></div>}
-          </div>
-        </header>
-      ) : <BrandNavbar />}
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <BrandNavbar agencyView={agencyView} showWorkspaceSwitcher={!agencyView || section === "campaigns" || section === "ledger"} />
+      <main className="workspace-page space-y-6">
         {clientView ? (
-          <header className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 to-card p-6 sm:p-8">
-            <Link to="/company/dashboard" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="size-4" /> Client workspace
-            </Link>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight">Client campaign finance</h1>
-            <p className="mt-2 text-muted-foreground">Funding, creator payouts, and campaign transactions for {workspaceName ?? "the selected client"}.</p>
-          </header>
+          <WorkspacePageHeader title="Client campaign finance" context={workspaceName ?? "Client workspace"}
+            description="Review campaign funding, creator payouts, and transactions for this client." />
         ) : section ? (
-          <Link to={financePath} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="size-4" /> Financial Hub
+          <Link to={section === "pricing" ? (agencyView ? "/agency/dashboard" : "/company/dashboard") : financePath} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-4" /> {section === "pricing" ? "Back to dashboard" : "Financial Hub"}
           </Link>
         ) : (
-          <header className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 to-card p-6 sm:p-8">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Financial Hub</h1>
-            <p className="mt-2 text-muted-foreground">Campaign payments and publishing access for {agencyView ? "your agency" : workspaceName ?? "your workspace"}.</p>
-          </header>
+          <WorkspacePageHeader title="Financial Hub" context={agencyView ? "Agency workspace" : workspaceName}
+            description="Review campaign funding, creator payouts, and publishing access." />
         )}
         {!section && !clientView ? <FinanceLinks items={agencyView ? sections.map(item => ({ ...item, href: item.href.replace(/^\/company/, "/agency") })) : sections} /> : isLoading ? <p role="status">Loading workspace…</p>
           : error ? <Button variant="outline" onClick={() => void fetchWorkspaces()}>Retry loading workspaces</Button>
@@ -180,7 +164,7 @@ export default function WorkspacePayments({ section, agencyView = false, clientV
           : section === "pricing" ? <WorkspacePricing workspace={activeBrandId} />
           : section === "ledger" ? <WorkspaceFinanceLedger key={activeBrandId} workspace={activeBrandId} workspaceName={workspaceName} />
           : <>
-            <header><h1 className="text-3xl font-bold tracking-tight">Campaign payments</h1><p className="mt-1 text-muted-foreground">{workspaceName}</p></header>
+            <WorkspacePageHeader title="Campaign payments" context={workspaceName} />
             <WorkspaceCampaignPayments key={activeBrandId} workspace={activeBrandId} />
           </>}
       </main>

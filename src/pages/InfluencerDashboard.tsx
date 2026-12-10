@@ -1,3 +1,4 @@
+import { CreatorPhoneAccess } from "@/components/influencer/CreatorPhoneAccess";
 import { directWhatsAppEnabled, WhatsAppPreference } from "@/components/influencer/WhatsAppPreference";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/ban-ts-comment */
@@ -70,11 +71,11 @@ const StatCard = memo(({ stat }: { stat: any }) => {
       <Card className={`${theme.card} transition-all duration-300 hover:scale-[1.02]`}>
       <CardHeader className="flex flex-row justify-between items-center pb-2 px-4 pt-4 md:px-6 md:pt-6">
         <CardTitle className={`text-[10px] uppercase font-black tracking-widest ${theme.muted}`}>{stat.title}</CardTitle>
-        <stat.icon className={`h-4 w-4 ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-600'}`} />
+        <stat.icon className={`h-4 w-4 ${themeKey === 'dark' ? 'text-primary' : 'text-primary'}`} />
       </CardHeader>
 
       <CardContent className="px-4 md:px-6 pb-4 md:pb-6">
-        <div className={`text-2xl md:text-3xl font-black ${theme.text}`}>{stat.value}</div>
+        <div className={`text-2xl md:text-3xl font-bold tabular-nums ${stat.title === "Paid" ? "creator-paid" : stat.title === "Awaiting payout" ? "creator-pending" : theme.text}`}>{stat.value}</div>
         <p className={`text-[10px] font-bold mt-1 ${theme.muted}`}>{stat.note}</p>
       </CardContent>
     </Card>
@@ -286,7 +287,7 @@ const InfluencerDashboard = () => {
                         onClick={() => navigate("/account-setup")}
                         className={`w-full sm:w-auto h-16 rounded-2xl ${themeKey === 'dark' ? 'bg-white text-purple-600' : 'bg-purple-600 text-white'} hover:opacity-90 font-black text-lg px-10 shadow-xl transition-all active:scale-95`}
                     >
-                        Setup Account <ArrowRight className="ml-2 w-5 h-5" />
+                        Set up account <ArrowRight className="ml-2 w-5 h-5" />
                     </Button>
                 </div>
             </motion.div>
@@ -322,7 +323,7 @@ const InfluencerDashboard = () => {
                         onClick={() => setShowProfileDrawer(true)}
                         className="rounded-xl font-bold px-6 shadow-lg shadow-primary/20"
                     >
-                        Fix Now
+                        Edit profile
                     </Button>
                 </div>
             </motion.div>
@@ -336,7 +337,7 @@ const InfluencerDashboard = () => {
                 className="bg-blue-600/10 border border-blue-500/30 rounded-2xl p-4 flex items-center justify-between gap-4"
               >
                   <div className="flex items-center gap-3">
-                      <Mail className="w-5 h-5 text-blue-400" />
+                      <Mail className="w-5 h-5 text-primary" />
                       <div>
                         <p className="text-sm font-bold">Add email to secure your account</p>
                         <p className="text-xs text-muted-foreground">This helps you recover your account if you change your phone number.</p>
@@ -358,102 +359,25 @@ const InfluencerDashboard = () => {
               </motion.div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-6">
-              <div>
-                <h2 className={`text-2xl md:text-3xl font-bold ${theme.text}`}>
-                  Welcome {fullName} 👋
-                </h2>
-                <p className={theme.muted}>
-                  Your personalized creator dashboard
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 md:gap-6">
-                {isLoading
-                  ? [1, 2, 3, 4].map((i) => <StatCardSkeleton key={i} />)
-                  : statsConfig.map((s) => <StatCard key={s.title} stat={s} />)}
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:gap-6">
-                <Card className={`${theme.card}`}>
-                  <CardHeader className="px-4 pt-4 md:px-6 md:pt-6">
-                    <CardTitle className={`text-xl font-black ${theme.text}`}>
-                      Quick Actions
-                    </CardTitle>
-                    <CardDescription className={`${theme.muted} font-bold text-[10px] uppercase tracking-wider`}>Move faster</CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 px-4 md:px-6 pb-6 mt-2">
-                    <Button
-                      className={`w-full text-left justify-between h-14 rounded-xl group font-bold border transition-all ${
-                        themeKey === 'dark' 
-                          ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' 
-                          : 'bg-black/5 border-black/5 hover:bg-black/10 text-gray-900'
-                      }`}
-                      variant="outline"
-                      onClick={() => navigate("/dashboard/campaigns/all")}
-                    >
-                      Browse New Campaigns
-                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#8B5CF6]" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className={`w-full text-left justify-between h-14 rounded-xl group font-bold border transition-all ${
-                        themeKey === 'dark' 
-                          ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' 
-                          : 'bg-black/5 border-black/5 hover:bg-black/10 text-gray-900'
-                      }`}
-                      onClick={() => navigate("/dashboard/campaigns/my")}
-                    >
-                      Manage Applications
-                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#8B5CF6]" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className={`w-full text-left justify-between h-14 rounded-xl group font-bold border transition-all ${
-                        themeKey === 'dark' 
-                          ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' 
-                          : 'bg-black/5 border-black/5 hover:bg-black/10 text-gray-900'
-                      }`}
-                      onClick={() => navigate("/dashboard/settings/payment")}
-                    >
-                      Payment & Bank Settings
-                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#8B5CF6]" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className={`w-full text-left justify-between h-14 rounded-xl font-bold border opacity-50 cursor-not-allowed ${
-                        themeKey === 'dark' 
-                          ? 'bg-white/5 border-white/10 text-white/50' 
-                          : 'bg-black/5 border-black/5 text-gray-400'
-                      }`}
-                      disabled
-                    >
-                      Audience Analytics
-                      <Info className="w-4 h-4" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
+          <header className="creator-intro">
+            <div className="min-w-0">
+              <p className="mb-2 text-sm font-semibold text-primary">Creator workspace</p>
+              <h1 className="break-words text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{fullName}</h1>
             </div>
-
-            <div className="space-y-6">
-              <ProfileLinkCard userId={user?.id || ""} />
-              
-              {profile?.instagram_handle && (
-                <ShareMyCard 
-                  handle={profile.instagram_handle} 
-                  fullName={fullName} 
-                  themeKey={themeKey as any} 
-                />
-              )}
-
+            <Button onClick={() => navigate("/dashboard/campaigns/all")}>Find campaigns <ArrowRight className="size-4" /></Button>
+          </header>
+          <section aria-label="Campaign and payout totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {isLoading ? [1, 2, 3, 4].map(i => <StatCardSkeleton key={i} />)
+              : statsConfig.map(stat => <StatCard key={stat.title} stat={stat} />)}
+          </section>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-4">
               <Card className={`${theme.card}`}>
                 <CardHeader className="px-4 pt-4 md:px-6 md:pt-6">
                   <CardTitle className={`text-xl font-black ${theme.text}`}>
-                    Recent Activity
+                    Campaign activity
                   </CardTitle>
-                  <CardDescription className={`${theme.muted} font-bold text-[10px] uppercase tracking-wider`}>Campaign Status</CardDescription>
+                  <CardDescription className={`${theme.muted} font-bold text-[10px] uppercase tracking-wider`}>Latest application updates</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 px-4 md:px-6 pb-6">
                   {isLoading ? (
@@ -465,7 +389,7 @@ const InfluencerDashboard = () => {
                     <>
                       {recentCampaigns.length === 0 && (
                         <p className={`text-sm italic ${theme.muted}`}>
-                          No activity yet — explore new opportunities 🚀
+                          Your applications will appear here.
                         </p>
                       )}
 
@@ -484,10 +408,10 @@ const InfluencerDashboard = () => {
                           <Badge
                             variant="outline"
                             className={`text-[10px] uppercase font-black tracking-widest px-3 py-1 rounded-full ${
-                              c.status === "Active"
-                                ? "border-purple-500/50 text-purple-600 bg-purple-500/10"
+                              c.status === "Paid" ? "creator-paid border-current" : c.status === "Active"
+                                ? "border-primary/40 text-primary bg-primary/10"
                                 : c.status === "Pending"
-                                  ? "border-yellow-500/50 text-yellow-500 bg-yellow-500/10"
+                                  ? "creator-pending border-current"
                                   : "border-gray-500/50 text-gray-500 bg-gray-500/10"
                             }`}
                           >
@@ -499,9 +423,27 @@ const InfluencerDashboard = () => {
                   )}
                 </CardContent>
               </Card>
+              <div className="flex flex-wrap gap-3">
+                <Button variant="outline" onClick={() => navigate("/dashboard/campaigns/my")}>My applications</Button>
+                <Button variant="outline" onClick={() => navigate("/dashboard/settings/payment")}>Payment settings</Button>
+              </div>
+            </div>
+            <div className="min-w-0 space-y-6">
+              <ProfileLinkCard userId={user?.id || ""} />
+
+              {profile?.instagram_handle && (
+                <ShareMyCard
+                  handle={profile.instagram_handle}
+                  fullName={fullName}
+                  themeKey={themeKey as any}
+                />
+              )}
+
+
             </div>
           </div>
         </div>
+        {user && <CreatorPhoneAccess key={user.id} userId={user.id} />}
         {directWhatsAppEnabled && <div className="mx-auto mt-6 max-w-7xl"><WhatsAppPreference /></div>}
       </main>
 

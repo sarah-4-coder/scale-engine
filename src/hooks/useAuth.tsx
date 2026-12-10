@@ -64,6 +64,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       const nextUser = nextSession?.user ?? null;
+      const previousDeviceOwner = localStorage.getItem("workspace-push-owner");
+      if (previousDeviceOwner && previousDeviceOwner !== nextUser?.id && "serviceWorker" in navigator) {
+        localStorage.removeItem("workspace-push-owner");
+        void navigator.serviceWorker.getRegistration("/").then(async registration => {
+          const sub = await registration?.pushManager.getSubscription();
+          await sub?.unsubscribe();
+        }).catch(() => {});
+      }
       setSession(nextSession);
       setUser(nextUser);
       if (!nextUser) {

@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { sendNotification } from "@/lib/notifications";
 import AdminNavbar from "@/components/adminNavbar";
 import { motion } from "framer-motion";
 import { 
@@ -95,7 +94,6 @@ const AdminCampaignAppliedInfluencers = () => {
 
     const selectedIds = Array.from(selected);
     const rejectedRows = rows.filter((r) => !selected.has(r.id));
-    const selectedRows = rows.filter((r) => selected.has(r.id));
 
     // 1️⃣ Mark selected influencers as SHORTLISTED
     const { error: acceptError } = await supabase
@@ -118,36 +116,6 @@ const AdminCampaignAppliedInfluencers = () => {
           rejectedRows.map((r) => r.id),
         );
     }
-
-    // 3️⃣ Notify SELECTED influencers
-    selectedRows.forEach((row) => {
-      sendNotification({
-        user_id: row.influencer_profiles.user_id,
-        role: "influencer",
-        type: "shortlisted",
-        title: "You’ve been shortlisted 🎉",
-        message:
-          "The brand has shortlisted you for this campaign. You can now negotiate the payout.",
-        metadata: {
-          campaign_id: campaignId,
-        },
-      }).catch(console.error);
-    });
-
-    // 4️⃣ Notify REJECTED influencers
-    rejectedRows.forEach((row) => {
-      sendNotification({
-        user_id: row.influencer_profiles.user_id,
-        role: "influencer",
-        type: "application_rejected",
-        title: "Application not selected",
-        message:
-          "Thank you for applying. The brand has moved forward with other influencers for this campaign.",
-        metadata: {
-          campaign_id: campaignId,
-        },
-      }).catch(console.error);
-    });
 
     toast.success("Brand selection completed");
     setSelected(new Set());

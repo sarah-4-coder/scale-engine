@@ -47,7 +47,7 @@ const AdminNavbar = () => {
   };
 
   return (
-    <header className="border-b border-border/50 bg-card/50 backdrop-blur-xl sticky top-0 z-50 w-full">
+    <header className="admin-topbar border-b border-border/50 bg-card/50 backdrop-blur-xl sticky top-0 z-50 w-full">
       <div className="px-4 md:px-10 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
@@ -59,9 +59,9 @@ const AdminNavbar = () => {
           </div>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="admin-desktop-links hidden md:flex items-center gap-4">
             <Link
-              to={"/dashboard"}
+              to={role === "admin" ? "/admin" : "/dashboard"}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               Dashboard
@@ -90,6 +90,8 @@ const AdminNavbar = () => {
           <div className="md:hidden flex items-center gap-2">
             <NotificationBell workspace />
             <button
+              aria-label={isMenuOpen ? "Close navigation" : "Open navigation"}
+              aria-expanded={isMenuOpen}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="p-2 hover:bg-accent rounded-lg transition-colors"
             >
@@ -102,7 +104,7 @@ const AdminNavbar = () => {
         {isMenuOpen && (
           <div className="md:hidden mt-4 pb-4 space-y-3 border-t border-border/50 pt-4">
             <Link
-              to={"/dashboard"}
+              to={role === "admin" ? "/admin" : "/dashboard"}
               className="block text-sm text-muted-foreground hover:text-foreground transition-colors px-2 py-2"
               onClick={() => setIsMenuOpen(false)}
             >
@@ -110,6 +112,9 @@ const AdminNavbar = () => {
             </Link>
             {role === "admin" && <Link to="/admin/sourcing" className="block px-2 py-2 text-sm text-muted-foreground hover:text-foreground"
               onClick={() => setIsMenuOpen(false)}>Sourcing requests</Link>}
+            {role === "admin" && [["Campaigns", "/admin/campaigns"], ["Creators", "/admin/influencers"], ["Brands", "/admin/brands"], ["Negotiations", "/admin/negotiations"], ["Financial Hub", "/admin/financials"]].map(([label, path]) => (
+              <Link key={path} to={path} onClick={() => setIsMenuOpen(false)} className="block px-2 py-2 text-sm text-muted-foreground hover:text-foreground">{label}</Link>
+            ))}
             <div className="flex items-center gap-2 text-sm text-muted-foreground px-2 py-2">
               <User size={16} />
               <span className="truncate">{user?.email}</span>

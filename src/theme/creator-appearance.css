@@ -1,0 +1,32 @@
+body[data-creator-appearance="dark"] {
+  color-scheme: dark;
+  --background: 240 5% 4%; --card: 240 5% 9%; --popover: 240 5% 12%;
+  --foreground: 0 0% 100%; --muted: 240 4% 15%; --muted-foreground: 240 5% 70%;
+  --primary: 217 91% 60%; --primary-foreground: 222 47% 9%; --border: 240 4% 23%;
+  --creator-paid: #85ddb1; --creator-pending: #f3c47a;
+}
+body[data-creator-appearance="light"] {
+  color-scheme: light;
+  --background: 0 0% 100%; --card: 0 0% 100%; --popover: 0 0% 100%;
+  --foreground: 222 47% 11%; --muted: 210 40% 96%; --muted-foreground: 215 16% 42%;
+  --primary: 221 83% 53%; --primary-foreground: 0 0% 100%; --border: 214 32% 87%;
+  --creator-paid: #176448; --creator-pending: #825005;
+}
+body[data-creator-appearance] {
+  --card-foreground: var(--foreground); --popover-foreground: var(--foreground);
+  --accent: var(--muted); --accent-foreground: var(--foreground); --secondary: var(--muted);
+  --secondary-foreground: var(--foreground); --ring: var(--primary); --input: var(--border);
+}
+[data-creator-appearance] .influencer-portal { color: hsl(var(--foreground)); }
+[data-creator-appearance] .creator-intro {
+  background: linear-gradient(115deg,hsl(var(--primary)/.15),transparent 80%),hsl(var(--card));
+  border: 1px solid hsl(var(--border)); border-radius: 1.35rem;
+  padding: clamp(1.2rem,3vw,2.2rem); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;
+}
+[data-creator-appearance] .creator-paid { color:var(--creator-paid); }
+[data-creator-appearance] .creator-pending { color:var(--creator-pending); }
+[data-creator-appearance] [data-studio-backdrop] {
+  background: radial-gradient(ellipse at 85% 0%,hsl(var(--primary)/.08),transparent 55%),hsl(var(--background));
+}
+[data-creator-appearance] [data-studio-backdrop] > div { display:none; }
+[data-creator-appearance] .bg-primary.text-white { color:hsl(var(--primary-foreground)); }

@@ -445,7 +445,7 @@ const CampaignDetail = () => {
     > = {
       applied: {
         label: "Applied",
-        color: "text-blue-600",
+        color: "text-primary",
         icon: Clock,
         bg: "bg-blue-500/10",
         description: "Your application is under review",
@@ -480,14 +480,14 @@ const CampaignDetail = () => {
       },
       accepted: {
         label: "Accepted",
-        color: "text-blue-600",
+        color: "text-primary",
         icon: CheckCircle2,
         bg: "bg-blue-500/10",
         description: "Campaign accepted! Time to create content",
       },
       content_posted: {
         label: "Content Submitted",
-        color: "text-blue-600",
+        color: "text-primary",
         icon: CheckCircle2,
         bg: "bg-blue-500/10",
         description: "Your content is under review",
@@ -599,13 +599,13 @@ const CampaignDetail = () => {
                   <div className={`mt-4 p-5 rounded-2xl ${themeKey === 'light' ? 'bg-blue-50/50 border-blue-200/60' : 'bg-white/5 border-white/10'} space-y-4 backdrop-blur-sm`}>
                     <div className="flex items-center justify-between">
                       <div className="flex flex-col">
-                        <span className={`text-[10px] font-bold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-blue-600/70' : 'text-muted-foreground opacity-50'} mb-1`}>Partnering Brand</span>
+                        <span className={`text-[10px] font-bold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-primary/70' : 'text-muted-foreground opacity-50'} mb-1`}>Partnering Brand</span>
                         <h4 className={`text-lg font-bold tracking-tight ${themeKey === 'light' ? 'text-slate-900' : 'text-white'} flex items-center gap-2`}>
                           {campaign.brand_profiles.company_name}
                           {campaign.brand_profiles.is_verified ? (
                             <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.2)]' : 'bg-blue-500/10 border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.2)]'}`}>
-                             <CheckCircle2 className={`h-3 w-3 ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-600'}`} />
-                              <span className={`text-[9px] font-bold ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-600'} uppercase tracking-wider`}>Verified Identity</span>
+                             <CheckCircle2 className={`h-3 w-3 ${themeKey === 'light' ? 'text-primary' : 'text-primary'}`} />
+                              <span className={`text-[9px] font-bold ${themeKey === 'light' ? 'text-primary' : 'text-primary'} uppercase tracking-wider`}>Verified Identity</span>
                             </div>
                           ) : (
                             <div className={`w-1.5 h-1.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/50' : 'bg-blue-500/50'}`} />
@@ -639,7 +639,7 @@ const CampaignDetail = () => {
                           href={campaign.brand_profiles.company_website.startsWith('http') ? campaign.brand_profiles.company_website : `https://${campaign.brand_profiles.company_website}`} 
                           target="_blank" 
                           rel="noreferrer"
-                          className={`flex items-center gap-2 text-xs font-bold ${themeKey === 'light' ? 'text-blue-600' : theme.accent} hover:underline transition-all group`}
+                          className={`flex items-center gap-2 text-xs font-bold ${themeKey === 'light' ? 'text-primary' : theme.accent} hover:underline transition-all group`}
                         >
                           <Globe className="h-3.5 w-3.5 group-hover:scale-110 transition-transform" />
                           Official Website
@@ -678,13 +678,13 @@ const CampaignDetail = () => {
                 
                 {!paymentCompleted && !awaitingDistribution && (campaign.execution_model === 'agency' ? (
                   <div className="px-3 py-2 md:px-4 md:py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-2 shadow-[0_0_15px_rgba(59,130,246,0.1)]">
-                    <Clock className="h-3 w-3 text-blue-600" />
-                    <span className="text-xs font-bold text-blue-600 uppercase tracking-tighter italic">External/Agency Managed</span>
+                    <Clock className="h-3 w-3 text-primary" />
+                    <span className="text-xs font-bold text-primary uppercase tracking-tighter italic">External/Agency Managed</span>
                   </div>
                 ) : (
                   <div className="px-3 py-2 md:px-4 md:py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-2">
-                    <CheckCircle2 className="h-3 w-3 text-blue-600" />
-                    <span className="text-xs font-bold text-blue-600 uppercase tracking-tighter italic">{application.funding_status === "funded" ? "Funding recorded" : application.funding_status === "settled" ? "Payout recorded" : "Funding pending"}</span>
+                    <CheckCircle2 className="h-3 w-3 text-primary" />
+                    <span className="text-xs font-bold text-primary uppercase tracking-tighter italic">{application.funding_status === "funded" ? "Funding recorded" : application.funding_status === "settled" ? "Payout recorded" : "Funding pending"}</span>
                   </div>
                 ))}
               </div>
@@ -730,7 +730,7 @@ const CampaignDetail = () => {
               
               <div className="flex items-center gap-3 md:gap-2">
                 <div className={`p-2 rounded-lg bg-primary/10 border border-primary/20`}>
-                   {paymentCompleted ? <CheckCircle2 className="h-4 w-4 text-blue-600" /> : <Clock className={`h-4 w-4 ${theme.accent}`} />}
+                   {paymentCompleted ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Clock className={`h-4 w-4 ${theme.accent}`} />}
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] md:text-xs opacity-60">Payment Status</p>
@@ -770,22 +770,22 @@ const CampaignDetail = () => {
                 ? {
                     card: "bg-blue-50/50 border-blue-200/60 shadow-blue-900/5",
                     iconContainer: "bg-blue-100 border-blue-200",
-                    iconColor: "text-blue-600",
+                    iconColor: "text-primary",
                     hover: "hover:bg-blue-100/50",
-                    badge: "bg-blue-500/10 border-blue-500/20 text-blue-600",
+                    badge: "bg-blue-500/10 border-blue-500/20 text-primary",
                     statusBg: "bg-blue-600/10 border-blue-600/20 shadow-[0_0_20px_rgba(37,99,235,0.1)]",
                     statusIcon: "bg-blue-600/20",
-                    statusColor: "text-blue-600"
+                    statusColor: "text-primary"
                   }
                 : {
                     card: "bg-blue-500/10 border-blue-500/20 shadow-blue-900/10",
                     iconContainer: "bg-blue-500/20 border-blue-500/30",
-                    iconColor: "text-blue-400",
+                    iconColor: "text-primary",
                     hover: "hover:bg-blue-500/20",
-                    badge: "bg-blue-500/10 border-blue-500/20 text-blue-400",
+                    badge: "bg-blue-500/10 border-blue-500/20 text-primary",
                     statusBg: "bg-blue-500/10 border-blue-500/20",
                     statusIcon: "bg-blue-500/20",
-                    statusColor: "text-blue-400"
+                    statusColor: "text-primary"
                   };
               
               return (
@@ -800,7 +800,7 @@ const CampaignDetail = () => {
                       </div>
                       <div>
                         <h3 className={`text-sm md:text-base font-extrabold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-blue-50'}`}>Partnership Agreement</h3>
-                        <p className={`text-[9px] md:text-xs font-medium ${themeKey === 'light' ? 'text-blue-700/70' : 'text-blue-400/60'}`}>
+                        <p className={`text-[9px] md:text-xs font-medium ${themeKey === 'light' ? 'text-blue-700/70' : 'text-primary/60'}`}>
                           {contract?.status === 'signed' 
                             ? `Digitally Signed on ${new Date(contract.signed_at).toLocaleDateString()}` 
                             : "Requires secure digital signature"}
@@ -910,8 +910,8 @@ const CampaignDetail = () => {
                                 })}
                                 className={`mt-2 h-7 text-[10px] gap-1.5 px-2 border ${
                                   themeKey === 'light' 
-                                    ? 'text-blue-600 hover:text-blue-700 hover:bg-blue-600/10 border-blue-600/20' 
-                                    : 'text-blue-400 hover:text-blue-300 hover:bg-blue-600/10 border-blue-500/20'
+                                    ? 'text-primary hover:text-blue-700 hover:bg-blue-600/10 border-blue-600/20'
+                                    : 'text-primary hover:text-blue-300 hover:bg-blue-600/10 border-blue-500/20'
                                 }`}
                               >
                                 <Download className="h-3 w-3" /> Download Invoice
@@ -922,7 +922,7 @@ const CampaignDetail = () => {
                         
                         {application.funding_status !== 'settled' && (
                           <div className={`flex flex-col md:items-end p-2 md:p-0 border-l md:border-0 ${themeKey === 'light' ? 'border-blue-200' : 'border-white/10'}`}>
-                            <span className={`text-[9px] font-extrabold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-blue-600/50' : 'text-blue-400/50'}`}>Platform Status</span>
+                            <span className={`text-[9px] font-extrabold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-primary/50' : 'text-primary/50'}`}>Platform Status</span>
                             <span className={`text-xs font-black ${agreementStyles.statusColor}`}>
                               {application.funding_status === 'funded' ? 'Verified & Queued' : 'Verification Pending'}
                             </span>
@@ -947,7 +947,7 @@ const CampaignDetail = () => {
                       </div>
                       <div className={`mt-4 p-3 rounded-lg ${themeKey === 'light' ? 'bg-blue-100/50 border-blue-200' : 'bg-black/20 border-white/5'} border`}>
                         <p className={`text-[10px] leading-relaxed font-medium ${themeKey === 'light' ? 'text-blue-900/70' : 'text-white/50'}`}>
-                          <span className={`font-bold uppercase tracking-tighter mr-1 ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-400/80'}`}>Financial Note:</span> 
+                          <span className={`font-bold uppercase tracking-tighter mr-1 ${themeKey === 'light' ? 'text-primary' : 'text-primary/80'}`}>Financial Note:</span>
                           {campaign?.is_platform_secured 
                             ? "Check the payment status above for the latest update."
                             : "This is an external settlement campaign. DotFluence facilitates the execution, but payout is handled by the Agency/Brand."}
@@ -976,9 +976,9 @@ const CampaignDetail = () => {
                       className={`p-3 md:p-4 rounded-lg bg-blue-500/10 border border-blue-500/30`}
                     >
                       <div className="flex items-start gap-2 md:gap-3 mb-2 md:mb-3">
-                        <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                        <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-primary flex-shrink-0 mt-0.5" />
                         <div>
-                          <h3 className="text-blue-600 font-semibold text-sm md:text-base mb-1 md:mb-2">
+                          <h3 className="text-primary font-semibold text-sm md:text-base mb-1 md:mb-2">
                             🎉 Congratulations! You've Been Shortlisted
                           </h3>
                           <p className={`text-xs md:text-sm ${theme.text}`}>
@@ -1495,7 +1495,7 @@ const CampaignDetail = () => {
                     {application.status === 'paid' ? (
                       <div className="flex flex-col items-center">
                         <div className="p-4 rounded-full bg-blue-500/10 mb-4">
-                          <DollarSign className={`h-12 w-12 md:h-16 md:w-16 text-blue-600`} />
+                          <DollarSign className={`h-12 w-12 md:h-16 md:w-16 text-primary`} />
                         </div>
                         <p className={`text-base md:text-lg font-black ${theme.text} mb-1 md:mb-2 uppercase tracking-tight`}>
                           Payment Received! 💰

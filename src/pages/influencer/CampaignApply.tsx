@@ -379,7 +379,7 @@ const CampaignApply = () => {
                 >
                   <div className="space-y-8">
                      <div className="text-center md:text-left space-y-1">
-                        <h3 className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-600'} tracking-[0.2em]`}>Pricing Preference</h3>
+                        <h3 className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-primary' : 'text-primary'} tracking-[0.2em]`}>Pricing Preference</h3>
                         <h2 className={`text-3xl font-black ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'} tracking-tight leading-none`}>{campaign?.name}</h2>
                      </div>
 
@@ -431,7 +431,7 @@ const CampaignApply = () => {
                                    <motion.p 
                                      initial={{ opacity: 0, height: 0 }}
                                      animate={{ opacity: 1, height: 'auto' }}
-                                     className={`text-[10px] ${themeKey === 'light' ? 'text-blue-600 bg-blue-500/10 border-blue-500/20' : 'text-blue-500 bg-blue-500/10 border-blue-500/20'} font-black mt-3 p-3 rounded-xl border uppercase tracking-widest`}
+                                     className={`text-[10px] ${themeKey === 'light' ? 'text-primary bg-blue-500/10 border-blue-500/20' : 'text-blue-500 bg-blue-500/10 border-blue-500/20'} font-black mt-3 p-3 rounded-xl border uppercase tracking-widest`}
                                    >
                                      Negotiation enabled in dashboard upon shortlisting.
                                    </motion.p>
@@ -447,7 +447,7 @@ const CampaignApply = () => {
                        type="submit"
                        disabled={submitting}
                        className={`w-full h-16 rounded-[1.25rem] font-black text-xl transition-all flex items-center justify-center gap-3 ${
-                         themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-2xl shadow-blue-500/20'
+                         themeKey === 'dark' ? 'bg-white text-primary' : 'bg-blue-600 text-white shadow-2xl shadow-blue-500/20'
                        }`}
                      >
                       {submitting ? <Loader2 className="w-6 h-6 animate-spin" /> : (
@@ -473,7 +473,7 @@ const CampaignApply = () => {
 
          <div className="flex flex-col items-center gap-6 py-12">
             <div className={`flex items-center gap-2 px-4 py-2 ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'} rounded-full shadow-inner`}>
-               <ShieldCheck className={`w-4 h-4 ${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-600'}`} />
+               <ShieldCheck className={`w-4 h-4 ${themeKey === 'dark' ? 'text-primary' : 'text-primary'}`} />
                <p className={`text-[10px] font-black ${theme.muted} uppercase tracking-[0.2em]`}>Verified Studio Partner</p>
             </div>
             <p className={`text-[9px] font-black ${themeKey === 'dark' ? 'text-white/10' : 'text-slate-300'} uppercase tracking-[0.5em]`}>© DotFluence Studio • MMXXIV</p>

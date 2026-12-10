@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { sendNotification } from "@/lib/notifications";
 import { useNavigate } from "react-router-dom";
 import { normalizeLabel } from "@/utils/normalize";
 import { useRef } from "react";
@@ -27,6 +26,8 @@ const DEFAULT_CITIES = [
 
 const CreateCampaign = () => {
   const navigate = useNavigate();
+  const [workspaces,setWorkspaces] = useState<{id:string; company_name:string}[]>([]);
+  const [workspace,setWorkspace] = useState("");
 
   /* -----------------------
      CORE FIELDS
@@ -62,6 +63,10 @@ const CreateCampaign = () => {
 
   useEffect(() => {
     fetchNiches();
+    void supabase.from("brand_profiles").select("id,company_name").order("company_name").then(({data,error}) => {
+      if (error) toast.error("Could not load campaign workspaces");
+      else setWorkspaces(data ?? []);
+    });
   }, []);
 
   const addNewNiche = async () => {
@@ -88,7 +93,7 @@ const CreateCampaign = () => {
   };
 
   const createCampaign = async () => {
-    if (!name || !description || !timeline || selectedNiches.length === 0) {
+    if (!workspace || !name || !description || !timeline || selectedNiches.length === 0) {
       toast.error("Please fill required fields");
       return;
     }
@@ -114,7 +119,7 @@ const CreateCampaign = () => {
         name,
         description,
         timeline,
-        base_payout: basePayout ? Number(basePayout) : null,
+        base_payout: basePayout ? Number(basePayout) : 0,
         deliverables,
         niches: selectedNiches,
         eligibility,
@@ -122,6 +127,8 @@ const CreateCampaign = () => {
           deliverables,
         },
         admin_user_id: user.id,
+        brand_id: workspace,
+        status: "active",
       })
       .select()
       .single() as { data: { id: string } | null; error: any };
@@ -130,57 +137,6 @@ const CreateCampaign = () => {
       toast.error("Failed to create campaign");
       return;
     }
-
-    /* -----------------------
-       NOTIFY ONLY ELIGIBLE INFLUENCERS
-    ----------------------- */
-    const { data: influencers, error: influencersError } = await supabase
-      .from("influencer_profiles")
-      .select("user_id, followers_count,city, niches");
-
-    if (influencersError) {
-      toast.error(`Failed to fetch influencers: ${influencersError.message}`);
-      return;
-    }
-
-    if (!Array.isArray(influencers)) {
-      toast.error("Influencer data is not an array");
-      return;
-    }
-
-    const eligibleInfluencers = influencers.filter((inf: any) => {
-      if (
-        eligibility.min_followers &&
-        inf.followers_count < eligibility.min_followers
-      )
-        return false;
-
-      if (
-        eligibility.allowed_cities?.length &&
-        !eligibility.allowed_cities.includes(inf.city)
-      )
-        return false;
-
-      if (
-        eligibility.allowed_niches?.length &&
-        !inf.niches?.some((n: string) => eligibility.allowed_niches.includes(n))
-      )
-        return false;
-
-      return true;
-    });
-
-    eligibleInfluencers.forEach((inf) => {
-      sendNotification({
-        //@ts-ignore
-        user_id: inf.user_id,
-        role: "influencer",
-        type: "campaign_created",
-        title: "New campaign available",
-        message: `You are eligible for the campaign "${name}"`,
-        metadata: { campaign_id: campaignData.id },
-      }).catch(console.error);
-    });
 
     toast.success("Campaign created");
     navigate("/admin");
@@ -192,6 +148,7 @@ const CreateCampaign = () => {
       <div className="max-w-3xl mx-auto p-6 space-y-6">
         <h1 className="text-2xl font-bold">Create Campaign</h1>
 
+        <label className="block space-y-2">Campaign workspace<select className="block w-full rounded-md border bg-background p-2" value={workspace} onChange={e=>setWorkspace(e.target.value)} required><option value="">Select a brand or agency client</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.company_name}</option>)}</select></label>
         <Input
           placeholder="Campaign name *"
           value={name}

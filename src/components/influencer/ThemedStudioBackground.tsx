@@ -22,7 +22,7 @@ const ThemedStudioBackground = memo(({ themeKey }: { themeKey: ThemeKey }) => {
 
   switch (themeKey) {    case "dark":
       return (
-        <div className="absolute inset-0 overflow-hidden pointer-events-none bg-[#0A0A0B]">
+        <div data-studio-backdrop="" className="absolute inset-0 overflow-hidden pointer-events-none bg-[#0A0A0B]">
           {/* Static Studio Grid */}
           <div 
             className="absolute inset-0 opacity-[0.015]"
@@ -67,7 +67,7 @@ const ThemedStudioBackground = memo(({ themeKey }: { themeKey: ThemeKey }) => {
 
     case "light":
       return (
-        <div className="absolute inset-0 overflow-hidden pointer-events-none bg-[#FFFFFF]">
+        <div data-studio-backdrop="" className="absolute inset-0 overflow-hidden pointer-events-none bg-[#FFFFFF]">
           {/* Subtle Studio Grid */}
           <div 
             className="absolute inset-0 opacity-[0.03]"

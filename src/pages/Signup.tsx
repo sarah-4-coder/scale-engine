@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Eye, EyeOff, UserPlus, Phone, Mail, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import AuthBackground from "@/components/auth/AuthBackground";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import "@/styles/auth-pages.css";
 
@@ -103,7 +102,6 @@ const Signup = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
-      <AuthBackground />
 
       <motion.div
         initial={{ opacity: 0, y: 30 }}
@@ -145,7 +143,7 @@ const Signup = () => {
             />
           </div>
           <div className="space-y-1.5 md:space-y-2">
-            <Label htmlFor="password text-white/80">Password</Label>
+            <Label htmlFor="password" className="text-white/80">Password</Label>
             <div className="relative">
               <Input
                 id="password"

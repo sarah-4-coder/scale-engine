@@ -457,15 +457,15 @@ const BrandCampaignDetails = () => {
   return (
     <div className="min-h-screen bg-background">
       <BrandNavbar />
-      <main className="container mx-auto px-4 py-8">
+      <main className="workspace-page">
         <div className="space-y-6">
 
           {/* ── Header ── */}
-          <div className="flex items-center gap-4 mb-4">
+          <div className="workspace-panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
             <Button variant="ghost" onClick={() => navigate("/company/campaigns")}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Back to Campaigns
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="border-primary/20 hover:bg-primary/5 text-primary font-bold" onClick={copyMagicLink}>
                 <Share2 className="h-4 w-4 mr-2" /> Copy Magic Link
               </Button>

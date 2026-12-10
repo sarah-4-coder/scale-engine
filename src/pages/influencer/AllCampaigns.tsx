@@ -503,8 +503,8 @@ const AllCampaigns = () => {
                                 </p>
                                 {campaign.brand_profiles.is_verified && (
                                   <div className={`flex items-center gap-0.5 px-2 py-0.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20' : 'bg-blue-500/10 border-blue-500/20'}`}>
-                                    <CheckCircle2 className={`h-2.5 w-2.5 ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-500'}`} />
-                                    <span className={`text-[9px] font-bold ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-500'} uppercase tracking-tighter`}>Verified</span>
+                                    <CheckCircle2 className={`h-2.5 w-2.5 ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'}`} />
+                                    <span className={`text-[9px] font-bold ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'} uppercase tracking-tighter`}>Verified</span>
                                   </div>
                                 )}
                               </div>
@@ -536,14 +536,14 @@ const AllCampaigns = () => {
                             {campaign.niches?.slice(0, 3).map((niche) => (
                               <span
                                 key={niche}
-                                className={`px-2.5 py-1 rounded-lg ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100/50 text-blue-600'} border text-[10px] font-bold uppercase tracking-wider`}
+                                className={`px-2.5 py-1 rounded-lg ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-primary' : 'bg-blue-50 border-blue-100/50 text-primary'} border text-[10px] font-bold uppercase tracking-wider`}
                               >
                                 {niche}
                               </span>
                             ))}
                             {(campaign.niches?.length ?? 0) > 3 && (
                               <span
-                                className={`px-2.5 py-1 rounded-lg ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100/50 text-blue-600'} border text-[10px] font-bold uppercase tracking-wider`}
+                                className={`px-2.5 py-1 rounded-lg ${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-primary' : 'bg-blue-50 border-blue-100/50 text-primary'} border text-[10px] font-bold uppercase tracking-wider`}
                               >
                                 +{campaign.niches.length - 3}
                               </span>
@@ -746,7 +746,7 @@ const AllCampaigns = () => {
             <div className={`p-4 rounded-lg ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200 shadow-sm'} border space-y-2`}>
               <div className="flex justify-between items-center">
                 <p className={`text-sm ${theme.muted}`}>Base Payout</p>
-                <div className={`px-2 py-0.5 rounded ${themeKey === 'light' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' : 'bg-blue-500/10 text-blue-600 border-blue-500/20'} text-[10px] font-bold uppercase tracking-wider border`}>
+                <div className={`px-2 py-0.5 rounded ${themeKey === 'light' ? 'bg-blue-500/10 text-primary border-blue-500/20' : 'bg-blue-500/10 text-primary border-blue-500/20'} text-[10px] font-bold uppercase tracking-wider border`}>
                   Standard Rate
                 </div>
               </div>

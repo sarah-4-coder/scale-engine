@@ -132,7 +132,7 @@ export function CampaignPublishingPlans({ workspace, access, monthlyActive, canP
       )}
       {(!access.pending_plan || testMode) && (showOffers || !canPublish) && (
         <>
-          <div className={showOffers ? "grid gap-4 md:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
+          <div className={showOffers ? "grid gap-px overflow-hidden rounded-2xl border bg-border lg:grid-cols-3 [&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none" : "grid gap-4 sm:grid-cols-2"}>
             {showOffers && (
               <div className="flex flex-col gap-3 rounded-3xl border bg-card p-5 sm:p-6">
                 <span className="w-fit rounded-xl bg-muted p-2.5"><CheckCircle2 className="size-5" /></span>

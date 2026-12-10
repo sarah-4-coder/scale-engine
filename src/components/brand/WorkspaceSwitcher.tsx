@@ -25,15 +25,15 @@ export const WorkspaceSwitcher = () => {
   };
 
   return (
-    <div className="px-3 mb-6">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            className="w-full justify-between gap-2 bg-background border-white/10 hover:bg-white/5 group transition-colors"
+            aria-label={`Switch workspace. Current workspace: ${activeBrand?.company_name ?? "None"}`}
+            className="group h-9 w-full min-w-0 justify-between gap-1.5 border-white/10 bg-background px-2 transition-colors hover:bg-white/5 sm:gap-2 sm:px-3"
           >
             <div className="flex items-center gap-2 truncate">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/20 bg-gradient-to-br from-primary/20 to-purple-500/20 text-[10px] font-medium text-white group-hover:scale-110 transition-transform">
+              <div className="grid size-6 shrink-0 place-items-center rounded-md border border-white/20 bg-gradient-to-br from-primary/20 to-purple-500/20 text-white transition-transform group-hover:scale-110">
                 {activeBrand?.logo_url ? (
                   <img src={activeBrand.logo_url} alt="" className="h-full w-full object-cover rounded-md" />
                 ) : (
@@ -48,13 +48,13 @@ export const WorkspaceSwitcher = () => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-[200px] bg-slate-900 border-white/10 text-white shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+          className="w-56 border-white/10 bg-slate-900 text-white shadow-2xl"
           align="start"
           sideOffset={8}
         >
-          <DropdownMenuLabel className="text-xs font-semibold text-slate-400 px-2 py-1.5 flex items-center gap-2">
+          <DropdownMenuLabel className="flex items-center gap-2 px-2 py-1.5 text-xs font-semibold text-slate-400">
             <LayoutDashboard size={12} />
-            Your Client Workspaces
+            Workspaces
           </DropdownMenuLabel>
           <DropdownMenuSeparator className="bg-white/5" />
           <div className="max-h-[300px] overflow-y-auto py-1 custom-scrollbar">
@@ -65,7 +65,7 @@ export const WorkspaceSwitcher = () => {
                 className={cn(
                   "flex items-center gap-2 px-2 py-2 cursor-pointer transition-colors",
                   activeBrandId === brand.id 
-                    ? "bg-primary/20 text-primary-foreground focus:bg-primary/30" 
+                    ? "bg-primary/20 text-primary-foreground focus:bg-primary/30"
                     : "hover:bg-white/5 focus:bg-white/5"
                 )}
               >
@@ -78,7 +78,7 @@ export const WorkspaceSwitcher = () => {
                 </div>
                 <div className="flex flex-col truncate">
                   <span className="truncate text-sm font-medium">{brand.company_name}</span>
-                  <span className="truncate text-[10px] text-slate-500 italic">
+                  <span className="truncate text-[10px] italic text-slate-500">
                     {brand.industry || "General"}
                   </span>
                 </div>
@@ -92,16 +92,15 @@ export const WorkspaceSwitcher = () => {
             <>
               <DropdownMenuSeparator className="bg-white/5" />
               <DropdownMenuItem 
-                className="flex items-center gap-2 px-2 py-2 cursor-pointer hover:bg-white/10 transition-colors italic text-slate-400 text-xs"
+                className="flex cursor-pointer items-center gap-2 px-2 py-2 text-xs italic text-slate-400 transition-colors hover:bg-white/10"
                 onClick={handleAddNewBrand}
               >
                 <Plus size={12} />
-                Add New Brand
+                Add client workspace
               </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
   );
 };

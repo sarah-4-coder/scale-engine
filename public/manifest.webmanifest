@@ -1,18 +1,10 @@
 {
-  "name": "DotFluence",
-  "short_name": "DotFluence",
-  "description": "Scale-first influencer marketing agency",
-  "start_url": "https://dotfluence.in/",
-  "scope": "https://dotfluence.in/",
-  "display": "standalone",
-  "theme_color": "#6d28d9",
-  "background_color": "#ffffff",
+  "id": "/dashboard", "start_url": "/dashboard", "scope": "/", "display": "standalone",
+  "name": "Dotfluence Creator", "short_name": "Dotfluence",
+  "description": "Your creator campaigns and updates",
+  "theme_color": "#090f1c", "background_color": "#090f1c",
   "icons": [
-    {
-      "src": "https://dotfluence.in/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    {"src": "/creator-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/creator-512.png", "sizes": "512x512", "type": "image/png"}
   ]
 }

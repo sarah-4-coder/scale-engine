@@ -119,13 +119,13 @@ const MyCampaigns = () => {
     > = {
       applied: {
         label: "Applied",
-        color: isLight ? "text-blue-600" : "text-blue-400",
+        color: isLight ? "text-primary" : "text-primary",
         icon: Clock,
         bg: isLight ? "bg-blue-500/10" : "bg-blue-500/20",
       },
       shortlisted: {
         label: "Shortlisted",
-        color: isLight ? "text-blue-600" : "text-blue-600",
+        color: isLight ? "text-primary" : "text-primary",
         icon: CheckCircle2,
         bg: isLight ? "bg-blue-500/10" : "bg-blue-500/10",
       },
@@ -143,7 +143,7 @@ const MyCampaigns = () => {
       },
       accepted: {
         label: "Accepted",
-        color: isLight ? "text-blue-600" : "text-blue-600",
+        color: isLight ? "text-primary" : "text-primary",
         icon: CheckCircle2,
         bg: isLight ? "bg-blue-500/10" : "bg-blue-500/10",
       },
@@ -161,7 +161,7 @@ const MyCampaigns = () => {
       },
       content_posted: {
         label: "Content Submitted",
-        color: isLight ? "text-blue-600" : "text-blue-600",
+        color: isLight ? "text-primary" : "text-primary",
         icon: CheckCircle2,
         bg: isLight ? "bg-blue-500/10" : "bg-blue-500/10",
       },
@@ -296,8 +296,8 @@ const MyCampaigns = () => {
                               </p>
                               {campaign.brand_profiles.is_verified && (
                                 <div className={`flex items-center gap-0.5 px-2 py-0.5 rounded-full border ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20' : 'bg-blue-500/10 border-blue-500/20'}`}>
-                                  <CheckCircle2 className={`h-2.5 w-2.5 ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-500'}`} />
-                                  <span className={`text-[8px] font-black tracking-tighter uppercase ${themeKey === 'light' ? 'text-blue-600' : 'text-blue-500'}`}>Verified</span>
+                                  <CheckCircle2 className={`h-2.5 w-2.5 ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'}`} />
+                                  <span className={`text-[8px] font-black tracking-tighter uppercase ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'}`}>Verified</span>
                                 </div>
                               )}
                             </div>

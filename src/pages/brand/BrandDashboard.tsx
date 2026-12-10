@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import {
-  Activity, ArrowLeft, ArrowRight, Briefcase, Building2, Check, CircleAlert,
-  Clock3, FileSpreadsheet, Plus, Search, Users, Wallet,
+  Activity, ArrowLeft, ArrowRight, Briefcase, Check, CircleAlert,
+  Clock3, FileSpreadsheet, Plus, Search, Ticket, Users, Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import BrandNavbar from "@/components/BrandNavbar";
+import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,10 +41,10 @@ export default function BrandDashboard() {
     },
   });
   const stats = [
-    { title: "Total campaigns", value: summary.data?.campaignCount, Icon: Briefcase, detail: "All campaigns in this workspace" },
     { title: "Active campaigns", value: summary.data?.activeCampaigns, Icon: Activity, detail: "Currently running" },
     { title: "Applications", value: summary.data?.totalApplicants, Icon: Users, detail: "Across all campaigns" },
     { title: "Accepted creators", value: summary.data?.acceptedInfluencers, Icon: Check, detail: "Accepted across campaigns" },
+    { title: "Total campaigns", value: summary.data?.campaignCount, Icon: Briefcase, detail: "All campaigns in this workspace" },
   ];
   const actions = [
     { title: "Influencer Discovery", detail: "Browse creators and unlock opted-in contacts", href: "/company/influencers", Icon: Users },
@@ -57,23 +58,25 @@ export default function BrandDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <BrandNavbar />
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-7 sm:py-9">
-        {role === "agency" && <Link to="/agency/dashboard"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Agency dashboard
-        </Link>}
-        <header className="flex flex-wrap items-end justify-between gap-5 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-8">
-          <div className="flex min-w-0 items-start gap-4">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary sm:size-14">
-              <Building2 className="size-6" aria-hidden="true" />
+      <main className="workspace-page space-y-6">
+        <WorkspacePageHeader
+          context={role === "agency" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/agency/dashboard" className="inline-flex items-center gap-1.5 hover:text-foreground">
+                <ArrowLeft className="size-4" aria-hidden="true" /> Agency dashboard
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span>Client workspace</span>
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-muted-foreground">{role === "agency" ? "Client workspace" : "Brand workspace"}</p>
-              <h1 className="mt-1 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{brand?.company_name || "Workspace dashboard"}</h1>
-            </div>
-          </div>
-          {enabled && <Button asChild><Link to={newCampaignPath}><Plus className="mr-2 size-4" /> New campaign</Link></Button>}
-        </header>
+          ) : "Brand workspace"}
+          title={brand?.company_name || "Workspace dashboard"}
+          actions={(enabled || (role === "brand" && brand)) ? <>
+            {enabled && <Button asChild><Link to={newCampaignPath}><Plus className="mr-2 size-4" /> Create campaign</Link></Button>}
+            {role === "brand" && <Button variant="outline" asChild>
+              <Link to="/company/pricing"><Ticket className="mr-2 size-4" /> Plans & pricing</Link>
+            </Button>}
+          </> : undefined}
+        />
 
         {workspaceLoading ? (
           <div role="status" aria-label="Loading workspace" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -102,10 +105,10 @@ export default function BrandDashboard() {
           <>
             <section aria-label="Workspace metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {stats.map(({ title, value, Icon, detail }) => (
-                <article key={title} className="min-w-0 rounded-2xl border bg-card p-4 sm:p-5">
+                <article key={title} className="workspace-panel p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-                    <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="workspace-icon"><Icon className="size-4" aria-hidden="true" /></span>
                   </div>
                   {summary.isPending ? <Skeleton className="mt-3 h-7 w-12" />
                     : <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{value?.toLocaleString("en-IN") ?? "—"}</p>}
@@ -119,7 +122,7 @@ export default function BrandDashboard() {
             </div>}
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              <section aria-labelledby="workspace-campaign-heading" className="overflow-hidden rounded-2xl border bg-card">
+              <section aria-labelledby="workspace-campaign-heading" className="workspace-panel overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:p-5">
                   <h2 id="workspace-campaign-heading" className="font-semibold">Recent campaigns</h2>
                   <Button size="sm" variant="ghost" asChild><Link to={campaignPath}>All campaigns <ArrowRight className="ml-2 size-4" /></Link></Button>
@@ -135,7 +138,12 @@ export default function BrandDashboard() {
                         <Link to={`${campaignPath}/${campaign.id}`}
                           className="flex items-center gap-3 p-4 transition-colors hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-5">
                           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Briefcase className="size-4" /></span>
-                          <span className="min-w-0 flex-1 break-words text-sm font-medium">{campaign.name}</span>
+                          <span className="min-w-0 flex-1 break-words text-sm font-medium">
+                            {campaign.name}
+                            {campaign.created_at && <time dateTime={campaign.created_at} className="mt-1 block text-xs font-normal text-muted-foreground">
+                              {format(new Date(campaign.created_at), "d MMM yyyy")}
+                            </time>}
+                          </span>
                           <Badge variant="outline" className={`capitalize ${campaign.status === "active" ? "border-primary/30 bg-primary/10 text-primary" : ""}`}>
                             {campaign.status?.replace(/_/g, " ") ?? "Unknown"}
                           </Badge>
@@ -154,7 +162,7 @@ export default function BrandDashboard() {
                 )}
               </section>
 
-              <section aria-labelledby="workspace-activity-heading" className="rounded-2xl border bg-card">
+              <section aria-labelledby="workspace-activity-heading" className="workspace-panel">
                 <h2 id="workspace-activity-heading" className="border-b p-4 font-semibold sm:p-5">Recent activity</h2>
                 {summary.isPending ? <div role="status" aria-label="Loading activity" className="space-y-3 p-5">
                   {[0, 1].map(index => <Skeleton key={index} className="h-10 rounded-lg" />)}
@@ -186,7 +194,7 @@ export default function BrandDashboard() {
               {actions.map(({ title, detail, href, Icon }) => (
                 <Link key={href} to={href}
                   className="group flex min-w-0 items-start gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
+                  <span className="workspace-icon"><Icon className="size-4" aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{detail}</span></span>
                   <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
                 </Link>

@@ -90,6 +90,10 @@ const BrandProfileSetup = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!companyName.trim() || !contactPersonName.trim() || !phoneNumber.trim()) {
+      toast.error("Enter your company name, contact name, and phone number.");
+      return;
+    }
     setIsLoading(true);
 
     if (!user) {
@@ -108,16 +112,16 @@ const BrandProfileSetup = () => {
       }
 
       const profileData = {
-        company_name: companyName,
+        company_name: companyName.trim(),
         work_email: workEmail,
-        phone_number: phoneNumber,
+        phone_number: phoneNumber.trim(),
         company_website: companyWebsite,
         industry: industry,
         company_size: companySize,
         description: description,
         city: city,
         state: state,
-        contact_person_name: contactPersonName,
+        contact_person_name: contactPersonName.trim(),
         contact_person_designation: designation,
         logo_url: logoUrl,
         profile_completed: true,
