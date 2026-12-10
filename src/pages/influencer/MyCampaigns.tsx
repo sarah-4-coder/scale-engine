@@ -199,7 +199,7 @@ const MyCampaigns = () => {
 
   return (
     <div 
-      className="min-h-screen relative overflow-hidden pb-20 md:pb-0 transition-colors duration-500"
+      className="min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500"
       style={{ background: theme.background }}
     >
       {/* Animated Theme Background */}
@@ -212,14 +212,14 @@ const MyCampaigns = () => {
       <MobileBottomNav />
 
       {/* CONTENT */}
-      <main className="relative z-10 px-4 md:px-8 py-6 md:py-12 max-w-7xl mx-auto">
+      <main className="creator-page relative z-10 px-4 md:px-8 py-6 md:py-12 max-w-7xl mx-auto">
         {/* HEADER */}
-        <div className="mb-6 md:mb-10">
+        <div className="creator-page-heading mb-4 md:mb-10">
           <h2 className={`text-2xl md:text-3xl font-bold ${theme.text}`}>
             My Campaigns
           </h2>
           <p className={theme.muted}>
-            Track and manage your campaign applications
+            Track applications, deliverables, and payouts.
           </p>
         </div>
 
@@ -233,7 +233,7 @@ const MyCampaigns = () => {
             }}>Try again</Button>
           </div>
         ) : loading ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-6">
             {[1, 2, 3, 4].map((i) => (
               <CampaignCardSkeleton key={i} theme={theme} />
             ))}
@@ -242,19 +242,19 @@ const MyCampaigns = () => {
           <>
             {/* CAMPAIGNS GRID */}
             {applicationsWithDetails.length === 0 ? (
-              <div className={`${theme.card} ${theme.radius} p-12 text-center shadow-xl border border-white/5`}>
+              <div className={`${theme.card} ${theme.radius} p-5 md:p-7 text-center shadow-xl border border-white/5`}>
                 <p className={`${theme.muted} font-medium`}>
                   You haven't applied to any campaigns yet.
                 </p>
                 <Button
                   onClick={() => navigate("/dashboard/campaigns/all")}
-                  className="mt-8 rounded-2xl bg-primary hover:bg-primary/90 text-white font-black px-10 h-14 shadow-xl shadow-primary/20"
+                  className="mt-8 rounded-2xl bg-primary hover:bg-primary/90 text-white font-semibold px-10 h-11 shadow-xl shadow-primary/20"
                 >
                   Browse Campaigns <ArrowRight className="ml-2 w-5 h-5" />
                 </Button>
               </div>
             ) : (
-              <div className="space-y-8">
+              <div className="space-y-4 sm:space-y-8">
                 {groups.filter(group => group.apps.length).map(group => (
                   <section key={group.name} className="space-y-3">
                     <h3 className={"text-lg font-semibold " + theme.text}>{group.name}</h3>
@@ -278,9 +278,9 @@ const MyCampaigns = () => {
                       <Card
                         className={`${theme.card} ${theme.radius} overflow-hidden transition-all duration-500 hover:shadow-2xl ${themeKey === 'light' ? 'hover:shadow-blue-500/10' : 'hover:shadow-blue-500/10'} border border-white/5 group`}
                       >
-                        <CardHeader className="pb-3">
+                        <CardHeader className="px-3.5 pt-3.5 pb-2 sm:px-4">
                           <div className="flex items-start justify-between gap-3">
-                            <CardTitle className={`text-lg ${theme.text}`}>
+                            <CardTitle className={`text-base leading-snug ${theme.text}`}>
                               {campaign.name}
                             </CardTitle>
                             <ArrowRight
@@ -291,13 +291,13 @@ const MyCampaigns = () => {
                            {/* Brand Info */}
                            {campaign.brand_profiles && (
                             <div className="flex items-center gap-2 mb-3">
-                              <p className={`text-[11px] font-black uppercase tracking-widest ${theme.muted}`}>
+                              <p className={`text-[11px] font-semibold uppercase tracking-widest ${theme.muted}`}>
                                 {campaign.brand_profiles.company_name}
                               </p>
                               {campaign.brand_profiles.is_verified && (
                                 <div className={`flex items-center gap-0.5 px-2 py-0.5 rounded-full border ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20' : 'bg-blue-500/10 border-blue-500/20'}`}>
                                   <CheckCircle2 className={`h-2.5 w-2.5 ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'}`} />
-                                  <span className={`text-[8px] font-black tracking-tighter uppercase ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'}`}>Verified</span>
+                                  <span className={`text-[8px] font-semibold tracking-tighter uppercase ${themeKey === 'light' ? 'text-primary' : 'text-blue-500'}`}>Verified</span>
                                 </div>
                               )}
                             </div>
@@ -318,7 +318,7 @@ const MyCampaigns = () => {
                           </div>
                         </CardHeader>
 
-                        <CardContent className="space-y-4">
+                        <CardContent className="space-y-2 px-3.5 pb-3.5 sm:px-4">
                            {/* Description */}
                              {campaign.description && (
                             <p
@@ -378,7 +378,7 @@ const MyCampaigns = () => {
                            {/* Click to view */}
                            <div className={`pt-4 border-t ${themeKey === 'dark' ? 'border-white/5' : 'border-black/5'}`}>
                             <Link to={href}
-                              className={`text-xs font-black uppercase tracking-widest ${themeKey === 'dark' ? 'text-primary' : 'text-primary'} flex items-center gap-2 group-hover:gap-3 transition-all`}
+                              className={`text-xs font-semibold uppercase tracking-widest ${themeKey === 'dark' ? 'text-primary' : 'text-primary'} flex items-center gap-2 group-hover:gap-3 transition-all`}
                             >
                               {action?.label ?? "View campaign"}
                               <ArrowRight className="h-3 w-3" />

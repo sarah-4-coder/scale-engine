@@ -178,7 +178,7 @@ export const ContractGenerator = ({
               <Button
                 onClick={downloadContract}
                 variant="outline"
-                className={`flex-1 h-11 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}
+                className={`flex-1 h-11 md:h-11 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}
               >
                 <Download className="h-3 w-3 md:h-4 md:w-4 mr-1.5 md:mr-2" />
                 Download
@@ -188,13 +188,13 @@ export const ContractGenerator = ({
                 <Button
                   onClick={signContract}
                   disabled={loading}
-                  className={`flex-1 h-11 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'}`}
+                  className={`flex-1 h-11 md:h-11 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'}`}
                 >
                   <Check className="h-3 w-3 md:h-4 md:w-4 mr-1.5 md:mr-2" />
                   {loading ? "Signing…" : "Sign agreement"}
                 </Button>
               ) : (
-                <div className="flex-1 flex items-center justify-center gap-1.5 md:gap-2 px-3 md:px-4 h-11 md:h-14 rounded-xl md:rounded-2xl bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                <div className="flex-1 flex items-center justify-center gap-1.5 md:gap-2 px-3 md:px-4 h-11 md:h-11 rounded-xl md:rounded-2xl bg-blue-500/10 text-blue-600 border border-blue-500/20">
                   <Check className="h-3 w-3 md:h-4 md:w-4" />
                   <span className="text-[10px] md:text-xs font-black uppercase tracking-widest text-center">Contract Signed</span>
                 </div>
@@ -205,7 +205,7 @@ export const ContractGenerator = ({
           <Button
             onClick={generateContract}
             disabled={loading}
-            className={`w-full h-11 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'}`}
+            className={`w-full h-11 md:h-11 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'}`}
           >
             {loading ? (
               <>

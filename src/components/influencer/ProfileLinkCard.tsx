@@ -145,7 +145,7 @@ export const ProfileLinkCard = ({ userId }: ProfileLinkCardProps) => {
             {/* CTA */}
             <Button
               onClick={() => navigate("/dashboard/media-kit/setup")}
-              className={`w-full ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'} font-black rounded-2xl h-14`}
+              className={`w-full ${themeKey === 'dark' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white shadow-lg shadow-blue-100'} font-black rounded-2xl h-11`}
             >
               <Sparkles className="h-4 w-4 mr-2" />
               Setup Media Kit (2 min)
@@ -178,7 +178,7 @@ export const ProfileLinkCard = ({ userId }: ProfileLinkCardProps) => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-blue-600" />
-              <CardTitle className={`text-xl font-black ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>Your Media Kit</CardTitle>
+              <CardTitle className={`text-base font-semibold ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>Your Media Kit</CardTitle>
             </div>
             <Button
               onClick={() => navigate("/dashboard/media-kit/setup")}

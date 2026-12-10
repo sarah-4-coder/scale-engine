@@ -66,7 +66,7 @@ const MagicLinkEntry = () => {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center space-y-6 bg-background">
-      <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-primary shadow-lg"></div>
+      <div className="animate-spin rounded-full h-11 w-11 border-t-4 border-b-4 border-primary shadow-lg"></div>
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold tracking-tight">Accessing your invitation...</h2>
         <p className="text-muted-foreground">Preparing your campaign dashboard.</p>

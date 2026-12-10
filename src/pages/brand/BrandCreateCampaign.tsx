@@ -418,14 +418,19 @@ const BrandCreateCampaign = () => {
                       </div>
                     ) : role === "agency" ? (
                       !publishing.canPublish && <div className="space-y-3 rounded-xl border bg-card p-4">
-                        <p className="font-medium">Agency publishing access required</p>
-                        <p className="text-sm text-muted-foreground">Manage publishing access from the agency dashboard. Your brief stays open here.</p>
+                        <p className="font-medium">Your agency’s free campaign has been used</p>
+                        <p className="text-sm text-muted-foreground">Buy a campaign pass or monthly access for your agency. Your brief stays open in this tab.</p>
                         <div className="flex flex-wrap gap-2">
                           <Button asChild variant="outline" size="sm">
-                            <Link to="/agency/dashboard" target="_blank" rel="noopener">Open agency dashboard (new tab)</Link>
+                            <Link to={`/agency/pricing?workspace=${activeBrandId}`} target="_blank" rel="noopener">Choose a publishing plan (new tab)</Link>
                           </Button>
                           <Button type="button" variant="outline" size="sm" disabled={publishing.query.isFetching}
-                            onClick={() => void publishing.query.refetch()}>Refresh access</Button>
+                            onClick={async () => {
+                              const result = await publishing.query.refetch();
+                              if (result.isError) toast.error("Could not check your publishing access.");
+                              else if (result.data?.free_available || (result.data?.credits ?? 0) > 0 || (result.data?.paid_until && Date.parse(result.data.paid_until) > Date.now())) toast.success("Publishing access is ready.");
+                              else toast.info("No publishing pass is available yet. Check payment status on Plans & pricing.");
+                            }}>{publishing.query.isFetching ? "Checking access…" : "Refresh access"}</Button>
                         </div>
                       </div>
                     ) : publishing.query.data && (

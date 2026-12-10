@@ -1,3 +1,4 @@
+import { creatorProfileFields, missingCreatorProfileFields } from "@/lib/creatorProfileCompletion";
 import { CreatorPhoneAccess } from "@/components/influencer/CreatorPhoneAccess";
 import { directWhatsAppEnabled, WhatsAppPreference } from "@/components/influencer/WhatsAppPreference";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -9,7 +10,6 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
-  TrendingUp,
   DollarSign,
   BarChart3,
   Sparkles,
@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   ArrowRight,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,7 +38,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { ThemeKey } from "@/theme/themes";
 import {
@@ -75,7 +74,7 @@ const StatCard = memo(({ stat }: { stat: any }) => {
       </CardHeader>
 
       <CardContent className="px-4 md:px-6 pb-4 md:pb-6">
-        <div className={`text-2xl md:text-3xl font-bold tabular-nums ${stat.title === "Paid" ? "creator-paid" : stat.title === "Awaiting payout" ? "creator-pending" : theme.text}`}>{stat.value}</div>
+        <div className={`text-xl md:text-3xl font-semibold tabular-nums ${stat.title === "Paid" ? "creator-paid" : stat.title === "Awaiting payout" ? "creator-pending" : theme.text}`}>{stat.value}</div>
         <p className={`text-[10px] font-bold mt-1 ${theme.muted}`}>{stat.note}</p>
       </CardContent>
     </Card>
@@ -87,6 +86,7 @@ StatCard.displayName = "StatCard";
 
 const InfluencerDashboard = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const {
@@ -162,20 +162,6 @@ const InfluencerDashboard = () => {
     checkPayouts();
   }, [profile]);
 
-  const calculateCompletion = () => {
-    if (!profile) return 0;
-    // Exactly 5 fields, 20% each
-    const fields = [
-        !!profile.phone_number,
-        !!profile.full_name,
-        !!profile.instagram_handle,
-        !!(profile.niches && profile.niches.length > 0),
-        !!profile.profile_image_url
-    ];
-    const completedCount = fields.filter(Boolean).length;
-    return completedCount * 20;
-  };
-
   const handleLinkEmail = async () => {
     if (!linkEmail || !linkEmail.includes("@")) {
         toast.error("Valid email required");
@@ -200,7 +186,7 @@ const InfluencerDashboard = () => {
     }
   };
 
-  const completion = calculateCompletion();
+  const missingProfileFields = profile ? missingCreatorProfileFields(profile) : [];
 
   const statsConfig = [
     {
@@ -249,7 +235,7 @@ const InfluencerDashboard = () => {
 
   return (
     <div 
-      className={`influencer-portal min-h-screen relative overflow-hidden pb-20 md:pb-0 transition-colors duration-500`}
+      className={`influencer-portal min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500`}
       style={{ background: theme.background }}
     >
       <ThemedStudioBackground themeKey={themeKey} />
@@ -258,14 +244,15 @@ const InfluencerDashboard = () => {
       <MobileBottomNav />
 
       <main className="relative z-10 px-4 md:px-6 py-4 md:py-8">
-        <div className="max-w-7xl mx-auto space-y-6">
+
+        <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
           
           {/* MAGIC LINK ACCOUNT BLOCKER */}
           {profile?.custom_data?.created_via === 'magic_link' && !profile?.profile_completed && (
             <motion.div 
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className={`w-full ${themeKey === 'dark' ? 'bg-gradient-to-br from-indigo-900/40 to-slate-900/60' : 'bg-gradient-to-br from-purple-100 to-white'} border-2 ${themeKey === 'dark' ? 'border-purple-500/20' : 'border-purple-100'} rounded-[2.5rem] p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-8 shadow-2xl relative overflow-hidden`}
+                className={`w-full ${themeKey === 'dark' ? 'bg-gradient-to-br from-indigo-900/40 to-slate-900/60' : 'bg-gradient-to-br from-purple-100 to-white'} border-2 ${themeKey === 'dark' ? 'border-purple-500/20' : 'border-purple-100'} rounded-xl p-4 md:rounded-[2.5rem] md:p-12 flex flex-col md:flex-row items-center justify-between gap-3 md:gap-8 shadow-sm relative overflow-hidden`}
             >
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,#ffffff11,transparent_50%)]" />
                 
@@ -293,40 +280,14 @@ const InfluencerDashboard = () => {
             </motion.div>
           )}
 
-          {/* PROFILE COMPLETION BANNER (For normal users or magic link users who finished setup but still missing some fields) */}
-          {completion < 100 && !(profile?.custom_data?.created_via === 'magic_link' && !profile?.profile_completed) && (
-            <motion.div 
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`w-full ${themeKey === 'dark' ? 'bg-purple-500/10 border-purple-500/20' : 'bg-purple-50 border-purple-100'} border rounded-2xl p-4 md:p-6 flex flex-col md:flex-row items-center justify-between gap-4 backdrop-blur-xl`}
-            >
-                <div className="flex items-center gap-4">
-                    <div className={`h-12 w-12 rounded-xl ${themeKey === 'dark' ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-600 text-white shadow-lg shadow-purple-100'} flex items-center justify-center`}>
-                        <TrendingUp className="w-6 h-6" />
-                    </div>
-                    <div className="space-y-0.5 text-center md:text-left">
-                        <p className={`text-lg font-black ${themeKey === 'dark' ? 'text-white' : 'text-slate-950'}`}>Complete your creative profile</p>
-                        <p className={`text-xs font-bold ${themeKey === 'dark' ? 'text-white/50' : 'text-slate-900/60'}`}>{100 - completion}% more to unlock your full media kit</p>
-                    </div>
-                </div>
-                
-                <div className="flex items-center gap-6 w-full md:w-auto">
-                    <div className="flex-1 md:w-48 space-y-2">
-                        <div className="flex justify-between text-xs font-black uppercase tracking-widest">
-                            <span>Progress</span>
-                            <span className="text-primary">{completion}%</span>
-                        </div>
-                        <Progress value={completion} className="h-2 bg-primary/10" />
-                    </div>
-                    <Button 
-                        size="sm" 
-                        onClick={() => setShowProfileDrawer(true)}
-                        className="rounded-xl font-bold px-6 shadow-lg shadow-primary/20"
-                    >
-                        Edit profile
-                    </Button>
-                </div>
-            </motion.div>
+          {missingProfileFields.length > 0 && !(profile?.custom_data?.created_via === "magic_link" && !profile.profile_completed) && (
+            <aside className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Complete your profile</p>
+                <p className="break-words text-xs text-muted-foreground">{missingProfileFields.map(field => creatorProfileFields[field]).join(", ")}</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => setShowProfileDrawer(true)}>Fill missing details</Button>
+            </aside>
           )}
 
           {/* EMAIL PROMPT (CASE 3/ONE-TIME) */}
@@ -361,12 +322,12 @@ const InfluencerDashboard = () => {
 
           <header className="creator-intro">
             <div className="min-w-0">
-              <p className="mb-2 text-sm font-semibold text-primary">Creator workspace</p>
-              <h1 className="break-words text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{fullName}</h1>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">Creator workspace</p>
+              <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">{fullName}</h1>
             </div>
             <Button onClick={() => navigate("/dashboard/campaigns/all")}>Find campaigns <ArrowRight className="size-4" /></Button>
           </header>
-          <section aria-label="Campaign and payout totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <section aria-label="Campaign and payout totals" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
             {isLoading ? [1, 2, 3, 4].map(i => <StatCardSkeleton key={i} />)
               : statsConfig.map(stat => <StatCard key={stat.title} stat={stat} />)}
           </section>
@@ -374,7 +335,7 @@ const InfluencerDashboard = () => {
             <div className="min-w-0 space-y-4">
               <Card className={`${theme.card}`}>
                 <CardHeader className="px-4 pt-4 md:px-6 md:pt-6">
-                  <CardTitle className={`text-xl font-black ${theme.text}`}>
+                  <CardTitle className={`text-base font-semibold md:text-xl ${theme.text}`}>
                     Campaign activity
                   </CardTitle>
                   <CardDescription className={`${theme.muted} font-bold text-[10px] uppercase tracking-wider`}>Latest application updates</CardDescription>
@@ -396,7 +357,7 @@ const InfluencerDashboard = () => {
                       {recentCampaigns.map((c, i) => (
                         <div
                           key={i}
-                          className={`flex justify-between items-center p-4 rounded-xl border transition-all ${
+                          className={`flex justify-between items-center gap-2 p-2.5 sm:p-4 rounded-lg border transition-all ${
                             themeKey === 'dark' 
                               ? 'bg-white/5 border-white/5 hover:bg-white/10' 
                               : 'bg-black/5 border-black/5 hover:bg-black/10'
@@ -448,15 +409,15 @@ const InfluencerDashboard = () => {
       </main>
 
       {/* DRAWERS & MODALS */}
-      <ProfileSetupDrawer 
+      {profile && <ProfileSetupDrawer
           open={showProfileDrawer} 
           onOpenChange={setShowProfileDrawer} 
           profile={profile}
-          onProfileUpdate={() => {
-              refetchProfile();
-              refetchStats();
+          onProfileUpdate={saved => {
+              queryClient.setQueryData(["influencerDashboardProfile", user?.id], { ...profile, ...saved, profile_completed: true });
+              void refetchStats();
           }}
-      />
+      />}
 
       {profile && (
         <BankDetailsModal 

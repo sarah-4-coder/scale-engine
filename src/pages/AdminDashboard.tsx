@@ -1,3 +1,4 @@
+import { AdminManagedCampaignOverview } from "@/components/admin/AdminManagedCampaignOverview";
 import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect } from "react";
@@ -223,47 +224,7 @@ const AdminDashboard = () => {
             actions={<Button onClick={() => navigate("/admin/campaigns")}>View campaigns <ArrowRight className="size-4" /></Button>}
           />
 
-          {/* Pending Handovers Alert Card */}
-          {pendingHandovers.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="mb-10"
-            >
-              <Card className="border-orange-500/40 bg-orange-500/5 backdrop-blur-xl overflow-hidden relative group">
-                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                  <Shield className="h-24 w-24 text-orange-500" />
-                </div>
-                <CardHeader>
-                  <div className="flex items-center gap-3 mb-2">
-                    <AlertCircle className="h-7 w-7 text-orange-500 animate-pulse" />
-                    <CardTitle className="text-2xl font-bold text-orange-500">
-                      Pending Handover Requests
-                    </CardTitle>
-                  </div>
-                  <CardDescription className="text-orange-600/80">
-                    Brands are reaching out for DotFluence managed execution
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {pendingHandovers.map((campaign) => (
-                    <div key={campaign.id} className="flex flex-col md:flex-row items-center justify-between p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl gap-4">
-                      <div>
-                        <h4 className="font-bold text-lg text-orange-700">{campaign.name}</h4>
-                        <p className="text-sm text-orange-600/70">Requested takeover for professional execution</p>
-                      </div>
-                      <Button 
-                        onClick={() => navigate("/admin/campaigns")}
-                        className="bg-orange-500 hover:bg-orange-600 text-white rounded-full px-6 shadow-lg shadow-orange-500/20"
-                      >
-                        Review Request <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
+          <AdminManagedCampaignOverview />
 
           {/* Stats Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">

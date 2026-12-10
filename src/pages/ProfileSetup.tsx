@@ -393,7 +393,7 @@ const ProfileSetup = () => {
   return (
     <div className="min-h-screen flex items-center justify-center relative">
 
-      <div className="w-full max-w-md px-4 md:px-8 py-6 md:py-8 relative z-10">
+      <div className="creator-page w-full max-w-md px-4 md:px-8 py-6 md:py-8 relative z-10">
         {/* PROGRESS BAR */}
         <div className="w-full bg-white/10 rounded-full h-2 mb-6 md:mb-8 overflow-hidden">
           <motion.div
@@ -405,7 +405,7 @@ const ProfileSetup = () => {
         </div>
 
         {/* STEP INDICATOR */}
-        <h1 className="text-2xl md:text-3xl font-bold mb-1 text-center">
+        <h1 className="creator-title text-2xl md:text-3xl font-bold mb-1 text-center">
           Step {step} of 5
         </h1>
         <p className="text-white/60 text-center mb-6 md:mb-8 text-sm md:text-base">

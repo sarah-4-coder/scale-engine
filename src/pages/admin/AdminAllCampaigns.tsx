@@ -1,3 +1,4 @@
+import { ManagedCampaignRequests } from "@/components/admin/ManagedCampaignRequests";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -83,12 +84,16 @@ const AdminAllCampaigns = () => {
   const selectedAgency = agencies.find(agency => agency.id === (selectedBrand?.agency_id ?? params.get("agency")));
   const isWorkspaceOpen = Boolean(selectedBrand || selectedAgency || params.has("unassigned"));
   const unassigned = campaigns.filter(campaign => !brandsById.has(campaign.brand_id));
-  const directory = selectedBrand ? brandCampaigns(selectedBrand)
+  const view = params.get("view");
+  const globalView = ["managed", "handover", "archived", "requests"].includes(view ?? "");
+  const directory = globalView ? campaigns.filter(campaign => view === "archived" ? campaign.status === "archived"
+    : campaign.status !== "archived" && (view === "managed" ? campaign.managed_by_dotfluence : view === "handover" && ["pending", "accepted"].includes(campaign.transfer_request_status ?? "")))
+    : selectedBrand ? brandCampaigns(selectedBrand)
     : selectedAgency ? agencyClients(selectedAgency).flatMap(brandCampaigns) : unassigned;
   const term = search.trim().toLowerCase();
   const matches = (...values: string[]) => !term || values.some(value => value.toLowerCase().includes(term));
   const campaignOwner = (campaign: Campaign) => brandsById.get(campaign.brand_id)?.company_name || "Workspace unavailable";
-  const visibleCampaigns = directory.filter(campaign => matches(campaign.name, campaignOwner(campaign)));
+  const visibleCampaigns = directory.filter(campaign => (view === "archived" || campaign.status !== "archived") && matches(campaign.name, campaignOwner(campaign)));
   const pendingHandovers = visibleCampaigns.filter(c => c.transfer_request_status === "pending");
   const regularCampaigns = visibleCampaigns.filter(c => c.transfer_request_status !== "pending");
   const matchesBrand = (brand: Brand) => matches(brandName(brand), ...brandCampaigns(brand).map(campaign => campaign.name));
@@ -111,7 +116,7 @@ const AdminAllCampaigns = () => {
         </button>
         {active.length > 0 && <ul className="mt-2 space-y-1 pl-6 text-xs text-muted-foreground">
           {active.slice(0, 3).map(campaign => (
-            <li key={campaign.id}><Link className="break-words hover:text-primary hover:underline" to={`/admin/campaigns/${campaign.id}`}>{campaign.name}</Link></li>
+            <li key={campaign.id}><Link className="break-words hover:text-primary hover:underline" to={`/admin/campaigns/${campaign.id}`}>{campaign.name}</Link>{campaign.managed_by_dotfluence && <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-primary">Dotfluence managed</span>}</li>
           ))}
           {active.length > 3 && <li>+{active.length - 3} more active</li>}
         </ul>}
@@ -127,7 +132,7 @@ const AdminAllCampaigns = () => {
         managed_by_dotfluence: true, 
         transfer_request_status: 'accepted' 
       })
-      .eq('id', campaignId);
+      .eq('id', campaignId).eq("transfer_request_status", "pending").or("status.is.null,status.neq.archived").select("id").single();
     
     if (error) {
       toast.error("Failed to accept transfer.");
@@ -198,6 +203,14 @@ const AdminAllCampaigns = () => {
             </div>
           </div>
 
+          <nav aria-label="Campaign oversight views" className="mb-6 flex flex-wrap gap-2">
+            <Button variant={!globalView ? "secondary" : "ghost"} aria-current={!globalView ? "page" : undefined} onClick={() => openWorkspace({})}>Workspaces</Button>
+            <Button variant={view === "handover" ? "secondary" : "ghost"} aria-current={view === "handover" ? "page" : undefined} onClick={() => openWorkspace({ view: "handover" })}>Handovers <span className="ml-2 text-muted-foreground">{campaigns.filter(c => c.status !== "archived" && c.transfer_request_status === "pending").length} pending</span></Button>
+            <Button variant={view === "managed" ? "secondary" : "ghost"} onClick={() => openWorkspace({ view: "managed" })}>Dotfluence managed</Button>
+            <Button variant={view === "requests" ? "secondary" : "ghost"} onClick={() => openWorkspace({ view: "requests" })}>Change requests</Button>
+            <Button variant={view === "archived" ? "secondary" : "ghost"} aria-current={view === "archived" ? "page" : undefined} onClick={() => openWorkspace({ view: "archived" })}>Archived</Button>
+          </nav>
+          {view === "requests" && <ManagedCampaignRequests onReviewed={() => void fetchCampaigns()} />}
           {loadError && (
             <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
               <p>Couldn’t load campaigns.</p>
@@ -205,7 +218,7 @@ const AdminAllCampaigns = () => {
             </div>
           )}
 
-          {!isWorkspaceOpen && !loadError && (
+          {!globalView && !isWorkspaceOpen && !loadError && (
             <div className="space-y-8">
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 text-xl font-semibold"><UsersIcon className="size-5 text-primary" /> Agencies</h2>
@@ -247,7 +260,7 @@ const AdminAllCampaigns = () => {
           )}
 
           {/* Pending Handovers Alert Card */}
-          {isWorkspaceOpen && pendingHandovers.length > 0 && (
+          {(isWorkspaceOpen || globalView) && pendingHandovers.length > 0 && (
             <div className="mb-10">
               <div className="flex items-center gap-2 mb-4">
                 <div className="p-1 rounded-md bg-orange-500/20">
@@ -292,10 +305,10 @@ const AdminAllCampaigns = () => {
           )}
 
           {/* Regular Campaigns List */}
-          {isWorkspaceOpen && <div className="space-y-6">
+          {view !== "requests" && (isWorkspaceOpen || globalView) && <div className="space-y-6">
             <h2 className="text-xl font-bold flex items-center gap-2">
               <Briefcase className="h-5 w-5 text-primary" />
-              Campaigns <ActiveCount campaigns={visibleCampaigns} />
+              {view === "handover" ? "Accepted handovers" : view === "archived" ? "Archived campaigns" : view === "managed" ? "Dotfluence-managed campaigns" : "Campaigns"} <ActiveCount campaigns={visibleCampaigns} />
             </h2>
 
             {!loadError && visibleCampaigns.length === 0 && (
@@ -314,6 +327,8 @@ const AdminAllCampaigns = () => {
                         {campaign.name}
                       </CardTitle>
                       <CardDescription>{campaignOwner(campaign)}</CardDescription>
+                      {campaign.managed_by_dotfluence && <span className="inline-block rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Dotfluence managed</span>}
+                      {campaign.transfer_request_status === "accepted" && <span className="inline-block rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Accepted handover</span>}
                       {campaign.status && <span className="block text-xs capitalize text-muted-foreground">{campaign.status}</span>}
                       <div className="flex flex-wrap gap-1 mt-1">
                         {campaign.niches?.slice(0, 2).map((niche) => (

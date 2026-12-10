@@ -96,7 +96,7 @@ const PaymentSettings = () => {
       <ThemedStudioBackground themeKey={themeKey} />
       <InfluencerNavbar currentTheme={themeKey} />
       
-      <main className="relative z-10 container mx-auto px-4 py-8 max-w-2xl">
+      <main className="creator-page relative z-10 container mx-auto px-4 py-5 sm:py-8 max-w-2xl">
         <p className={"mb-3 text-sm " + theme.muted}>If you save both methods, UPI is used for platform payouts.</p>
         <Button 
           variant="ghost" 
@@ -107,7 +107,7 @@ const PaymentSettings = () => {
         </Button>
 
         <div className="mb-8">
-          <h1 className={`text-3xl font-bold ${theme.text}`}>Payment Settings</h1>
+          <h1 className={`creator-title text-xl sm:text-3xl font-bold ${theme.text}`}>Payment Settings</h1>
           <p className={`${theme.muted} mt-1`}>Manage where you receive your payouts.</p>
           
           {razorpayId && (

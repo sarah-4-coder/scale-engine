@@ -1,3 +1,4 @@
+import { useCampaignPublishingAccess } from "@/components/brand/CampaignPublishingPlans";
 import { agencyProfileOptions } from "@/lib/agencyProfile";
 import { workspaceDashboardOptions } from "@/lib/workspaceCampaigns";
 import { useState } from "react";
@@ -31,6 +32,7 @@ import GlobalActivityFeed from "@/components/agency/GlobalActivityFeed";
 const AgencyDashboard = () => {
   const { brands, setActiveBrandId, isLoading, error: workspaceError, fetchWorkspaces } = useWorkspace();
   const { user } = useAuth();
+  const publishing = useCampaignPublishingAccess(brands[0]?.id ?? null, user?.id, true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("portfolio");
@@ -100,6 +102,13 @@ const AgencyDashboard = () => {
     <div className="min-h-screen bg-slate-950 text-slate-200">
       <BrandNavbar agencyView />
       <main className="workspace-page space-y-6">
+        {publishing.query.data && !publishing.canPublish && (
+          <aside className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <div><p className="font-semibold">Your agency’s free campaign has been used</p>
+              <p className="text-sm text-muted-foreground">{publishing.query.data.pending_plan ? "Check the status of your publishing payment." : "Choose a campaign pass or monthly access to publish again."}</p></div>
+            <Button asChild><Link to="/agency/pricing">{publishing.query.data.pending_plan ? "Check payment" : "View publishing plans"}</Link></Button>
+          </aside>
+        )}
         <WorkspacePageHeader className="border-violet-400/20 from-violet-950/70 via-slate-900 to-slate-950"
           context="Agency workspace"
           title={agencyProfile?.agency_name || "Agency overview"}

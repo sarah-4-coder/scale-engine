@@ -136,7 +136,7 @@ const LiveMediaKit = () => {
   if (loading) {
     return (
       <div className={`min-h-screen ${themeKey === 'dark' ? 'bg-[#050505]' : 'bg-slate-50'} flex items-center justify-center`}>
-        <div className={`animate-spin rounded-full h-14 w-14 border-t-2 border-b-2 ${themeKey === 'dark' ? 'border-blue-600' : 'border-blue-600'}`} />
+        <div className={`animate-spin rounded-full h-11 w-14 border-t-2 border-b-2 ${themeKey === 'dark' ? 'border-blue-600' : 'border-blue-600'}`} />
       </div>
     );
   }
@@ -184,7 +184,7 @@ const LiveMediaKit = () => {
 
   return (
     <div 
-      className={`min-h-screen transition-all duration-700 selection:bg-blue-500/30 overflow-x-hidden ${theme.fontFamily}`}
+      className={`min-h-screen transition-all duration-700 selection:bg-blue-500/30 creator-public-kit overflow-x-hidden ${theme.fontFamily}`}
       style={{ background: theme.background }}
     >
       <ThemedStudioBackground themeKey={themeKey} />
@@ -199,10 +199,10 @@ const LiveMediaKit = () => {
       >
         <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <div className={`w-7 h-7 md:w-8 md:h-8 ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-blue-400' : 'bg-blue-600 text-white'} rounded-lg flex items-center justify-center font-black text-sm md:text-base border shadow-sm`}>
+            <div className={`w-7 h-7 md:w-8 md:h-8 ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-blue-400' : 'bg-blue-600 text-white'} rounded-lg flex items-center justify-center font-semibold text-sm md:text-base border shadow-sm`}>
               D
             </div>
-            <span className={`font-black tracking-tight text-lg md:text-xl ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>
+            <span className={`font-semibold tracking-tight text-lg md:text-xl ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>
               DOTFLUENCE
             </span>
           </div>
@@ -212,7 +212,7 @@ const LiveMediaKit = () => {
             rel="noopener noreferrer"
             whileHover={{ scale: 1.05, rotateZ: 2 }}
             whileTap={{ scale: 0.95 }}
-            className={`px-4 md:px-6 py-2.5 rounded-full text-xs md:text-sm font-black flex items-center gap-2 transition-all ${theme.buttonClass}`}
+            className={`px-4 md:px-6 py-2.5 rounded-full text-xs md:text-sm font-semibold flex items-center gap-2 transition-all ${theme.buttonClass}`}
           >
             <Instagram size={14} className="md:w-4 md:h-4" />
             <span className="hidden sm:inline">Contact Creator</span>
@@ -222,7 +222,7 @@ const LiveMediaKit = () => {
             onClick={() => setHireMeOpen(true)}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className={`px-4 md:px-6 py-2.5 rounded-full text-xs md:text-sm font-black flex items-center gap-2 transition-all ${theme.buttonClass}`}
+            className={`px-4 md:px-6 py-2.5 rounded-full text-xs md:text-sm font-semibold flex items-center gap-2 transition-all ${theme.buttonClass}`}
           >
             ✉️ <span className="hidden sm:inline">Work With Me</span><span className="sm:hidden">Hire</span>
           </motion.button>
@@ -230,7 +230,7 @@ const LiveMediaKit = () => {
       </nav>
 
       {/* Hero Section - FIXED FOR MOBILE */}
-      <section className="relative z-10 pt-24 md:pt-32 pb-12 md:pb-16 px-4 md:px-6">
+      <section className="relative z-10 pt-24 md:pt-32 pb-5 md:pb-16 px-4 md:px-6">
         <div className="max-w-6xl mx-auto">
           {/* Mobile Layout: Image First, Then Info */}
           <div className="md:hidden space-y-6">
@@ -276,7 +276,7 @@ const LiveMediaKit = () => {
                   )}
                 </div>
               </motion.div>
-              <div className={`absolute -top-4 -left-4 w-20 h-20 bg-blue-500/20 rounded-full blur-2xl opacity-50`} />
+              <div className={`absolute -top-4 -left-4 w-14 h-14 bg-blue-500/20 rounded-full blur-2xl opacity-50`} />
             </motion.div>
 
             {/* Info - Mobile */}
@@ -293,7 +293,7 @@ const LiveMediaKit = () => {
               <motion.h1
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`text-4xl sm:text-5xl font-black tracking-tighter leading-[0.9] break-words ${themeKey === 'dark' ? 'text-white' : 'text-slate-950'}`}
+                className={`text-2xl sm:text-4xl sm:text-5xl font-semibold tracking-tighter leading-[0.9] break-words ${themeKey === 'dark' ? 'text-white' : 'text-slate-950'}`}
               >
                 {profile.full_name.split(" ")[0]} <br />
                 <span className={`text-transparent bg-clip-text bg-gradient-to-r ${themeKey === 'dark' ? 'from-blue-200 via-blue-300 to-blue-200' : 'from-blue-600 via-blue-700 to-blue-900'}`}>
@@ -338,7 +338,7 @@ const LiveMediaKit = () => {
               <motion.h1
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`text-6xl lg:text-8xl font-black tracking-tighter leading-[0.9] break-words pr-4 ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}
+                className={`text-6xl lg:text-8xl font-semibold tracking-tighter leading-[0.9] break-words pr-4 ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}
               >
                 {profile.full_name.split(" ")[0]} <br />
                 <span className={`text-transparent bg-clip-text bg-gradient-to-r ${themeKey === 'dark' ? 'from-blue-200 via-blue-300 to-blue-200' : 'from-blue-600 via-blue-700 to-blue-900'}`}>
@@ -359,7 +359,7 @@ const LiveMediaKit = () => {
                 {profile.niches?.map((niche) => (
                   <span
                     key={niche}
-                    className={`px-5 py-2.5 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-black/5 border-black/5'} border ${theme.muted} text-xs font-black uppercase tracking-widest hover:scale-105 transition-all`}
+                    className={`px-5 py-2.5 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-black/5 border-black/5'} border ${theme.muted} text-xs font-semibold uppercase tracking-widest hover:scale-105 transition-all`}
                   >
                     {niche}
                   </span>
@@ -375,7 +375,7 @@ const LiveMediaKit = () => {
               style={{ perspective: 1000 }}
             >
               <motion.div
-                className="relative z-10 aspect-[4/5] max-w-sm mx-auto rounded-[2rem] overflow-hidden border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.5)] group-hover:shadow-[0_40px_100px_rgba(37,99,235,0.4)] transition-all duration-700"
+                className="relative z-10 aspect-[4/5] max-w-sm mx-auto rounded-xl overflow-hidden border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.5)] group-hover:shadow-[0_40px_100px_rgba(37,99,235,0.4)] transition-all duration-700"
               >
                 {profile.profile_image_url ? (
                   <img
@@ -440,13 +440,13 @@ const LiveMediaKit = () => {
             ].map((stat, i) => (
               <div
                 key={i}
-                className={`p-4 md:p-8 rounded-2xl md:rounded-[2rem] ${theme.card} border border-white/5 shadow-2xl hover:shadow-[0_20px_50px_rgba(37,99,235,0.2)] transition-all duration-300 hover:-translate-y-1`}
+                className={`p-4 md:p-8 rounded-2xl md:rounded-[2rem] ${theme.card} border border-white/5 shadow-sm sm:shadow-2xl hover:shadow-[0_20px_50px_rgba(37,99,235,0.2)] transition-all duration-300 hover:-translate-y-1`}
               >
                 <stat.icon className={`${themeKey === 'dark' ? 'text-blue-400' : 'text-blue-600'} mb-2 md:mb-4 drop-shadow-[0_0_15px_rgba(37,99,235,0.5)]`} size={20} />
-                <p className={`text-2xl md:text-4xl font-black tracking-tighter ${theme.text}`}>
+                <p className={`text-2xl md:text-4xl font-semibold tracking-tighter ${theme.text}`}>
                   {stat.value}
                 </p>
-                <p className={`text-[10px] md:text-xs font-black uppercase tracking-widest mt-1 ${theme.muted}`}>
+                <p className={`text-[10px] md:text-xs font-semibold uppercase tracking-widest mt-1 ${theme.muted}`}>
                   {stat.label}
                 </p>
               </div>
@@ -463,9 +463,9 @@ const LiveMediaKit = () => {
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab as typeof activeTab)}
-                className={`pb-3 md:pb-4 text-xs md:text-sm font-black uppercase tracking-[0.2em] relative transition-all whitespace-nowrap ${
+                className={`pb-3 md:pb-4 text-xs md:text-sm font-semibold uppercase tracking-[0.2em] relative transition-all whitespace-nowrap ${
                   activeTab === tab 
-                    ? (themeKey === 'dark' ? "text-white" : "text-blue-600 font-black") 
+                    ? (themeKey === 'dark' ? "text-white" : "text-blue-600 font-semibold")
                     : (themeKey === 'dark' ? "text-white/40" : "text-slate-400 font-bold")
                 }`}
               >
@@ -490,7 +490,7 @@ const LiveMediaKit = () => {
               {portfolio.map((item, index) => (
                 <div
                   key={item.id}
-                  className={`group relative aspect-[3/4] rounded-[2rem] overflow-hidden ${theme.card} border border-white/5 transition-all duration-500 hover:shadow-[0_30px_60px_rgba(37,99,235,0.2)] hover:-translate-y-1`}
+                  className={`group relative aspect-[3/4] rounded-xl overflow-hidden ${theme.card} border border-white/5 transition-all duration-500 hover:shadow-[0_30px_60px_rgba(37,99,235,0.2)] hover:-translate-y-1`}
                 >
                   <div className="absolute inset-0 w-full h-full bg-slate-900/50">
                     <img 
@@ -509,17 +509,17 @@ const LiveMediaKit = () => {
                       )}
                     </div>
                   </div>
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity p-6 md:p-8 flex flex-col justify-end">
+                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity p-3.5 sm:p-6 md:p-8 flex flex-col justify-end">
                     <div className="flex justify-between items-center mb-4 text-white">
                       <div className="flex items-center gap-2">
                         <Eye size={16} className="text-blue-400" />
-                        <span className="font-black text-sm md:text-base">
+                        <span className="font-semibold text-sm md:text-base">
                           {formatNumber(item.reach_count)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Heart size={16} className="text-rose-500" />
-                        <span className="font-black text-sm md:text-base">
+                        <span className="font-semibold text-sm md:text-base">
                           {formatNumber(item.engagement_count)}
                         </span>
                       </div>
@@ -566,10 +566,10 @@ const LiveMediaKit = () => {
                   <Users size={18} className="text-rose-500" /> Engagement Quality
                 </h3>
                 <div className="text-center py-6 md:py-10">
-                  <div className={`text-4xl md:text-7xl font-black ${themeKey === 'dark' ? 'text-blue-500' : 'text-blue-600'} mb-2 tracking-tighter`}>
+                  <div className={`text-2xl sm:text-4xl md:text-7xl font-semibold ${themeKey === 'dark' ? 'text-blue-500' : 'text-blue-600'} mb-2 tracking-tighter`}>
                     {avgEngagement.toFixed(1)}%
                   </div>
-                  <div className={`text-[10px] md:text-xs font-black uppercase tracking-[0.2em] ${theme.muted}`}>
+                  <div className={`text-[10px] md:text-xs font-semibold uppercase tracking-[0.2em] ${theme.muted}`}>
                     Average Engagement Rate
                   </div>
                   <p className={`text-sm ${theme.muted} mt-6 font-medium`}>High-quality, authentic audience interaction</p>
@@ -586,7 +586,7 @@ const LiveMediaKit = () => {
                     key={i}
                     className={`p-5 md:p-8 rounded-xl md:rounded-3xl ${theme.card} border-white/5 border hover:border-blue-600/50 transition-all duration-300 hover:shadow-[0_20px_40px_rgba(37,99,235,0.15)] hover:-translate-y-1`}
                   >
-                    <h4 className={`text-xl md:text-2xl font-black mb-1 md:mb-2 ${theme.text}`}>
+                    <h4 className={`text-xl md:text-2xl font-semibold mb-1 md:mb-2 ${theme.text}`}>
                       {service.name}
                     </h4>
                     <p className={`${theme.muted} text-[11px] md:text-sm mb-4 md:mb-6 leading-relaxed font-medium`}>
@@ -609,7 +609,7 @@ const LiveMediaKit = () => {
                   </div>
                 ))
               ) : (
-                <div className={`col-span-full p-8 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'} text-center`}>
+                <div className={`col-span-full p-4 sm:p-8 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'} text-center`}>
                   <p className={`${theme.muted} text-sm`}>
                     Contact creator directly for collaboration opportunities
                   </p>
@@ -621,9 +621,9 @@ const LiveMediaKit = () => {
       </section>
 
       {/* Final CTA */}
-      <section className="relative z-10 px-4 md:px-6 py-12 md:py-32 text-center">
+      <section className="relative z-10 px-4 md:px-6 py-5 md:py-8 md:py-32 text-center">
         <div className="max-w-3xl mx-auto space-y-6 md:space-y-8">
-          <h2 className={`text-3xl md:text-5xl lg:text-7xl font-black leading-tight break-words px-2 ${theme.text}`}>
+          <h2 className={`text-xl sm:text-3xl md:text-5xl lg:text-7xl font-semibold leading-tight break-words px-2 ${theme.text}`}>
             Let's create something{" "}
             <span className={`italic font-serif ${themeKey === 'dark' ? 'text-blue-500' : 'text-blue-600'}`}>
               extraordinary
@@ -637,7 +637,7 @@ const LiveMediaKit = () => {
               rel="noopener noreferrer"
               className="w-full md:w-auto"
             >
-              <button className={`w-full md:w-auto bg-gradient-to-r ${themeKey === 'dark' ? 'from-blue-600 to-blue-800' : 'from-blue-600 to-blue-800'} px-8 md:px-10 py-3 md:py-4 rounded-2xl font-bold text-sm md:text-lg text-white hover:shadow-[0_0_30px_rgba(37,99,235,0.4)] transition-all`}>
+              <button className={`w-full md:w-auto bg-gradient-to-r ${themeKey === 'dark' ? 'from-blue-600 to-blue-800' : 'from-blue-600 to-blue-800'} px-4 md:px-10 py-3 md:py-4 rounded-2xl font-bold text-sm md:text-lg text-white hover:shadow-[0_0_30px_rgba(37,99,235,0.4)] transition-all`}>
                 Start Collaboration
               </button>
             </a>
@@ -647,7 +647,7 @@ const LiveMediaKit = () => {
               rel="noopener noreferrer"
               className="w-full md:w-auto"
             >
-              <button className={`w-full md:w-auto ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200'} backdrop-blur-md px-8 md:px-10 py-3 md:py-4 rounded-2xl font-bold text-sm md:text-lg hover:bg-white/10 transition-all flex items-center justify-center gap-2 ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>
+              <button className={`w-full md:w-auto ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200'} backdrop-blur-md px-4 md:px-10 py-3 md:py-4 rounded-2xl font-bold text-sm md:text-lg hover:bg-white/10 transition-all flex items-center justify-center gap-2 ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>
                 <Mail size={18} className="md:w-5 md:h-5" /> Send Message
               </button>
             </a>

@@ -66,8 +66,8 @@ function WorkspacePricing({ workspace }: { workspace: string }) {
           {role === "agency" && " One plan covers your client workspaces."}
         </p>
       </header>
-      {params.get("checkout") === "test" && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
-        You returned from Razorpay Test Mode. Your publishing access and balance are unchanged.
+      {params.has("checkout") && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
+        {query.data?.pending_plan ? "Checking your Razorpay payment. Keep this page open until access is confirmed." : "Check your current access below. Verified purchases appear in the transaction ledger."}
       </p>}
       {query.isPending ? <p role="status">Loading publishing plans…</p> : query.isError ? (
         <Button variant="outline" onClick={() => void query.refetch()}>Retry loading plans</Button>
@@ -122,9 +122,12 @@ export default function WorkspacePayments({ section, agencyView = false, clientV
   agencyView?: boolean;
   clientView?: boolean;
 }) {
+  const [clientTab, setClientTab] = useState<"payouts" | "ledger">("payouts");
   const { activeBrandId, brands, isLoading, error, fetchWorkspaces } = useWorkspace();
   const { role } = useAuth();
   const { pathname, search, hash } = useLocation();
+  const returnedWorkspace = new URLSearchParams(search).get("workspace");
+  const pricingWorkspace = brands.some(brand => brand.id === returnedWorkspace) ? returnedWorkspace : activeBrandId;
   const workspaceName = brands.find(brand => brand.id === activeBrandId)?.company_name;
   // Keep existing bookmarks and provider return URLs working for agency users.
   if (role === "agency" && !agencyView && !clientView) {
@@ -157,11 +160,15 @@ export default function WorkspacePayments({ section, agencyView = false, clientV
           )
           : clientView ? (
             <>
-              <WorkspaceCampaignPayments key={activeBrandId} workspace={activeBrandId} />
-              <WorkspaceFinanceLedger key={"ledger:" + activeBrandId} workspace={activeBrandId} workspaceName={workspaceName} clientOnly />
+              <nav aria-label="Client finance views" className="flex flex-wrap gap-2">
+                <Button variant={clientTab === "payouts" ? "default" : "outline"} aria-pressed={clientTab === "payouts"} onClick={() => setClientTab("payouts")}>Campaign funding &amp; creator payouts</Button>
+                <Button variant={clientTab === "ledger" ? "default" : "outline"} aria-pressed={clientTab === "ledger"} onClick={() => setClientTab("ledger")}>Transaction ledger</Button>
+              </nav>
+              {clientTab === "payouts" ? <WorkspaceCampaignPayments key={activeBrandId} workspace={activeBrandId} />
+                : <WorkspaceFinanceLedger key={activeBrandId} workspace={activeBrandId} workspaceName={workspaceName} clientOnly />}
             </>
           )
-          : section === "pricing" ? <WorkspacePricing workspace={activeBrandId} />
+          : section === "pricing" ? <WorkspacePricing workspace={pricingWorkspace ?? activeBrandId} />
           : section === "ledger" ? <WorkspaceFinanceLedger key={activeBrandId} workspace={activeBrandId} workspaceName={workspaceName} />
           : <>
             <WorkspacePageHeader title="Campaign payments" context={workspaceName} />

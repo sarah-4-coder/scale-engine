@@ -1,19 +1,27 @@
-// Push only. Authenticated pages and API responses stay under normal browser caching.
+// A push opens a fresh route even when the installed app is already suspended.
 self.addEventListener("push", event => {
-  let tag;
-  try { tag = event.data?.json().tag; } catch { /* Empty push */ }
-  event.waitUntil(self.registration.showNotification(new URL(self.registration.scope).pathname === "/dashboard" ? "Dotfluence Creator" : "Dotfluence", {
-    body: "You have a new update. Open your dashboard to see the details.",
-    icon: "/creator-192.png", tag,
+  let payload = {};
+  try { payload = event.data?.json() ?? {}; } catch { /* Empty push */ }
+  const creator = new URL(self.registration.scope).pathname === "/dashboard";
+  event.waitUntil(self.registration.showNotification(payload.title || "Dotfluence", {
+    body: "Open Dotfluence to view the update.",
+    icon: "/creator-192.png",
+    tag: payload.tag,
+    data: { page: payload.page || (creator ? "/dashboard" : "/company/login") },
   }));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const url = new URL(new URL(self.registration.scope).pathname === "/dashboard" ? "/dashboard" : "/company/login", self.location.origin).href;
+    const url = new URL(event.notification.data?.page || "/dashboard", self.location.origin);
+    if (url.origin !== self.location.origin) return;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const dashboard = windows.find(client => client.url === url);
-    if (dashboard) return dashboard.focus();
-    return self.clients.openWindow(url);
+    const current = windows.find(client => new URL(client.url).origin === url.origin && new URL(client.url).pathname.startsWith("/dashboard") === url.pathname.startsWith("/dashboard"));
+    url.searchParams.set("notice", Date.now().toString());
+    if (current) {
+      const navigated = await current.navigate(url.href).catch(() => null);
+      if (navigated) return navigated.focus();
+    }
+    return self.clients.openWindow(url.href);
   })());
 });

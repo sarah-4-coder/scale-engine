@@ -96,7 +96,6 @@ const AllCampaigns = () => {
   } = useInfluencerTheme();
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false); // mobile search expand
   const [zapTooltip, setZapTooltip] = useState(false);  // first-time zap hint
   const [detailsCampaign, setDetailsCampaign] = useState<Campaign | null>(null);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
@@ -130,10 +129,15 @@ const AllCampaigns = () => {
   }, [campaigns, creatorNiches]);
 
   const returnCampaignId = searchParams.get("campaign");
+  const refreshCampaigns = campaignsQuery.refetch;
+  useEffect(() => {
+    if (returnCampaignId && userId) void refreshCampaigns();
+  }, [returnCampaignId, refreshCampaigns, userId]);
   useEffect(() => {
     if (!returnCampaignId || loading || profileQuery.isError || campaignsQuery.isError) return;
     const campaign = matchingCampaigns.find(item => item.id === returnCampaignId);
-    if (campaign) setDetailsCampaign(campaign);
+    if (!campaign) return;
+    setDetailsCampaign(campaign);
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       next.delete("campaign");
@@ -258,7 +262,7 @@ const AllCampaigns = () => {
   ------------------------------- */
   return (
     <div 
-      className="min-h-screen relative overflow-hidden pb-20 md:pb-0 transition-colors duration-500"
+      className="min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500"
       style={{ background: theme.background }}
     >
       {/* Animated Theme Background */}
@@ -271,9 +275,9 @@ const AllCampaigns = () => {
       <MobileBottomNav />
 
       {/* CONTENT */}
-      <main className="relative z-10 px-4 md:px-8 py-6 md:py-12 max-w-7xl mx-auto">
+      <main className="creator-page relative z-10 px-4 md:px-8 py-6 md:py-12 max-w-7xl mx-auto">
         {/* HEADER */}
-        <div className="mb-4 md:mb-8">
+        <div className="creator-page-heading mb-4 md:mb-8">
           {/* Title row */}
           <div className="flex items-center justify-between gap-3 mb-3 md:mb-4">
             <div>
@@ -295,48 +299,17 @@ const AllCampaigns = () => {
 
           {/* ─── MOBILE UNIFIED TOOLBAR ───────────────────── */}
           <div className="md:hidden mb-3">
-            {searchOpen ? (
-              <div className="flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
-                <input
-                  autoFocus
-                  type="text"
-                  placeholder="Search campaigns..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className={`flex-1 px-4 py-2.5 rounded-2xl text-sm ${theme.card} ${theme.text} placeholder:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary/30 border border-white/10 shadow-lg transition-all`}
-                />
-                <button
-                  onClick={() => { setSearchOpen(false); setSearchTerm(""); }}
-                  className={`p-2.5 rounded-2xl border shrink-0 transition-all ${
-                    themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white/50' : 'bg-slate-100 border-slate-200 text-slate-400'
-                  }`}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
               <div className={`flex items-center gap-2 px-3 py-2 rounded-2xl border ${
                 themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200'
               }`}>
-                {/* Search trigger */}
-                <button className="flex-1 flex items-center gap-2" onClick={() => setSearchOpen(true)}>
-                  <Search size={14} className={themeKey === 'dark' ? 'text-white/30 shrink-0' : 'text-slate-400 shrink-0'} />
-                  {searchTerm ? (
-                    <span className="text-xs text-primary font-semibold truncate">{searchTerm}</span>
-                  ) : (
-                    <span className={`text-xs ${ themeKey === 'dark' ? 'text-white/30' : 'text-slate-400'}`}>Search campaigns...</span>
-                  )}
-                </button>
-                {/* Clear active search */}
-                {searchTerm && (
-                  <button onClick={() => setSearchTerm("")} className="shrink-0 text-primary">
-                    <X size={12} />
-                  </button>
-                )}
+                <Search size={17} className="shrink-0 text-muted-foreground" />
+                <input type="search" aria-label="Search campaigns" placeholder="Search campaigns" value={searchTerm}
+                  onChange={event => setSearchTerm(event.target.value)}
+                  className="min-h-11 min-w-0 flex-1 bg-transparent text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
                 {/* Divider */}
                 <div className={`h-4 w-px shrink-0 ${ themeKey === 'dark' ? 'bg-white/10' : 'bg-slate-300'}`} />
                 {/* Mobile count */}
-                <span className={`text-[10px] font-black shrink-0 ${ themeKey === 'dark' ? 'text-white/30' : 'text-slate-400'}`}>
+                <span className={`text-[10px] font-semibold shrink-0 ${ themeKey === 'dark' ? 'text-white/30' : 'text-slate-400'}`}>
                   {displayedCampaigns.length}
                 </span>
                 {/* Divider */}
@@ -349,7 +322,9 @@ const AllCampaigns = () => {
                       setZapTooltip(true);
                       setTimeout(() => setZapTooltip(false), 2800);
                     }}
-                    className={`flex items-center gap-1 px-2 py-1 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
+                    aria-pressed={fastApprovalOnly}
+                    aria-label="Fast approval only"
+                    className={`flex min-h-11 items-center gap-1 px-2 py-1 rounded-xl font-semibold text-[10px] uppercase tracking-widest transition-all ${
                       fastApprovalOnly
                         ? 'bg-amber-500 text-white shadow-[0_0_12px_rgba(245,158,11,0.5)]'
                         : themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'
@@ -370,7 +345,6 @@ const AllCampaigns = () => {
                   )}
                 </div>
               </div>
-            )}
           </div>
           <div className="hidden md:flex items-center gap-3">
             <div className="relative flex-1">
@@ -385,7 +359,7 @@ const AllCampaigns = () => {
             <button
               onClick={() => setFastApprovalOnly(v => !v)}
               title="Show only brands that approve within 24 hours"
-              className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-widest border transition-all shrink-0 ${
+              className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-semibold text-xs uppercase tracking-widest border transition-all shrink-0 ${
                 fastApprovalOnly
                   ? 'bg-amber-500 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.4)]'
                   : themeKey === 'dark'
@@ -409,7 +383,7 @@ const AllCampaigns = () => {
             }} disabled={profileQuery.isFetching || campaignsQuery.isFetching}>Try again</Button>
           </div>
         ) : loading ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 md:gap-6">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3 md:gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <CampaignCardSkeleton key={i} theme={theme} />
             ))}
@@ -418,13 +392,13 @@ const AllCampaigns = () => {
           <>
             {/* CAMPAIGNS GRID */}
             {!creatorNiches.size ? (
-              <div className={"space-y-4 rounded-xl p-8 text-center " + theme.card}>
+              <div className={"space-y-4 rounded-xl p-4 sm:p-8 text-center " + theme.card}>
                 <h3 className={"text-lg font-semibold " + theme.text}>Add your niches to see campaigns</h3>
                 <p className={theme.muted}>Choose the topics you create content about.</p>
                 <Button asChild><Link to="/profile-setup">Add niches</Link></Button>
               </div>
             ) : displayedCampaigns.length === 0 ? (
-              <div className={`${theme.card} ${theme.radius} p-12 text-center`}>
+              <div className={`${theme.card} ${theme.radius} p-5 md:p-7 text-center`}>
                 {searchTerm ? (
                   <>
                     <p className={theme.muted}>
@@ -468,31 +442,31 @@ const AllCampaigns = () => {
                       whileHover={{ y: -4 }}
                     >
                       <Card
-                        className={`${theme.card} ${theme.radius} overflow-hidden transition-all duration-500 hover:shadow-2xl hover:shadow-blue-500/10 h-full flex flex-col border group ${
+                        className={`${theme.card} ${theme.radius} overflow-hidden transition-all duration-500 hover:border-primary/30 h-full flex flex-col border group ${
                           isFastApproval
                             ? 'border-amber-500/20 hover:border-amber-500/40'
                             : 'border-white/5'
                         }`}
                       >
-                        <CardHeader className="pb-3">
+                        <CardHeader className="px-3.5 pt-3.5 pb-2 sm:px-4">
                           {/* Badge Row */}
                           <div className="flex items-center gap-2 mb-2 flex-wrap">
                             {isFastApproval && (
-                              <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-black uppercase tracking-widest">
+                              <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-semibold uppercase tracking-widest">
                                 <Zap size={10} className="fill-amber-400" /> Fast Approval
                               </span>
                             )}
                             {matchScore !== null ? (
-                              <span className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-black uppercase tracking-widest ${matchColor}`}>
+                              <span className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold uppercase tracking-widest ${matchColor}`}>
                                 <TrendingUp size={10} /> {matchScore}% Match
                               </span>
                             ) : (
-                              <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-white/30 text-[10px] font-black uppercase tracking-widest">
+                              <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-white/30 text-[10px] font-semibold uppercase tracking-widest">
                                 <AlertCircle size={10} /> Set Niches
                               </span>
                             )}
                           </div>
-                          <CardTitle className={`text-lg ${theme.text}`}>
+                          <CardTitle className={`text-base leading-snug ${theme.text}`}>
                             {campaign.name}
                           </CardTitle>
                           {campaign.brand_profiles && (
@@ -530,7 +504,7 @@ const AllCampaigns = () => {
                           )}
                         </CardHeader>
 
-                        <CardContent className="space-y-5 flex-grow flex flex-col px-6 pb-6">
+                        <CardContent className="space-y-2 flex-grow flex flex-col px-3.5 pb-3.5 sm:px-4">
                           {/* Niches */}
                           <div className="flex flex-wrap gap-2">
                             {campaign.niches?.slice(0, 3).map((niche) => (
@@ -643,7 +617,7 @@ const AllCampaigns = () => {
                               <Button
                                 disabled={profile?.is_blocked || profileQuery.isLoading || profileQuery.isError || (!!profile?.profile_completed && !!unavailable) || unavailable === "Applications are closed"}
                                 onClick={() => handleOpenApplyModal(campaign)}
-                                className={`flex-1 rounded-xl font-black transition-all shadow-lg hover:shadow-primary/20 ${themeKey === 'dark' ? 'bg-primary hover:bg-primary/90 text-white' : 'bg-primary hover:bg-primary/90 text-white'}`}
+                                className={`flex-1 rounded-xl font-semibold transition-all shadow-lg hover:shadow-primary/20 ${themeKey === 'dark' ? 'bg-primary hover:bg-primary/90 text-white' : 'bg-primary hover:bg-primary/90 text-white'}`}
                               >
                                 <Sparkles className="h-4 w-4 mr-2" />
                                 {profile?.profile_completed ? "Apply" : "Complete profile"}
@@ -677,7 +651,7 @@ const AllCampaigns = () => {
       <Dialog open={!!detailsCampaign} onOpenChange={(open) => {
         if (!open) setDetailsCampaign(null);
       }}>
-        <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
+        <DialogContent className="creator-dialog max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
           {detailsCampaign && (
             <>
               <DialogHeader>
@@ -734,7 +708,7 @@ const AllCampaigns = () => {
 
       {/* APPLICATION MODAL */}
       <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>
-        <DialogContent className={`${theme.card} border flex flex-col md:max-w-md ${theme.text} p-6 overflow-hidden rounded-xl bg-card border-white/10`}>
+        <DialogContent className={`${theme.card} creator-dialog border flex flex-col md:max-w-md ${theme.text} p-3.5 sm:p-6 overflow-hidden rounded-xl bg-card border-white/10`}>
           <DialogHeader>
             <DialogTitle className={`text-xl font-bold ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>Apply for Campaign</DialogTitle>
             <DialogDescription className={theme.muted}>

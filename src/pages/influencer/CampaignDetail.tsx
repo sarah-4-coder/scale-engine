@@ -544,7 +544,7 @@ const CampaignDetail = () => {
           style={{ background: theme.background }}
         />
         <InfluencerNavbar currentTheme={themeKey} />
-        <main className="relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
+        <main className="creator-page relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
           <DetailSkeleton theme={theme} />
         </main>
       </div>
@@ -574,7 +574,7 @@ const CampaignDetail = () => {
       {/* Navbar */}
       <InfluencerNavbar currentTheme={themeKey} />
 
-      <main className="relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
+      <main className="creator-page relative z-10 px-3 md:px-6 py-4 md:py-10 max-w-4xl mx-auto">
         {/* Back Button */}
         <Button
           variant="ghost"
@@ -591,16 +591,16 @@ const CampaignDetail = () => {
           <CardHeader className="p-3 md:p-6">
             <div className="flex flex-col gap-3">
               <div className="flex-1 min-w-0">
-                <CardTitle className={`text-lg md:text-lg md:text-2xl ${theme.text} mb-1 md:mb-2`}>
+                <CardTitle className={`creator-title break-words text-lg md:text-2xl ${theme.text} mb-1 md:mb-2`}>
                   {campaign.name}
                 </CardTitle>
                                  {/* Brand Identity Section */}
                 {campaign.brand_profiles && (
-                  <div className={`mt-4 p-5 rounded-2xl ${themeKey === 'light' ? 'bg-blue-50/50 border-blue-200/60' : 'bg-white/5 border-white/10'} space-y-4 backdrop-blur-sm`}>
+                  <div className={`mt-4 p-3 sm:p-5 rounded-2xl ${themeKey === 'light' ? 'bg-blue-50/50 border-blue-200/60' : 'bg-white/5 border-white/10'} space-y-4 backdrop-blur-sm`}>
                     <div className="flex items-center justify-between">
                       <div className="flex flex-col">
                         <span className={`text-[10px] font-bold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-primary/70' : 'text-muted-foreground opacity-50'} mb-1`}>Partnering Brand</span>
-                        <h4 className={`text-lg font-bold tracking-tight ${themeKey === 'light' ? 'text-slate-900' : 'text-white'} flex items-center gap-2`}>
+                        <h4 className={`text-lg font-bold tracking-tight ${themeKey === 'light' ? 'text-slate-900' : 'text-white'} flex flex-wrap items-center gap-2 break-words`}>
                           {campaign.brand_profiles.company_name}
                           {campaign.brand_profiles.is_verified ? (
                             <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.2)]' : 'bg-blue-500/10 border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.2)]'}`}>
@@ -799,7 +799,7 @@ const CampaignDetail = () => {
                         <FileIcon className={`h-4 w-4 md:h-5 md:w-5 ${agreementStyles.iconColor}`} />
                       </div>
                       <div>
-                        <h3 className={`text-sm md:text-base font-extrabold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-blue-50'}`}>Partnership Agreement</h3>
+                        <h3 className={`text-sm md:text-base font-semibold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-blue-50'}`}>Partnership Agreement</h3>
                         <p className={`text-[9px] md:text-xs font-medium ${themeKey === 'light' ? 'text-blue-700/70' : 'text-primary/60'}`}>
                           {contract?.status === 'signed' 
                             ? `Digitally Signed on ${new Date(contract.signed_at).toLocaleDateString()}` 
@@ -877,7 +877,7 @@ const CampaignDetail = () => {
                             )}
                           </div>
                           <div>
-                            <h4 className={`text-sm font-black ${agreementStyles.statusColor}`}>
+                            <h4 className={`text-sm font-semibold ${agreementStyles.statusColor}`}>
                               {application.funding_status === 'settled' 
                                 ? 'PAID (Transfer Complete)' 
                                 : application.funding_status === 'funded'
@@ -922,26 +922,26 @@ const CampaignDetail = () => {
                         
                         {application.funding_status !== 'settled' && (
                           <div className={`flex flex-col md:items-end p-2 md:p-0 border-l md:border-0 ${themeKey === 'light' ? 'border-blue-200' : 'border-white/10'}`}>
-                            <span className={`text-[9px] font-extrabold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-primary/50' : 'text-primary/50'}`}>Platform Status</span>
-                            <span className={`text-xs font-black ${agreementStyles.statusColor}`}>
+                            <span className={`text-[9px] font-semibold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-primary/50' : 'text-primary/50'}`}>Platform Status</span>
+                            <span className={`text-xs font-semibold ${agreementStyles.statusColor}`}>
                               {application.funding_status === 'funded' ? 'Verified & Queued' : 'Verification Pending'}
                             </span>
                           </div>
                         )}
                       </div>
 
-                      <div className={`grid grid-cols-3 gap-4 pt-4 border-t ${themeKey === 'light' ? 'border-blue-200/40' : 'border-blue-500/10'}`}>
+                      <div className={`grid grid-cols-1 gap-3 min-[380px]:grid-cols-3 pt-4 border-t ${themeKey === 'light' ? 'border-blue-200/40' : 'border-blue-500/10'}`}>
                         <div>
                           <p className={`text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 ${themeKey === 'light' ? 'text-blue-950' : 'text-white'}`}>Gross Amount</p>
-                          <p className={`text-lg font-black tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-white'}`}>₹{application.final_payout}</p>
+                          <p className={`text-lg font-semibold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-white'}`}>₹{application.final_payout}</p>
                         </div>
                         <div>
                           <p className="text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 text-red-500">Withholding recorded</p>
-                          <p className="text-lg font-black tracking-tight text-red-500">-₹{application.tds_amount || 0}</p>
+                          <p className="text-lg font-semibold tracking-tight text-red-500">-₹{application.tds_amount || 0}</p>
                         </div>
                         <div className="text-right">
                           <p className={`text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 ${agreementStyles.statusColor}`}>Net In-Hand</p>
-                          <p className={`text-xl font-black tracking-tight ${agreementStyles.statusColor}`}>{(application.net_payout ?? payoutTransaction?.amount) != null
+                          <p className={`text-xl font-semibold tracking-tight ${agreementStyles.statusColor}`}>{(application.net_payout ?? payoutTransaction?.amount) != null
                             ? "₹" + (application.net_payout ?? payoutTransaction?.amount)?.toLocaleString("en-IN") : "To be confirmed"}</p>
                         </div>
                       </div>
@@ -968,7 +968,7 @@ const CampaignDetail = () => {
               <CardHeader className="p-3 md:p-6">
                 <CardTitle className="text-base md:text-xl">Actions</CardTitle>
               </CardHeader>
-              <CardContent className="p-3 md:p-6 pt-0 space-y-3 md:space-y-4">
+              <CardContent className="p-3 pt-0 space-y-2.5">
                 {/* SHORTLISTED - CAN NEGOTIATE */}
                 {application.status === "shortlisted" && (
                   <div id="offer" className="scroll-mt-24 space-y-3 md:space-y-4">
@@ -1497,7 +1497,7 @@ const CampaignDetail = () => {
                         <div className="p-4 rounded-full bg-blue-500/10 mb-4">
                           <DollarSign className={`h-12 w-12 md:h-16 md:w-16 text-primary`} />
                         </div>
-                        <p className={`text-base md:text-lg font-black ${theme.text} mb-1 md:mb-2 uppercase tracking-tight`}>
+                        <p className={`text-base md:text-lg font-semibold ${theme.text} mb-1 md:mb-2 uppercase tracking-tight`}>
                           Payment Received! 💰
                         </p>
                         <p className={`${theme.muted} text-xs md:text-sm font-medium`}>
@@ -1552,10 +1552,10 @@ const CampaignDetail = () => {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="fixed inset-0 flex items-center justify-center z-50 p-6 md:p-4"
+              className="fixed inset-0 flex items-center justify-center z-50 p-3.5 sm:p-6 md:p-4"
             >
               <Card
-                className={`${theme.card} ${theme.radius} w-full max-w-md`}
+                className={`${theme.card} creator-modal-card w-full max-w-sm`}
               >
                 <CardHeader className="p-3 md:p-6">
                   <CardTitle className="text-base md:text-xl">
@@ -1565,7 +1565,7 @@ const CampaignDetail = () => {
                     Request a different payout amount
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-3 md:p-6 pt-0 space-y-3 md:space-y-4">
+                <CardContent className="p-3 pt-0 space-y-2.5">
                   <div>
                     <label className={`text-xs md:text-sm ${theme.text} mb-1 md:mb-2 block`}>
                       Requested Amount (₹)
@@ -1583,7 +1583,7 @@ const CampaignDetail = () => {
                     <label className={`text-xs md:text-sm ${theme.text} mb-1 md:mb-2 block`}>
                       Note (Optional)
                     </label>
-                    <Textarea className="min-h-[120px] md:min-h-[100px] text-base text-xs md:text-sm"
+                    <Textarea className="min-h-20 md:min-h-[100px] text-base text-xs md:text-sm"
                       placeholder="Explain your request..."
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
@@ -1634,7 +1634,7 @@ const CampaignDetail = () => {
               className="fixed inset-0 flex items-center justify-center z-50 p-3 md:p-4"
             >
               <Card
-                className={`${theme.card} ${theme.radius} w-full max-w-md border-2 border-red-500/30`}
+                className={`${theme.card} creator-modal-card w-full max-w-sm border border-red-500/30`}
               >
                 <CardHeader className="p-3 md:p-6">
                   <div className="flex items-center gap-3 md:gap-2 md:gap-3">
@@ -1647,7 +1647,7 @@ const CampaignDetail = () => {
                     This action cannot be undone
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-3 md:p-6 pt-0 space-y-3 md:space-y-4">
+                <CardContent className="p-3 pt-0 space-y-2.5">
                   <p className={`text-xs md:text-sm ${theme.text}`}>
                     Are you sure you want to leave this campaign? You will be
                     removed from the campaign and cannot reapply.

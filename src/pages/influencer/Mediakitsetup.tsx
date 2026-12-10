@@ -434,7 +434,7 @@ const MediaKitSetup = () => {
   const progress = ((step - 1) / totalSteps) * 100;
 
   return (
-    <div className={`min-h-screen ${themeKey === 'light' ? 'bg-slate-50' : 'bg-[#050505]'} pb-20 md:pb-0`}>
+    <div className={`min-h-screen ${themeKey === 'light' ? 'bg-slate-50' : 'bg-[#050505]'} creator-bottom-space md:pb-0`}>
      
 
       <div className="fixed inset-0 z-0 pointer-events-none">
@@ -442,9 +442,9 @@ const MediaKitSetup = () => {
         <div className={`absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] ${themeKey === 'light' ? 'bg-blue-600/10' : 'bg-blue-600/10'} blur-[120px] rounded-full`} />
       </div>
 
-      <div className="relative z-10 max-w-4xl mx-auto px-4 py-6 md:py-12 space-y-6 md:space-y-8">
+      <div className="creator-page relative z-10 max-w-4xl mx-auto px-4 py-6 md:py-12 space-y-6 md:space-y-8">
         {/* Header */}
-        <div className="text-center space-y-3 md:space-y-4">
+        <div className="creator-page-heading text-left sm:text-center space-y-3 md:space-y-4">
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -453,7 +453,7 @@ const MediaKitSetup = () => {
             <Sparkles size={14} className={themeKey === 'light' ? 'text-blue-600' : 'text-blue-400'} />
             Premium Media Kit Setup
           </motion.div>
-          <h1 className={`text-3xl md:text-4xl lg:text-5xl font-black ${themeKey === 'light' ? 'text-black' : 'text-white'} break-words`}>
+          <h1 className={`text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-semibold ${themeKey === 'light' ? 'text-black' : 'text-white'} break-words`}>
             Build Your Professional{" "}
             <span className={`text-transparent bg-clip-text bg-gradient-to-r ${themeKey === 'light' ? 'from-blue-600 to-blue-400' : 'from-blue-400 to-blue-600'}`}>
               Portfolio
@@ -517,7 +517,7 @@ const MediaKitSetup = () => {
                             className="w-full h-full rounded-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full rounded-full bg-white/10 flex items-center justify-center text-3xl md:text-4xl font-bold text-white">
+                          <div className="w-full h-full rounded-full bg-white/10 flex items-center justify-center text-xl sm:text-3xl md:text-4xl font-bold text-white">
                             {profile?.instagram_handle?.charAt(0).toUpperCase()}
                           </div>
                         )}
@@ -720,9 +720,9 @@ const MediaKitSetup = () => {
                 </Card>
               ) : (
                 <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'} rounded-2xl md:rounded-3xl`}>
-                  <CardContent className="p-8 text-center">
+                  <CardContent className="p-4 sm:p-8 text-center">
                     <div className="flex flex-col items-center gap-3">
-                      <div className="h-16 w-16 rounded-full bg-blue-500/10 flex items-center justify-center">
+                      <div className="h-11 w-11 rounded-full bg-blue-500/10 flex items-center justify-center">
                         <LinkIcon className="h-8 w-8 text-blue-600" />
                       </div>
                       <div>
@@ -958,16 +958,16 @@ const MediaKitSetup = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
             >
-              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-2 border-blue-500/30' : 'bg-white border-2 border-blue-500/10 shadow-2xl shadow-blue-500/5'} rounded-2xl md:rounded-3xl`}>
-                <CardContent className="p-8 md:p-12 text-center space-y-6 md:space-y-8">
+              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-2 border-blue-500/30' : 'bg-white border-2 border-blue-500/10 shadow-sm sm:shadow-2xl shadow-blue-500/5'} rounded-2xl md:rounded-3xl`}>
+                <CardContent className="p-4 sm:p-8 md:p-12 text-center space-y-6 md:space-y-8">
                   <div className="flex justify-center">
-                    <div className="h-20 w-20 md:h-24 md:w-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <div className="h-14 w-14 md:h-24 md:w-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
                       <CheckCircle2 className="h-10 w-10 md:h-12 md:w-12 text-white" />
                     </div>
                   </div>
 
                   <div>
-                    <h2 className={`text-3xl md:text-4xl font-black ${theme.text} mb-3`}>
+                    <h2 className={`text-xl sm:text-3xl md:text-4xl font-semibold ${theme.text} mb-3`}>
                       🎉 Media Kit Published!
                     </h2>
                     <p className={`${theme.muted} text-sm md:text-base`}>
@@ -987,7 +987,7 @@ const MediaKitSetup = () => {
                       />
                       <Button
                         onClick={copyMediaKitLink}
-                        className={`text-white font-black px-6 rounded-lg whitespace-nowrap h-12 md:h-auto transition-all ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md' : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'}`}
+                        className={`text-white font-semibold px-6 rounded-lg whitespace-nowrap h-12 md:h-auto transition-all ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md' : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'}`}
                       >
                         Copy Link
                       </Button>
@@ -995,8 +995,8 @@ const MediaKitSetup = () => {
                   </div>
 
                   {/* Next Steps */}
-                  <div className={`${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/30' : 'bg-blue-50 border-blue-100'} border rounded-xl p-6 text-left`}>
-                    <h3 className={`text-lg md:text-xl font-black ${themeKey === 'dark' ? 'text-white' : 'text-blue-900'} mb-4 flex items-center gap-2`}>
+                  <div className={`${themeKey === 'dark' ? 'bg-blue-500/10 border-blue-500/30' : 'bg-blue-50 border-blue-100'} border rounded-xl p-3.5 sm:p-6 text-left`}>
+                    <h3 className={`text-lg md:text-xl font-semibold ${themeKey === 'dark' ? 'text-white' : 'text-blue-900'} mb-4 flex items-center gap-2`}>
                       <Sparkles className="text-blue-600" size={20} />
                       Next Steps
                     </h3>
@@ -1038,7 +1038,7 @@ const MediaKitSetup = () => {
                     </a>
                     <Button
                       onClick={() => setStep(4)}
-                      className={`flex-1 text-white font-black py-6 rounded-xl transition-all border border-transparent ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg' : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'}`}
+                      className={`flex-1 text-white font-semibold py-6 rounded-xl transition-all border border-transparent ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg' : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'}`}
                     >
                       Edit Media Kit
                     </Button>

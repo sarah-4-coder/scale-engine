@@ -1,3 +1,4 @@
+import { WorkspaceCampaignActions } from "@/components/brand/WorkspaceCampaignActions";
 import { CampaignDetailTabs } from "@/components/CampaignDetailTabs";
 /* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
 import { readCreatorContacts } from "@/lib/creatorContacts";
@@ -54,6 +55,11 @@ import { Input } from "@/components/ui/input";
 interface Campaign {
   id: string;
   name: string;
+  brand_id: string;
+  deliverables: string;
+  timeline: string;
+  status: string | null;
+  transfer_request_status: string | null;
   description: string | null;
   managed_by_dotfluence: boolean;
   execution_model: 'agency' | 'brand_self' | 'brand_managed' | 'internal';
@@ -257,7 +263,7 @@ const AdminCampaignDetails = () => {
 
     const { data: campaignData } = await supabase
       .from("campaigns")
-      .select("id, name, description, managed_by_dotfluence, execution_model, brand_user_id, base_payout, platform_fee_percent, slug")
+      .select("id, name, description, managed_by_dotfluence, execution_model, brand_user_id, base_payout, platform_fee_percent, slug, brand_id, deliverables, timeline, status, transfer_request_status")
       .eq("id", campaignId)
       .single();
 
@@ -553,8 +559,9 @@ const AdminCampaignDetails = () => {
               </p>
             </div>
             
-            <div className="flex gap-3">
-               <Button onClick={copyMagicLink} variant="outline" className="rounded-full px-6 border-primary/30 text-primary hover:bg-primary/5">
+            <div className="flex flex-wrap gap-2">
+               {campaign.managed_by_dotfluence && campaign.status !== "archived" && <WorkspaceCampaignActions admin campaign={campaign} onSaved={() => void fetchData()} />}
+               <Button disabled={campaign.status === "archived"} onClick={copyMagicLink} variant="outline" className="rounded-full px-6 border-primary/30 text-primary hover:bg-primary/5">
                   <ExternalLink className="mr-2 h-4 w-4" /> Copy Magic Link
                </Button>
                <Button onClick={exportCSV} variant="outline" className="rounded-full px-6 bg-card/50">
@@ -566,6 +573,9 @@ const AdminCampaignDetails = () => {
             </div>
           </div>
 
+          {campaign.managed_by_dotfluence && <p className="mb-4 w-fit rounded-lg border bg-muted px-3 py-2 text-sm">
+            {campaign.status === "archived" ? "Archived · records retained" : campaign.transfer_request_status === "accepted" ? "Dotfluence managed · accepted handover" : "Dotfluence managed"}
+          </p>}
           <CampaignDetailTabs campaignId={campaign.id} onOpenPayouts={() => setSelectedIds([])}>
           <CampaignSummary rows={rows} campaign={campaign} />
 

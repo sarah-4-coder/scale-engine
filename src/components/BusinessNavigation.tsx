@@ -9,7 +9,7 @@ const company = [
   ["Creator roster", "/company/roster", Contact],
 ] as const;
 const agency = [
-  ["Overview", "/agency/dashboard", LayoutDashboard], ["Creator roster", "/agency/roster", Contact],
+  ["Overview", "/agency/dashboard", LayoutDashboard], ["Campaigns", "/agency/campaigns", ClipboardList], ["Creator roster", "/agency/roster", Contact],
   ["Managed sourcing", "/company/sourcing?from=agency", Search], ["Finance", "/agency/finance", CreditCard],
   ["Plans & pricing", "/agency/pricing", Ticket], ["Agency profile", "/agency/profile", Settings],
 ] as const;

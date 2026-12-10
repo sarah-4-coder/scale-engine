@@ -61,7 +61,7 @@ export const ShareMyCard = ({ handle, fullName, themeKey }: ShareMyCardProps) =>
         <div className="absolute -top-10 -right-10 w-32 h-32 bg-blue-500/10 blur-[50px] rounded-full pointer-events-none" />
         
         <CardHeader className="px-4 pt-4 md:px-6 md:pt-6">
-          <CardTitle className={`text-xl font-black ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'} flex items-center gap-2`}>
+          <CardTitle className={`text-base font-semibold ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'} flex items-center gap-2`}>
             Share My Kit
             <Sparkles size={16} className="text-blue-500" />
           </CardTitle>
@@ -135,7 +135,7 @@ export const ShareMyCard = ({ handle, fullName, themeKey }: ShareMyCardProps) =>
                 ref={cardRef}
                 className={`p-1 w-full aspect-[4/5] rounded-[2.5rem] bg-gradient-to-br from-blue-600 via-indigo-600 to-fuchsia-600 shadow-2xl overflow-hidden`}
               >
-                <div className={`w-full h-full rounded-[2.3rem] p-8 flex flex-col items-center justify-between text-center relative overflow-hidden ${
+                <div className={`w-full h-full rounded-[2.3rem] p-4 flex flex-col items-center justify-between text-center relative overflow-hidden ${
                   themeKey === 'dark' ? 'bg-[#0a0a0a]' : 'bg-white'
                 }`}>
                   {/* Subtle pattern background */}
@@ -154,7 +154,7 @@ export const ShareMyCard = ({ handle, fullName, themeKey }: ShareMyCardProps) =>
                     </div>
                   </div>
 
-                  <div className={`p-4 rounded-3xl ${themeKey === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-slate-50 border border-slate-100'} shadow-inner`}>
+                  <div className={`p-4 rounded-xl ${themeKey === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-slate-50 border border-slate-100'} shadow-inner`}>
                     <div className={`p-3 rounded-2xl ${themeKey === 'dark' ? 'bg-white' : 'bg-white shadow-xl'}`}>
                       <QRCodeSVG value={mediaKitUrl} size={160} level="H" />
                     </div>
@@ -176,7 +176,7 @@ export const ShareMyCard = ({ handle, fullName, themeKey }: ShareMyCardProps) =>
                 <Button 
                   onClick={downloadCard}
                   disabled={downloading}
-                  className="w-full h-14 rounded-2xl bg-white text-black hover:bg-slate-100 font-black text-base shadow-xl active:scale-[0.98] transition-all"
+                  className="w-full h-11 rounded-2xl bg-white text-black hover:bg-slate-100 font-black text-base shadow-xl active:scale-[0.98] transition-all"
                 >
                   {downloading ? (
                     <span className="animate-spin rounded-full h-5 w-5 border-t-2 border-slate-900" />

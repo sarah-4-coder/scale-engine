@@ -30,3 +30,81 @@ body[data-creator-appearance] {
 }
 [data-creator-appearance] [data-studio-backdrop] > div { display:none; }
 [data-creator-appearance] .bg-primary.text-white { color:hsl(var(--primary-foreground)); }
+
+/* Creator app chrome and small-screen layout. */
+@media (max-width: 767px) {
+  .creator-mobile-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .creator-bottom-space { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
+  .creator-topbar { padding-top: env(safe-area-inset-top, 0px); }
+  .creator-topbar button { min-width: 44px; min-height: 44px; }
+
+  body[data-creator-appearance] :is(main, .creator-dialog, .account-frame[data-role="creator"]) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-creator-appearance] :is(main, [role="dialog"], .account-frame[data-role="creator"]) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  body[data-creator-appearance] [role="dialog"] {
+    max-height: min(90dvh, calc(100dvh - 2rem));
+    overscroll-behavior: contain;
+    overflow-y: auto;
+  }
+
+  body[data-creator-appearance] .creator-dialog { width: calc(100% - 1.5rem); padding: 1rem; }
+  body[data-creator-appearance] .creator-intro { align-items: center; gap: .625rem; padding: .875rem; border-radius: .875rem; background: hsl(var(--card)); }
+  body[data-creator-appearance] .account-frame[data-role="creator"] .account-form > .min-h-screen { padding-inline: .5rem; }
+  body[data-creator-appearance] [aria-label="Notifications"] { max-height: calc(100dvh - 8rem); overflow-y: auto; }
+  .creator-public-kit { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 767px) {
+  body[data-creator-appearance] .creator-page {
+    padding-inline: .875rem;
+    padding-top: .875rem;
+  }
+  body[data-creator-appearance] .creator-page-heading {
+    margin-bottom: .875rem;
+    padding: .875rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .875rem;
+    background: hsl(var(--card));
+  }
+  body[data-creator-appearance] :is(.creator-page-heading h1, .creator-page-heading h2, .creator-page-heading h3, .creator-title) {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -.025em;
+  }
+  body[data-creator-appearance] .creator-page-heading :is(p, [data-description]) {
+    font-size: .8125rem;
+    line-height: 1.45;
+  }
+}
+
+/* Creator overlays use the same compact spacing as creator cards. */
+body[data-creator-appearance] .creator-dialog {
+  gap: .75rem;
+  padding: 1rem;
+  border-radius: .875rem;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+body[data-creator-appearance] .creator-sheet {
+  padding: 1rem;
+  overscroll-behavior: contain;
+}
+body[data-creator-appearance] :is(.creator-dialog, .creator-sheet, .creator-modal-card) :is(h2, h3) {
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+body[data-creator-appearance] .creator-modal-card {
+  border-radius: .875rem;
+  max-height: 90dvh;
+  overflow-y: auto;
+}

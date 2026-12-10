@@ -112,13 +112,13 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="relative z-10 w-full sm:max-w-xl bg-[#0a0a0a] border-t sm:border border-white/10 rounded-t-[2.5rem] sm:rounded-[2.5rem] overflow-hidden shadow-[0_-20px_80px_rgba(0,0,0,0.8)]"
+            className="relative z-10 w-full sm:max-w-md bg-[#0a0a0a] border-t sm:border border-white/10 rounded-t-xl sm:rounded-xl max-h-[90dvh] overflow-y-auto shadow-[0_-20px_80px_rgba(0,0,0,0.8)]"
           >
             {/* Ambient Accent Line */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1.5 bg-white/10 rounded-full mt-4 sm:hidden" />
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-blue-600 to-transparent opacity-50" />
 
-            <div className="p-8 pb-10 sm:pb-8">
+            <div className="p-4 pb-5">
               {/* Header */}
               <div className="flex items-start justify-between mb-8">
                 <div>
@@ -126,7 +126,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                     <Sparkles size={16} className="text-blue-500" />
                     <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/40">Inquiry Flow</span>
                   </div>
-                  <h2 className="text-3xl font-black text-white tracking-tight leading-tight">
+                  <h2 className="text-lg font-semibold text-white tracking-tight leading-tight">
                     Work with <br/>
                     <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600 italic">
                       {influencerName}
@@ -135,7 +135,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                 </div>
                 <button
                   onClick={handleClose}
-                  className="w-10 h-10 rounded-2xl flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 text-white/50 hover:text-white transition-all"
+                  className="w-10 h-10 rounded-lg flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 text-white/50 hover:text-white transition-all"
                 >
                   <X size={18} />
                 </button>
@@ -166,7 +166,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                           placeholder="Brand / Company Name *"
                           value={form.brand_name}
                           onChange={e => setForm(f => ({ ...f, brand_name: e.target.value }))}
-                          className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-2xl pl-12 pr-4 py-4 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all"
+                          className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-lg pl-12 pr-3 py-2.5 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all"
                         />
                       </div>
                       <div className="relative group">
@@ -176,7 +176,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                           placeholder="Contact Email *"
                           value={form.contact_email}
                           onChange={e => setForm(f => ({ ...f, contact_email: e.target.value }))}
-                          className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-2xl pl-12 pr-4 py-4 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all"
+                          className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-lg pl-12 pr-3 py-2.5 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all"
                         />
                       </div>
                       <div className="relative group">
@@ -186,13 +186,13 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                           placeholder="Brand Website / Social (Optional)"
                           value={form.brand_website}
                           onChange={e => setForm(f => ({ ...f, brand_website: e.target.value }))}
-                          className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-2xl pl-12 pr-4 py-4 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all"
+                          className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-lg pl-12 pr-3 py-2.5 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all"
                         />
                       </div>
                     </div>
                     <button
                       onClick={() => validateStep1() && setStep("campaign")}
-                      className="w-full py-4 mt-4 bg-white text-black font-black rounded-2xl flex items-center justify-center gap-2 hover:bg-slate-100 transition-all active:scale-[0.98]"
+                      className="w-full py-2.5 mt-4 bg-white text-black font-black rounded-lg flex items-center justify-center gap-2 hover:bg-slate-100 transition-all active:scale-[0.98]"
                     >
                       Continue to Details <ChevronRight size={18} />
                     </button>
@@ -213,7 +213,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                             key={type}
                             type="button"
                             onClick={() => setForm(f => ({ ...f, campaign_type: type }))}
-                            className={`py-3.5 px-4 rounded-2xl border text-xs font-black transition-all ${
+                            className={`py-3.5 px-4 rounded-lg border text-xs font-black transition-all ${
                               form.campaign_type === type
                                 ? "bg-blue-600 border-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)]"
                                 : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
@@ -233,7 +233,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                             key={range}
                             type="button"
                             onClick={() => setForm(f => ({ ...f, budget_range: range }))}
-                            className={`py-3.5 px-4 rounded-2xl border text-xs font-black transition-all ${
+                            className={`py-3.5 px-4 rounded-lg border text-xs font-black transition-all ${
                               form.budget_range === range
                                 ? "bg-blue-600 border-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)]"
                                 : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
@@ -253,7 +253,7 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                         rows={3}
                         value={form.brief}
                         onChange={e => setForm(f => ({ ...f, brief: e.target.value }))}
-                        className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-2xl pl-12 pr-4 py-4 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all resize-none"
+                        className="w-full bg-white/5 border border-white/10 text-white placeholder:text-white/20 rounded-lg pl-12 pr-3 py-2.5 text-sm focus:outline-none focus:border-blue-500/50 focus:bg-white/8 transition-all resize-none"
                       />
                       <span className="absolute bottom-3 right-4 text-[9px] font-bold text-white/20 group-focus-within:text-white/40">{form.brief.length}/500</span>
                     </div>
@@ -261,14 +261,14 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                     <div className="flex gap-3">
                       <button
                         onClick={() => setStep("brand")}
-                        className="flex-1 py-4 border border-white/10 text-white/60 font-black rounded-2xl flex items-center justify-center gap-2 hover:bg-white/5 transition-all"
+                        className="flex-1 py-4 border border-white/10 text-white/60 font-black rounded-lg flex items-center justify-center gap-2 hover:bg-white/5 transition-all"
                       >
                         <ChevronLeft size={18} /> Back
                       </button>
                       <button
                         onClick={() => handleSubmit()}
                         disabled={loading}
-                        className="flex-[2] py-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_10px_30px_rgba(37,99,235,0.3)] hover:shadow-[0_10px_40px_rgba(37,99,235,0.5)] active:scale-[0.98]"
+                        className="flex-[2] py-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black rounded-lg flex items-center justify-center gap-2 transition-all shadow-[0_10px_30px_rgba(37,99,235,0.3)] hover:shadow-[0_10px_40px_rgba(37,99,235,0.5)] active:scale-[0.98]"
                       >
                         {loading ? (
                           <span className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-white" />
@@ -290,13 +290,13 @@ export const HireMeModal = ({ open, onClose, influencerId, influencerName }: Hir
                     <div className="w-24 h-24 rounded-[2rem] bg-blue-600/20 border border-blue-500/30 flex items-center justify-center mx-auto mb-8 shadow-[0_0_50px_rgba(37,99,235,0.5)]">
                       <CheckCircle2 className="w-12 h-12 text-blue-400" />
                     </div>
-                    <h3 className="text-3xl font-black text-white mb-3">Sent Successfully!</h3>
+                    <h3 className="text-lg font-semibold text-white mb-3">Sent Successfully!</h3>
                     <p className="text-white/50 text-base leading-relaxed max-w-xs mx-auto">
                       We've fired off your inquiry. <span className="text-blue-400 font-black">{influencerName}</span> will get a notification instantly.
                     </p>
                     <button
                       onClick={handleClose}
-                      className="mt-10 w-full py-4 bg-white/5 border border-white/10 text-white font-black rounded-2xl hover:bg-white/10 transition-all text-sm"
+                      className="mt-10 w-full py-2.5 bg-white/5 border border-white/10 text-white font-black rounded-lg hover:bg-white/10 transition-all text-sm"
                     >
                       Return to Media Kit
                     </button>

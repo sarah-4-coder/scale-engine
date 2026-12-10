@@ -181,7 +181,7 @@ const AccountSetup = () => {
     }
   };
 
-  if (loadError) return <div role="alert" className="space-y-3 p-6 text-center"><p>We couldn’t load your profile details.</p><Button onClick={() => { setLoadError(false); setLoading(true); setAttempt(n => n + 1); }}>Try again</Button></div>;
+  if (loadError) return <div role="alert" className="space-y-3 p-3.5 sm:p-6 text-center"><p>We couldn’t load your profile details.</p><Button onClick={() => { setLoadError(false); setLoading(true); setAttempt(n => n + 1); }}>Try again</Button></div>;
 
   if (loading) {
     return (
@@ -198,15 +198,15 @@ const AccountSetup = () => {
     >
       <ThemedStudioBackground themeKey={themeKey} />
       
-      <div className="max-w-xl mx-auto space-y-8 py-12 px-4 relative z-10">
+      <div className="creator-page max-w-xl mx-auto space-y-5 py-5 px-3 sm:space-y-8 sm:py-12 sm:px-4 relative z-10">
         
-        <header className="space-y-4 text-center md:text-left">
+        <header className="creator-page-heading space-y-4 text-center md:text-left">
            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/10 backdrop-blur-md rounded-full border border-white/20">
               <ShieldCheck className="w-3.5 h-3.5 text-white" />
-              <p className="text-[9px] uppercase font-black text-white tracking-widest">Profile Setup</p>
+              <p className="text-[9px] uppercase font-semibold text-white tracking-widest">Profile Setup</p>
            </div>
            <div className="space-y-2">
-              <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight text-white">
+              <h1 className="text-2xl sm:text-3xl md:text-5xl font-semibold tracking-tight leading-tight text-white">
                 Complete Your <span style={{ color: "hsl(var(--primary))" }}>Creative Profile</span>
               </h1>
               <p className="text-base font-medium text-white/70">
@@ -215,11 +215,11 @@ const AccountSetup = () => {
            </div>
         </header>
 
-        <Card className="bg-white/90 backdrop-blur-xl border-white/20 shadow-2xl rounded-[2rem] p-6 md:p-10 overflow-hidden">
-            <form onSubmit={handleSubmit} className="space-y-8">
+        <Card className="bg-card border-border shadow-sm rounded-xl p-3.5 sm:p-6 md:p-10 overflow-hidden">
+            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
               <div className="space-y-6">
                 <div className="text-center md:text-left">
-                  <h3 className="text-lg font-black flex items-center gap-2 justify-center md:justify-start text-slate-900">
+                  <h3 className="text-lg font-semibold flex items-center gap-2 justify-center md:justify-start text-slate-900">
                     <Sparkles className="w-5 h-5" style={{ color: "hsl(var(--primary))" }} /> Creative Identity
                   </h3>
                   <p className="text-sm text-slate-500 font-medium">Add your details to attract more brands.</p>
@@ -227,9 +227,9 @@ const AccountSetup = () => {
 
                 {/* Profile Pic */}
                 <div className="flex flex-col items-center gap-4">
-                   <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Profile Picture</Label>
+                   <Label className="text-[10px] uppercase font-semibold text-slate-400 tracking-widest">Profile Picture</Label>
                    <div className="relative group">
-                       <div className={`w-24 h-24 rounded-3xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'} overflow-hidden transition-all group-hover:border-blue-500`}>
+                       <div className={`w-24 h-24 rounded-xl sm:rounded-3xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'} overflow-hidden transition-all group-hover:border-blue-500`}>
                          {imagePreview ? (
                            <img src={imagePreview} className="w-full h-full object-cover" alt="Preview" />
                          ) : (
@@ -260,22 +260,22 @@ const AccountSetup = () => {
                 {/* Location */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>City</Label>
+                    <Label className={`text-[10px] uppercase font-semibold ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>City</Label>
                     <Input 
                       placeholder="e.g. Mumbai"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className={`h-14 px-5 ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-100 text-slate-900'} rounded-xl font-bold`}
+                      className={`h-11 px-5 ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-100 text-slate-900'} rounded-xl font-bold`}
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>State</Label>
+                    <Label className={`text-[10px] uppercase font-semibold ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>State</Label>
                     <Input 
                       placeholder="e.g. Maharashtra"
                       value={state}
                       onChange={(e) => setState(e.target.value)}
-                      className={`h-14 px-5 ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-100 text-slate-900'} rounded-xl font-bold`}
+                      className={`h-11 px-5 ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-100 text-slate-900'} rounded-xl font-bold`}
                       required
                     />
                   </div>
@@ -283,33 +283,33 @@ const AccountSetup = () => {
 
                 <div className="space-y-4">
                   <div>
-                    <Label className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>Instagram Handle</Label>
+                    <Label className={`text-[10px] uppercase font-semibold ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>Instagram Handle</Label>
                     <div className="relative mt-2">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">@</div>
                       <Input
                         value={instagramHandle}
                         onChange={(e) => setInstagramHandle(e.target.value)}
                         placeholder="yourname"
-                        className={`pl-10 h-14 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'} focus:ring-blue-500 focus:border-blue-500 font-bold`}
+                        className={`pl-10 h-11 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'} focus:ring-blue-500 focus:border-blue-500 font-bold`}
                         required
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <Label className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>Creative Bio</Label>
+                    <Label className={`text-[10px] uppercase font-semibold ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>Creative Bio</Label>
                     <Textarea
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Tell us about yourself..."
-                      className={`mt-2 min-h-[120px] rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'} focus:ring-primary focus:border-primary font-medium p-4`}
+                      className={`mt-2 min-h-20 rounded-2xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'} focus:ring-primary focus:border-primary font-medium p-4`}
                       required
                     />
                   </div>
                 </div>
 
                  <div className="space-y-3">
-                    <Label className={`text-[10px] uppercase font-black ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>Content Niches</Label>
+                    <Label className={`text-[10px] uppercase font-semibold ${themeKey === 'dark' ? 'text-white/40' : 'text-slate-400'} tracking-widest ml-3`}>Content Niches</Label>
                     <div className="flex flex-wrap gap-2">
                        {allNiches.map(niche => (
                           <button
@@ -346,7 +346,7 @@ const AccountSetup = () => {
                 <Button 
                   type="submit" 
                   disabled={submitting}
-                   className={`w-full h-16 rounded-2xl text-white font-black text-lg transition-all hover:scale-[1.02] active:scale-100 ${themeKey === 'dark' ? 'bg-white text-primary' : 'bg-blue-600 shadow-xl shadow-blue-500/20'}`}
+                   className={`w-full h-11 rounded-2xl text-white font-semibold text-lg transition-all hover:scale-[1.02] active:scale-100 ${themeKey === 'dark' ? 'bg-white text-primary' : 'bg-blue-600 shadow-xl shadow-blue-500/20'}`}
                 >
                   {submitting ? (
                     <div className="flex items-center gap-2">
@@ -361,13 +361,6 @@ const AccountSetup = () => {
             </form>
         </Card>
 
-        <footer className="text-center space-y-4">
-           <div className="flex items-center justify-center gap-4 opacity-30">
-              <ShieldCheck className="w-4 h-4" />
-              <p className="text-[10px] font-black uppercase tracking-widest">Secured Platform</p>
-           </div>
-           <p className="text-[9px] text-slate-300 font-bold uppercase tracking-[0.2em]">© 2024 DotFluence Creator</p>
-        </footer>
       </div>
     </div>
   );

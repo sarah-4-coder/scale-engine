@@ -1,3 +1,4 @@
+import { WorkspaceCampaignActions } from "@/components/brand/WorkspaceCampaignActions";
 import { CampaignDetailTabs } from "@/components/CampaignDetailTabs";
 import { workspaceCampaignChanged, workspaceCampaignChangeAffects } from "@/hooks/useWorkspaceRealtime";
 import { razorpayEnabled, razorpayTestEnabled } from "@/lib/razorpayCheckout";
@@ -466,13 +467,14 @@ const BrandCampaignDetails = () => {
               <ArrowLeft className="mr-2 h-4 w-4" /> Back to Campaigns
             </Button>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" className="border-primary/20 hover:bg-primary/5 text-primary font-bold" onClick={copyMagicLink}>
+              {(campaign.managed_by_dotfluence || !campaignHandoverLocked(campaign)) && campaign.status !== "archived" && <WorkspaceCampaignActions requestOnly={campaign.managed_by_dotfluence} campaign={campaign} onSaved={() => void fetchCampaignDetails()} />}
+              <Button disabled={campaign.status === "archived"} variant="outline" className="border-primary/20 hover:bg-primary/5 text-primary font-bold" onClick={copyMagicLink}>
                 <Share2 className="h-4 w-4 mr-2" /> Copy Magic Link
               </Button>
-              <Button variant="outline" className="border-emerald-500/20 hover:bg-emerald-500/5 text-emerald-600 font-bold" onClick={shareWhatsApp}>
+              <Button disabled={campaign.status === "archived"} variant="outline" className="border-emerald-500/20 hover:bg-emerald-500/5 text-emerald-600 font-bold" onClick={shareWhatsApp}>
                 <MessageSquare className="h-4 w-4 mr-2" /> WhatsApp Link
               </Button>
-              {!campaign.managed_by_dotfluence && campaign.transfer_request_status !== "pending" && (
+              {campaign.status !== "archived" && !campaign.managed_by_dotfluence && campaign.transfer_request_status !== "pending" && (
                 <Button variant="outline" className="border-orange-500/30 text-orange-500 hover:bg-orange-500/10 font-bold" onClick={() => setShowTransferModal(true)}>
                   <Lock className="h-4 w-4 mr-2" /> Request Admin Handover
                 </Button>
@@ -480,6 +482,7 @@ const BrandCampaignDetails = () => {
             </div>
           </div>
 
+          {campaign.status === "archived" && <p role="status" className="rounded-xl border bg-muted p-4 text-sm">This campaign was removed from active lists. Existing applications and payment records remain available.</p>}
           <CampaignDetailTabs campaignId={campaign.id}>
 
           {/* ── Verification Banner ── */}

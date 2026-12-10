@@ -1,3 +1,5 @@
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Ellipsis } from "lucide-react";
 import { setCreatorAppearance } from "@/contexts/InfluencerThemeContext";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { memo } from "react";
@@ -56,12 +58,12 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
     window.location.replace("https://dotfluence.in");
   };
 
-  return (    <div className={`sticky top-0 z-40 backdrop-blur-[20px] border-b transition-colors duration-300 ${
+  return (    <div className={`creator-topbar sticky top-0 z-30 backdrop-blur-[20px] border-b transition-colors duration-300 ${
       currentTheme === "dark" 
         ? "bg-[#050505]/80 border-[rgba(255,255,255,0.1)]" 
         : "bg-white/80 border-black/5"
     }`}>
-      <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-5 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 md:px-6 py-1.5 md:py-5 flex items-center justify-between">
         {/* LEFT - Logo/Brand */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
@@ -171,7 +173,7 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
           </motion.div>
           <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard/settings/discovery-contact")}
             aria-label="Discovery contact settings" title="Discovery contact settings"
-            className={`h-8 w-8 md:h-10 md:w-10 ${currentTheme === 'dark' ? 'text-white hover:bg-white/10' : 'text-black hover:bg-black/5'}`}>
+            className={`hidden md:inline-flex h-10 w-10 ${currentTheme === 'dark' ? 'text-white hover:bg-white/10' : 'text-black hover:bg-black/5'}`}>
             <Contact className="size-4 md:size-5" />
           </Button>
           {/* NOTIFICATIONS */}
@@ -183,11 +185,20 @@ const InfluencerNavbar = ({ currentTheme }: Props) => {
             <NotificationBell />
           </motion.div>
 
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button className="md:hidden" variant="ghost" size="icon" aria-label="Creator account menu"><Ellipsis className="size-5" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => navigate("/dashboard/settings/payment")}>Payout settings</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate("/dashboard/settings/discovery-contact")}>Discovery contact</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handleLogout()}>Sign out</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {/* LOGOUT */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.3 }}
+            className="hidden md:block"
           >
             <Button
               variant="ghost"

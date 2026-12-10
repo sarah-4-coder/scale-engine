@@ -32,6 +32,11 @@ export const NotificationDrawer = ({ deviceControls, notifications, unreadCount,
       return;
     }
 
+    const requestId = n.metadata?.request_id;
+    if (n.role === "admin" && n.type === "managed_campaign_request" && typeof requestId === "string") {
+      navigate("/admin/campaigns?view=requests&request=" + encodeURIComponent(requestId));
+      return;
+    }
     const campaignId = n.metadata?.campaign_id;
     if (!campaignId) {
       const workspace = n.metadata?.workspace_id;
@@ -46,7 +51,7 @@ export const NotificationDrawer = ({ deviceControls, notifications, unreadCount,
     if (n.role === "brand" || n.role === "agency") {
       const workspaceId = n.metadata?.workspace_id;
       if (typeof workspaceId === "string") setActiveBrandId(workspaceId);
-      navigate("/company/campaigns/" + encodeURIComponent(campaignId) + "/crm");
+      navigate("/company/campaigns/" + encodeURIComponent(campaignId) + (n.type === "managed_campaign_decision" ? "" : "/crm"));
       return;
     }
 
@@ -58,7 +63,7 @@ export const NotificationDrawer = ({ deviceControls, notifications, unreadCount,
 
     if (n.role === "influencer") {
       const section = n.metadata?.creator_section;
-      const isAction = ["offer", "content", "payout"].includes(section);
+      const isAction = ["offer", "content", "payout", "delivery"].includes(section);
       navigate(isAction
         ? "/dashboard/campaigns/my/" + encodeURIComponent(campaignId) + "#" + section
         : "/dashboard/campaigns/all?campaign=" + encodeURIComponent(campaignId));

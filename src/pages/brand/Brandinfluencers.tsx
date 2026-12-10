@@ -238,14 +238,6 @@ const BrandInfluencers = () => {
     );
   };
 
-  const handleSelectAll = () => {
-    if (selectedIds.length === filteredInfluencers.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(filteredInfluencers.map(i => i.id));
-    }
-  };
-
   const handleBulkWhatsApp = () => {
     setShowBulkWhatsAppDialog(false);
     toast.info("Open a campaign CRM to contact its applicants.");
@@ -384,19 +376,6 @@ const BrandInfluencers = () => {
                 <Button type="button" size="sm" variant={view === "list" ? "secondary" : "ghost"} aria-pressed={view === "list"}
                   onClick={() => setView("list")}><List className="mr-1.5 size-4" />List</Button>
               </div>
-              {filteredInfluencers.length > 0 && (
-                <div className="flex items-center gap-2">
-                    <Checkbox 
-                        id="select-all" 
-                        checked={selectedIds.length === filteredInfluencers.length && filteredInfluencers.length > 0}
-                        onCheckedChange={handleSelectAll}
-                        className="border-purple-500/30 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
-                    />
-                    <label htmlFor="select-all" className="text-xs font-bold uppercase tracking-widest cursor-pointer text-slate-400">
-                        {selectedIds.length === filteredInfluencers.length ? "De-select All" : "Select all on page"}
-                    </label>
-                </div>
-              )}
             </div>
           </div>
 

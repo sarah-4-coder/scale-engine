@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { AccountFrame } from "./components/auth/AccountFrame";
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
@@ -74,6 +75,7 @@ const DiscoveryContactSettings = lazy(() => import("./pages/influencer/Discovery
 
 const BrandDashboard = lazy(() => import("./pages/brand/BrandDashboard"));
 const BrandProfileSetup = lazy(() => import("./pages/brand/BrandProfileSetup"));
+const AgencyCampaigns = lazy(() => import("./pages/agency/AgencyCampaigns"));
 const BrandAllCampaigns = lazy(() => import("./pages/brand/BrandAllCampaigns"));
 const BrandCreateCampaign = lazy(
   () => import("./pages/brand/BrandCreateCampaign"),
@@ -124,6 +126,7 @@ const PageLoader = () => (
 // AUTH PAGE REDIRECT
 // ============================================
 const AuthPage = ({ children }: { children: React.ReactNode }) => {
+  const { state } = useLocation();
   const { user, role, loading } = useAuth();
 
   if (loading) {
@@ -131,6 +134,8 @@ const AuthPage = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (user && role) {
+    const pricing = role === "agency" ? "/agency/pricing" : role === "brand" ? "/company/pricing" : null;
+    if (pricing && state?.returnTo?.pathname === pricing) return <Navigate to={state.returnTo} replace />;
     const campaignSlug = sessionStorage.getItem("invited_via") && sessionStorage.getItem("campaign_context_slug");
     return (
       <Navigate
@@ -416,6 +421,13 @@ const AppRoutes = () => {
         }
       />
 
+      <Route path="/agency/campaigns" element={
+        <ProtectedRoute allowedRoles={["agency"]}>
+          <AgencyProfileCompletionGuard>
+            <Suspense fallback={<PageLoader />}><BrandLayout><AgencyCampaigns /></BrandLayout></Suspense>
+          </AgencyProfileCompletionGuard>
+        </ProtectedRoute>
+      } />
       <Route
         path="/agency/profile"
         element={

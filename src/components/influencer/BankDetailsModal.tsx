@@ -103,19 +103,19 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-white/5 rounded-3xl">
+      <DialogContent className="creator-dialog sm:max-w-sm bg-card border-border rounded-xl">
         <DialogHeader className="space-y-3">
-          <div className="w-12 h-12 bg-primary/20 rounded-2xl flex items-center justify-center mb-2">
+          <div className="w-12 h-11 bg-primary/20 rounded-2xl flex items-center justify-center mb-2">
             {payoutMethod === "upi" ? <Wallet className="w-6 h-6 text-primary" /> : <Landmark className="w-6 h-6 text-primary" />}
           </div>
-          <DialogTitle className="text-2xl font-black">Add Payout Details</DialogTitle>
+          <DialogTitle className="text-base font-semibold">Add Payout Details</DialogTitle>
           <DialogDescription className="text-muted-foreground font-medium">
             Choose your preferred payout method to receive your earnings.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={payoutMethod} onValueChange={(v) => setPayoutMethod(v as "upi" | "bank")} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10 rounded-xl p-1 mb-6">
+          <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10 rounded-xl p-1 mb-3">
             <TabsTrigger value="upi" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white transition-all font-bold">
               UPI
             </TabsTrigger>
@@ -130,7 +130,7 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Fetching secure details...</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-3">
               <TabsContent value="upi" className="space-y-4 m-0">
               <div className="space-y-2">
                 <Label>UPI ID</Label>

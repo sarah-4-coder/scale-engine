@@ -49,6 +49,7 @@ export function CampaignPublishingPlans({ workspace, access, monthlyActive, canP
     queryKey: ["publishing-checkout-status", workspace],
     enabled: !!access.pending_plan,
     retry: false,
+    refetchInterval: query => query.state.data?.status === "pending" ? 5000 : false,
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke<Checkout>("publishing-checkout", { body: { action: "status", workspace } });
       if (error) throw error;
@@ -66,6 +67,7 @@ export function CampaignPublishingPlans({ workspace, access, monthlyActive, canP
           body: { action: "start", workspace, plan },
         });
         if (error) throw new Error("Couldn’t open Razorpay. Check your payment status before trying again.");
+        if (data?.status === "unavailable") throw new Error("Razorpay Test Mode is available only in designated test workspaces.");
         if (data?.url) {
           window.location.assign(data.url);
           return "redirected";
@@ -117,6 +119,7 @@ export function CampaignPublishingPlans({ workspace, access, monthlyActive, canP
       </div>
       {access.pending_plan && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">
+          {pending.isError && <span className="block text-destructive">Unable to verify payment yet. Check again before paying.</span>}
           {access.pending_plan === "monthly" ? "Monthly plan" : "Campaign pass"} request pending
             {access.pending_price != null && ` · ${money.format(access.pending_price)}`}.
             {" "}{pending.data?.mode === "manual" && pending.data.status === "pending"
@@ -124,13 +127,13 @@ export function CampaignPublishingPlans({ workspace, access, monthlyActive, canP
               : "Publishing access activates after payment is confirmed."}
             <span className="mt-3 flex flex-wrap gap-2">
               {pending.data?.url && <Button asChild size="sm"><a href={pending.data.url}>Continue to Razorpay <ArrowRight className="ml-2 size-4" /></a></Button>}
-              {online.data === "online" && pending.data?.status === "resume" && pending.data.plan
+              {canPayOnline && pending.data?.status === "resume" && pending.data.plan
                 && <Button size="sm" disabled={request.isPending} onClick={() => request.mutate(pending.data!.plan!)}>Resume checkout</Button>}
-              <Button type="button" size="sm" variant="outline" disabled={pending.isFetching} onClick={() => void pending.refetch()}>Check payment status</Button>
+              <Button type="button" size="sm" variant="outline" disabled={pending.isFetching} onClick={() => void pending.refetch()}>{pending.isFetching ? "Checking payment…" : "Check payment status"}</Button>
             </span>
         </p>
       )}
-      {(!access.pending_plan || testMode) && (showOffers || !canPublish) && (
+      {!access.pending_plan && (showOffers || !canPublish) && (
         <>
           <div className={showOffers ? "grid gap-px overflow-hidden rounded-2xl border bg-border lg:grid-cols-3 [&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none" : "grid gap-4 sm:grid-cols-2"}>
             {showOffers && (
@@ -160,14 +163,14 @@ export function CampaignPublishingPlans({ workspace, access, monthlyActive, canP
                   <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" /> {access.shared ? "Shared across your client workspaces" : "Access for your brand workspace"}</li>
                 </ul>
                 <Button type="button" variant={plan.key === "monthly" ? "default" : "outline"}
-                  disabled={online.isPending || request.isPending} onClick={() => request.mutate(plan.key)}>
-                  {request.isPending && request.variables === plan.key ? "Opening…" : testMode ? "Open test checkout" : canPayOnline ? `Pay ${money.format(plan.price)}` : `Request ${plan.title.toLowerCase()}`}
+                  disabled={online.isPending || request.isPending || (plan.key === "monthly" ? monthlyActive : access.credits > 0)} onClick={() => request.mutate(plan.key)}>
+                  {(plan.key === "monthly" ? monthlyActive : access.credits > 0) ? "Already available" : request.isPending && request.variables === plan.key ? "Opening…" : testMode ? "Open test checkout" : canPayOnline ? `Pay ${money.format(plan.price)}` : `Request ${plan.title.toLowerCase()}`}
                 </Button>
               </div>
             ))}
           </div>
           <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 shrink-0 text-primary" />
-            {testMode ? "Test payments charge no real money and don’t change publishing access."
+            {testMode ? "Test payments charge no real money. Verified payments grant access only in designated test workspaces."
               : canPayOnline ? "Pay on Razorpay. Access activates after payment is verified." : "Requesting a plan is free. Dotfluence confirms payment separately."} Monthly plans renew manually.
           </p>
         </>

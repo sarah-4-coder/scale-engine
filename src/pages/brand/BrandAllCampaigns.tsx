@@ -1,3 +1,4 @@
+import { CampaignManagementBadges } from "@/components/brand/CampaignManagementBadges";
 import { useQuery } from "@tanstack/react-query";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Link, useNavigate } from "react-router-dom";
@@ -37,6 +38,8 @@ interface Campaign {
   base_payout: number;
   status: string | null;
   created_at: string;
+  managed_by_dotfluence: boolean | null;
+  transfer_request_status: string | null;
   _count?: {
     applicants: number;
     accepted: number;
@@ -61,8 +64,8 @@ const BrandAllCampaigns = () => {
       if (!activeBrandId) return [];
       const [campaigns, counts] = await Promise.all([
         supabase.from("campaigns")
-          .select("id, name, description, niches, deliverables, timeline, base_payout, status, created_at")
-          .eq("brand_id", activeBrandId).order("created_at", { ascending: false }).returns<Campaign[]>(),
+          .select("id, name, description, niches, deliverables, timeline, base_payout, status, created_at, managed_by_dotfluence, transfer_request_status")
+          .eq("brand_id", activeBrandId).or("status.is.null,status.neq.archived").order("created_at", { ascending: false }).returns<Campaign[]>(),
         supabase.rpc("read_workspace_campaign_counts", { workspace_id: activeBrandId }),
       ]);
       if (campaigns.error) throw campaigns.error;
@@ -213,7 +216,7 @@ const BrandAllCampaigns = () => {
                     <CardHeader>
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
                             <CardTitle className="text-xl">
                               {campaign.name}
                             </CardTitle>
@@ -223,6 +226,7 @@ const BrandAllCampaigns = () => {
                             >
                               {campaign.status || "draft"}
                             </Badge>
+                            <CampaignManagementBadges managed={campaign.managed_by_dotfluence} handover={campaign.transfer_request_status} />
                           </div>
                           <CardDescription className="line-clamp-2">
                             {campaign.description || "No description"}

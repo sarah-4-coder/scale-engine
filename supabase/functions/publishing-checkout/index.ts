@@ -57,8 +57,9 @@ Deno.serve(async request => {
     return parsed.href;
   }
 
-  async function reconcile(link: PaymentLink) {
-    if (!uuid.test(link.reference_id) || !linkId.test(link.id) || link.currency !== "INR"
+  async function reconcile(link: PaymentLink, test = false) {
+    const requestId = test ? link.reference_id.replace(/^test-/, "").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") : link.reference_id;
+    if (!uuid.test(requestId) || !linkId.test(link.id) || link.currency !== "INR"
       || !Number.isSafeInteger(link.amount) || link.amount <= 0) return false;
     const payment = link.payments?.find(entry => entry.status === "captured"
       && paymentId.test(entry.payment_id) && entry.amount === link.amount);
@@ -66,8 +67,8 @@ Deno.serve(async request => {
       throw new Error("Captured payment details unavailable");
     }
     if (!["paid", "expired", "cancelled"].includes(link.status)) return false;
-    const { data, error } = await server.rpc("reconcile_publishing_checkout", {
-      request_id: link.reference_id, provider_status: link.status, amount_paise: link.amount,
+    const { data, error } = await server.rpc(test ? "reconcile_test_publishing_checkout" : "reconcile_publishing_checkout", {
+      request_id: requestId, provider_status: link.status, amount_paise: link.amount,
       payment_id: payment?.payment_id,
     });
     if (error) throw error;
@@ -103,25 +104,39 @@ Deno.serve(async request => {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: "Bearer " + token } },
     });
-    if (input.action === "start" && testReady) {
-      const { data, error } = await caller.rpc("read_campaign_publishing_access", { workspace: input.workspace }).single();
-      if (error || !data) return respond({ error: "Workspace access required" }, 403);
-      const price = input.plan === "monthly" ? data.monthly_price : data.campaign_price;
-      const amount = Number(price) * 100;
-      if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("Invalid publishing price");
-      // Test references cannot match a live publishing reservation or grant access.
-      const reference = "test-" + crypto.randomUUID().replace(/-/g, "");
-      const link = await provider("", {
-        reference_id: reference, amount, currency: "INR", accept_partial: false,
-        description: input.plan === "monthly" ? "Dotfluence test — monthly plan" : "Dotfluence test — campaign pass",
-        expire_by: Math.floor(Date.now() / 1000) + 3600,
-        callback_url: Deno.env.get("PUBLISHING_TEST_RETURN_URL") || "https://platform.dotfluence.in/company/pricing?checkout=test",
-        callback_method: "get", notify: { sms: false, email: false },
-      }, true);
-      if (link.reference_id !== reference || link.amount !== amount || link.currency !== "INR") {
-        throw new Error("Test checkout does not match the quoted plan");
+    const requestedOrigin = request.headers.get("origin") ?? "";
+    const origin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(requestedOrigin)
+      ? requestedOrigin : "https://platform.dotfluence.in";
+    const {data: roles,error: roleError} = await server.from("user_roles").select("role").eq("user_id",user.id);
+    if (roleError) throw roleError;
+    const path = roles?.some(row => row.role==="agency") ? "/agency/pricing" : "/company/pricing";
+    if (testReady) {
+      const { data: order, error } = await caller.rpc("reserve_test_publishing_checkout", {
+        workspace: input.workspace, requested_plan: input.action === "start" ? input.plan : null,
+      });
+      if (error) return respond({ error: "Workspace access required" },403);
+      if (!order) return respond({ mode:"test", status:input.action==="start"?"unavailable":"none" });
+      if (order.method==="manual") return respond({mode:"manual",status:"pending"});
+      const reference = "test-" + order.id.replace(/-/g,"");
+      const find = async () => (await provider("?reference_id="+encodeURIComponent(reference),undefined,true)).payment_links?.find((item:PaymentLink)=>item.reference_id===reference);
+      let link: PaymentLink | undefined = await find();
+      if (!link && input.action==="start") {
+        try {
+          link = await provider("", {
+            reference_id:reference,amount:order.amount,currency:"INR",accept_partial:false,
+            description:order.plan==="monthly"?"Dotfluence test monthly plan":"Dotfluence test campaign pass",
+            expire_by:Math.floor(Date.now()/1000)+3600,
+            callback_url:origin+path+"?checkout=test&workspace="+input.workspace,callback_method:"get",
+            notify:{sms:false,email:false},
+          },true);
+        } catch { link=await find(); if(!link) throw new Error("Test checkout could not be created"); }
       }
-      return respond({ mode: "test", url: checkoutUrl(link) });
+      if (!link) return respond({mode:"test",status:"resume",plan:order.plan});
+      if (link.status==="paid") link=await provider("/"+link.id,undefined,true);
+      if (!link || link.reference_id!==reference || link.amount!==order.amount || link.currency!=="INR") throw new Error("Test checkout does not match reservation");
+      if (await reconcile(link,true)) return respond({mode:"test",status:"activated"});
+      if (["expired","cancelled"].includes(link.status)) return respond({mode:"test",status:"closed"});
+      return respond({mode:"test",status:"pending",plan:order.plan,url:checkoutUrl(link)});
     }
     if (!ready || (input.action === "start" && !enabled)) {
       return input.action === "status" ? respond({ mode: "manual", status: "pending" })
@@ -148,7 +163,7 @@ Deno.serve(async request => {
           reference_id: order.id, amount: order.amount, currency: "INR", accept_partial: false,
           description: order.plan === "monthly" ? "Dotfluence publishing access — one month" : "Dotfluence campaign pass",
           expire_by: Math.floor(Date.now() / 1000) + 86400,
-          callback_url: Deno.env.get("PUBLISHING_RETURN_URL") || "https://platform.dotfluence.in/company/pricing",
+          callback_url: origin + path + "?checkout=return&workspace=" + input.workspace,
           callback_method: "get", notify: { sms: false, email: false },
         });
       } catch {

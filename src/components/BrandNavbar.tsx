@@ -1,3 +1,4 @@
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { BarChart3, Building2, LayoutDashboard, LogOut, Search, Settings, Ticket, User, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -22,6 +23,7 @@ const clientLinks = [
 
 const agencyLinks = [
   { label: "Overview", href: "/agency/dashboard", Icon: LayoutDashboard },
+  { label: "Campaigns", href: "/agency/campaigns", Icon: BarChart3 },
   { label: "Roster", href: "/agency/roster", Icon: Users },
   { label: "Finance", href: "/agency/finance", Icon: Wallet },
   { label: "Plans & pricing", href: "/agency/pricing", Icon: Ticket },
@@ -33,6 +35,7 @@ export default function BrandNavbar({ agencyView = false, showWorkspaceSwitcher 
 }) {
   const { user, role, signOut } = useAuth();
   const navigate = useNavigate();
+  const { activeBrandId } = useWorkspace();
   const home = agencyView ? "/agency/dashboard" : "/company/dashboard";
   const profile = agencyView ? "/agency/profile" : "/company/profile";
   const finance = role === "agency" ? "/company/client-finance" : "/company/finance";
@@ -67,7 +70,7 @@ export default function BrandNavbar({ agencyView = false, showWorkspaceSwitcher 
           ))}
         </nav>
         <div className="col-start-2 row-start-1 flex items-center gap-1 xl:col-start-3">
-          <NotificationBell workspace />
+          <NotificationBell workspace activityWorkspace={agencyView ? null : activeBrandId ?? undefined} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full bg-muted" aria-label="Account menu">

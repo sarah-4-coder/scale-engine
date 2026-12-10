@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export function CreatorPhoneAccess({ userId, workspace = false }: { userId: stri
   const [installed, setInstalled] = useState(standalone);
   const [instructions, setInstructions] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -66,6 +68,17 @@ export function CreatorPhoneAccess({ userId, workspace = false }: { userId: stri
     }).catch(() => {});
     return () => window.removeEventListener("appinstalled", done);
   }, [supported, userId, scope, ownerKey]);
+  const promptKey = "creator-mobile-onboarding:" + userId + ":" + (installed ? "alerts" : "install");
+  useEffect(() => {
+    if (workspace || !matchMedia("(pointer: coarse)").matches || localStorage.getItem(promptKey)) return;
+    if (!status.isFetched && installed) return;
+    if (installed && (!status.data?.enabled || !supported || Notification.permission !== "default")) { setPromptOpen(false); return; }
+    setPromptOpen(true);
+  }, [installed, promptKey, status.data?.enabled, status.isFetched, supported, workspace]);
+  function closePrompt() {
+    localStorage.setItem(promptKey, "seen");
+    setPromptOpen(false);
+  }
   async function install() {
     if (!promptEvent) return setInstructions(true);
     const event = promptEvent;
@@ -103,7 +116,17 @@ export function CreatorPhoneAccess({ userId, workspace = false }: { userId: stri
     finally { setBusy(false); }
   }
   if ((workspace || installed) && !status.data?.enabled && !status.isError) return null;
-  return <section className="mx-auto mt-6 max-w-7xl space-y-3 rounded-xl border bg-card p-5">
+  return <>
+  <Dialog open={promptOpen} onOpenChange={open => { if (!open) closePrompt(); }}>
+    <DialogContent className="creator-dialog w-[calc(100%-2rem)] rounded-xl">
+      <DialogTitle>{installed ? "Turn on campaign alerts" : "Add Dotfluence to your Home Screen"}</DialogTitle>
+      <DialogDescription>{installed ? "Get notified about offers, campaign decisions and payouts." : "Open your creator dashboard like an app. Your campaigns stay with your account."}</DialogDescription>
+      {instructions && !installed && <p className="text-sm">{ios ? "In Safari, open Share and tap Add to Home Screen. Then open Dotfluence from its new icon." : "Open the browser menu and choose Install app or Add to Home screen."}</p>}
+      <Button disabled={busy} onClick={async () => { if (installed) { await togglePush(); closePrompt(); } else await install(); }}>{installed ? "Allow alerts" : "Add to Home Screen"}</Button>
+      <Button variant="ghost" onClick={closePrompt}>Maybe later</Button>
+    </DialogContent>
+  </Dialog>
+  <section className="mx-auto mt-6 max-w-7xl space-y-2 rounded-xl border bg-card p-3">
     {!workspace && <h2 className="font-semibold">Dotfluence on your phone</h2>}
     {!workspace && !installed && <><p className="text-sm text-muted-foreground">Open your creator dashboard from your home screen. Sign in with the same account to see your campaigns.</p>
       <Button variant="outline" onClick={install}>Add to home screen</Button>
@@ -114,5 +137,5 @@ export function CreatorPhoneAccess({ userId, workspace = false }: { userId: stri
         : supported ? <Button variant="outline" onClick={togglePush} disabled={busy}>{busy ? "Saving…" : subscribed ? "Turn off device alerts" : "Enable device alerts"}</Button>
         : <p className="text-sm">This browser does not support device alerts.</p>}
     </div>}
-  </section>;
+  </section></>;
 }

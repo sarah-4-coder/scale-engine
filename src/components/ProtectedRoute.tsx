@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { ReactNode, useState, useEffect } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,6 +12,7 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
   const { user, role, loading, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [showTimeout, setShowTimeout] = useState(false);
 
   // Safety net: if auth takes longer than 5 seconds (stuck resolving role) show fallback
@@ -71,7 +73,7 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
   if (!user) {
     const loginPath = allowedRoles?.includes("brand") ? "/company/login"
       : allowedRoles?.includes("agency") ? "/agency/login" : "/login";
-    return <Navigate to={loginPath} replace />;
+    return <Navigate to={loginPath} replace state={{ returnTo: { pathname: location.pathname, search: location.search } }} />;
   }
 
   if (allowedRoles && role && !allowedRoles.includes(role)) {

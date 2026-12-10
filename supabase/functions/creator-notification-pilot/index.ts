@@ -28,7 +28,17 @@ async function deliver(job: Record<string, any>) {
     if (!job.subscription || !supportedEndpoint(job.subscription.endpoint)) return "failed";
     const pair = await keys();
     try {
-      await webpush.sendNotification(job.subscription, JSON.stringify({ tag: "notice-" + job.job_id }), {
+      const delivery = await db.from("creator_notice_delivery").select("notifications(role,type,metadata)").eq("id",job.job_id).single().throwOnError();
+      const notice = delivery.data?.notifications;
+      const campaign = notice?.metadata?.campaign_id;
+      const section = notice?.metadata?.creator_section;
+      const creator = notice?.role==="influencer";
+      const page = creator && typeof campaign==="string"
+        ? (["offer","content","payout","delivery"].includes(section)
+          ? "/dashboard/campaigns/my/"+encodeURIComponent(campaign)+"#"+section
+          : "/dashboard/campaigns/all?campaign="+encodeURIComponent(campaign))
+        : creator ? "/dashboard" : "/company/login";
+      await webpush.sendNotification(job.subscription, JSON.stringify({ tag: "notice-" + job.job_id, page, title: job.title }), {
         TTL: 3600, timeout: 6500, vapidDetails: {subject:"mailto:notifications@dotfluence.in",publicKey:pair.public_key,privateKey:pair.private_key}
       });
       return "sent";

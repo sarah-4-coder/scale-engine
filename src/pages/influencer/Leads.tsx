@@ -61,7 +61,7 @@ const LeadCard = ({
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`text-lg md:text-xl font-black ${theme.text} truncate`}>{lead.brand_name}</span>
+            <span className={`text-lg md:text-xl font-semibold ${theme.text} truncate`}>{lead.brand_name}</span>
             <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold uppercase tracking-widest ${statusCfg.color}`}>
               {statusCfg.label}
             </span>
@@ -130,7 +130,7 @@ const LeadCard = ({
         <div className="flex gap-2">
           <button
             onClick={() => onUpdate(lead.id, "responded")}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]"
+            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]"
           >
             <CheckCircle2 size={13} /> Mark Responded
           </button>
@@ -209,21 +209,21 @@ const Leads = () => {
 
   return (
     <div
-      className="min-h-screen relative overflow-hidden pb-20 md:pb-0 transition-colors duration-500"
+      className="min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500"
       style={{ background: theme.background }}
     >
       <ThemedStudioBackground themeKey={themeKey} />
       <InfluencerNavbar currentTheme={themeKey} />
       <MobileBottomNav />
 
-      <main className="relative z-10 px-4 md:px-8 pt-4 pb-12 md:py-12 max-w-4xl mx-auto">
+      <main className="creator-page relative z-10 px-4 md:px-8 pt-4 pb-5 md:py-12 max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="creator-page-heading flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2 md:gap-3 flex-wrap">
-              <h1 className={`text-2xl md:text-4xl font-black tracking-tight ${theme.text}`}>Brand Leads</h1>
+              <h1 className={`text-2xl md:text-4xl font-semibold tracking-tight ${theme.text}`}>Brand Leads</h1>
               {pendingCount > 0 && (
-                <span className="bg-blue-600 text-white text-xs font-black px-2.5 py-1 rounded-full shadow-[0_0_15px_rgba(37,99,235,0.5)]">
+                <span className="bg-blue-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-[0_0_15px_rgba(37,99,235,0.5)]">
                   {pendingCount} new
                 </span>
               )}
@@ -248,7 +248,7 @@ const Leads = () => {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-4 py-2.5 rounded-xl text-[10px] md:text-xs font-black uppercase tracking-wider transition-all capitalize border h-10 ${
+              className={`px-4 py-2.5 rounded-xl text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all capitalize border h-10 ${
                 filter === f
                   ? themeKey === "dark"
                     ? "bg-blue-600 border-blue-500 text-white shadow-[0_4px_15px_rgba(37,99,235,0.4)]"
@@ -280,12 +280,12 @@ const Leads = () => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`rounded-3xl border p-12 text-center ${
+            className={`rounded-xl sm:rounded-3xl border p-5 md:p-7 text-center ${
               themeKey === "dark" ? "bg-white/3 border-white/8" : "bg-white border-slate-100"
             }`}
           >
             <Inbox className={`mx-auto mb-4 w-12 h-12 ${themeKey === "dark" ? "text-white/20" : "text-slate-300"}`} />
-            <p className={`font-black text-lg ${theme.text}`}>
+            <p className={`font-semibold text-lg ${theme.text}`}>
               {filter === "all" ? "No leads yet" : `No ${filter} leads`}
             </p>
             <p className={`text-sm mt-2 ${theme.muted}`}>

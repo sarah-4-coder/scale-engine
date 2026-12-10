@@ -133,7 +133,7 @@ const Signup = () => {
           <div className="space-y-1.5 md:space-y-2">
             <Label htmlFor="email" className="text-sm md:text-base text-white/80">Email</Label>
             <Input
-              id="email"
+              id="email" autoComplete="email"
               type="email"
               placeholder="you@example.com"
               value={email}
@@ -146,7 +146,7 @@ const Signup = () => {
             <Label htmlFor="password" className="text-white/80">Password</Label>
             <div className="relative">
               <Input
-                id="password"
+                id="password" autoComplete="new-password"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 value={password}

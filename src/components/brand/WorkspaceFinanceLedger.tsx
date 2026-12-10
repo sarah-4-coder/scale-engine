@@ -66,7 +66,7 @@ export function WorkspaceFinanceLedger({ workspace, workspaceName, clientOnly = 
     { key: "campaign_name", header: "Campaign" }, { key: "amount", header: "Amount" },
     { key: "currency", header: "Currency" }, { key: "status", header: "Status" },
     { key: "reference", header: "Reference" },
-    { key: "buyer_workspace", header: "Purchasing workspace" }, { key: "access_until", header: "Discovery access until UTC" },
+    { key: "buyer_workspace", header: "Purchasing workspace" }, { key: "access_until", header: "Account access until UTC" },
   ]);
 
   return (
@@ -118,11 +118,12 @@ export function WorkspaceFinanceLedger({ workspace, workspaceName, clientOnly = 
                   <TableCell>
                     <div className="font-medium">{labels[entry.type] ?? entry.type}</div>
                     {entry.reference && <div className="break-all text-xs text-muted-foreground">{entry.reference}</div>}
+                    {entry.buyer_workspace && entry.type === "publishing_pass" && <div className="text-xs text-muted-foreground">Client: {entry.buyer_workspace}</div>}
                     {entry.access_until && <div className="text-xs text-muted-foreground">Access until {date.format(new Date(entry.access_until))} IST</div>}
                   </TableCell>
                   <TableCell>{entry.campaign_id ? (
-                    <Link className="text-primary hover:underline" to={`/company/campaigns/${entry.campaign_id}?tab=payouts`}>{entry.campaign_name ?? "Open campaign"}</Link>
-                  ) : entry.type === "discovery_subscription" ? entry.buyer_workspace ?? "Account-wide" : "Publishing access"}</TableCell>
+                    <Link className="text-primary hover:underline" to={`/company/campaigns/${entry.campaign_id}${entry.type === "publishing_pass" ? "" : "?tab=payouts"}`}>{entry.campaign_name ?? "Open campaign"}</Link>
+                  ) : entry.type === "discovery_subscription" ? entry.buyer_workspace ?? "Account-wide" : entry.type === "publishing_pass" ? entry.campaign_name ?? "No campaign recorded" : entry.type === "publishing_subscription" ? "Account-wide publishing" : "Publishing access"}</TableCell>
                   <TableCell className="whitespace-nowrap text-right tabular-nums">
                     {entry.amount == null ? "—" : (entry.currency === "INR" ? "₹" : (entry.currency ?? "") + " ") + entry.amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
                   </TableCell>

@@ -32,9 +32,9 @@ export default function DiscoveryContactSettings() {
     },
   });
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+    <main className="creator-page mx-auto max-w-2xl space-y-5 px-4 py-5 sm:py-8">
       <Link to="/dashboard" className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4" /> Creator dashboard</Link>
-      <section className="space-y-4 rounded-3xl border bg-card p-6 sm:p-8">
+      <section className="space-y-4 rounded-xl sm:rounded-3xl border bg-card p-3.5 sm:p-6 sm:p-8">
         <h1 className="text-2xl font-semibold">Discovery contact details</h1>
         <p className="text-sm text-muted-foreground">Business details saved here are visible to brands and agencies with verified Discovery access. To remove them from Discovery, clear both fields and save.</p>
         {settings.isPending ? <p role="status">Loading settings…</p>
