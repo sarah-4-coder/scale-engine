@@ -2,7 +2,7 @@ import StudioApplicationRow, { StudioCampaignStatus } from "@/components/influen
 import { useCreatorCampaignActions } from "@/hooks/useCreatorCampaignActions";
 import { StudioHeader } from "@/components/influencer/CreatorStudio";
 import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { StudioDialog } from "@/components/influencer/StudioDialog";
 import { creatorProfileFields, missingCreatorProfileFields } from "@/lib/creatorProfileCompletion";
 import { CreatorPhoneAccess } from "@/components/influencer/CreatorPhoneAccess";
 import { directWhatsAppEnabled, WhatsAppPreference } from "@/components/influencer/WhatsAppPreference";
@@ -78,7 +78,7 @@ const InfluencerDashboard = () => {
         .maybeSingle().overrideTypes<DashboardProfile | null, { merge: false }>();
 
       if (error) throw error;
-      if (!data || !user?.id) return data;
+      if (!data || !user?.id) return null;
       const [contact] = await readCreatorContacts({ userId: user.id });
       return { ...data, email: contact?.email, phone_number: contact?.phone_number };
     }
@@ -340,12 +340,9 @@ const InfluencerDashboard = () => {
             </div>
           </div>
         </div>
-        {handle && <Dialog open={sharing} onOpenChange={setSharing}>
-          <DialogContent className="creator-dialog">
-            <DialogTitle>Share my card</DialogTitle>
-            <ShareMyCard handle={handle} fullName={fullName} themeKey={themeKey} />
-          </DialogContent>
-        </Dialog>}
+        {handle && <StudioDialog open={sharing} onOpenChange={setSharing} title="Your shareable card">
+          <ShareMyCard handle={handle} fullName={fullName} location={location} profileImage={profile?.profile_image_url} />
+        </StudioDialog>}
       </main>
 
       {/* DRAWERS & MODALS */}

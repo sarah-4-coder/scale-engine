@@ -1,3 +1,4 @@
+import { StudioDialog } from "@/components/influencer/StudioDialog";
 import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { useState, useMemo, memo, useEffect } from "react";
@@ -11,14 +12,6 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
@@ -443,138 +436,52 @@ const AllCampaigns = () => {
         )}
       </main>
 
-      <Dialog open={!!detailsCampaign} onOpenChange={(open) => {
-        if (!open) setDetailsCampaign(null);
-      }}>
-        <DialogContent className="creator-dialog max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
-          {detailsCampaign && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="break-words">{detailsCampaign.name}</DialogTitle>
-                <DialogDescription>
-                  {detailsCampaign.brand_profiles?.company_name || "Campaign brief"}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 text-sm">
-                {detailsCampaign.description && (
-                  <p className="whitespace-pre-wrap break-words">{detailsCampaign.description}</p>
-                )}
-                <dl className="space-y-3">
-                  {detailsCampaign.deliverables && (
-                    <div>
-                      <dt className="font-semibold">Deliverables</dt>
-                      <dd className="whitespace-pre-wrap break-words text-muted-foreground">{detailsCampaign.deliverables}</dd>
-                    </div>
-                  )}
-                  {detailsCampaign.timeline && (
-                    <div>
-                      <dt className="font-semibold">Timeline</dt>
-                      <dd className="whitespace-pre-wrap break-words text-muted-foreground">{detailsCampaign.timeline}</dd>
-                    </div>
-                  )}
-                  {detailsCampaign.base_payout > 0 && (
-                    <div>
-                      <dt className="font-semibold">Base payout</dt>
-                      <dd className="text-muted-foreground">₹{detailsCampaign.base_payout.toLocaleString("en-IN")}</dd>
-                    </div>
-                  )}
-                </dl>
-              </div>
-              <DialogFooter>
-                {appliedCampaignIds.includes(detailsCampaign.id) ? (
-                  <Button asChild>
-                    <Link to={"/dashboard/campaigns/my/" + detailsCampaign.id}>View application</Link>
-                  </Button>
-                ) : (
-                  <div className="space-y-2">
-                    {eligibilityReason(detailsCampaign) && <p className="text-sm text-muted-foreground">{eligibilityReason(detailsCampaign)}</p>}
-                    <Button disabled={profile?.is_blocked || profileQuery.isLoading || profileQuery.isError || eligibilityReason(detailsCampaign) === "Applications are closed" || (!!profile?.profile_completed && !!eligibilityReason(detailsCampaign))}
-                      onClick={() => {
-                        setDetailsCampaign(null);
-                        handleOpenApplyModal(detailsCampaign);
-                      }}>{profile?.profile_completed ? "Apply for campaign" : "Complete profile"}</Button>
-                  </div>
-                )}
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* APPLICATION MODAL */}
-      <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>
-        <DialogContent className={`${theme.card} creator-dialog border flex flex-col md:max-w-md ${theme.text} p-3.5 sm:p-6 overflow-hidden rounded-xl bg-card border-white/10`}>
-          <DialogHeader>
-            <DialogTitle className={`text-xl font-bold ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>Apply for Campaign</DialogTitle>
-            <DialogDescription className={theme.muted}>
-              {selectedCampaign?.name}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 my-4">
-            <div className={`p-4 rounded-lg ${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200 shadow-sm'} border space-y-2`}>
-              <div className="flex justify-between items-center">
-                <p className={`text-sm ${theme.muted}`}>Base Payout</p>
-                <div className={`px-2 py-0.5 rounded ${themeKey === 'light' ? 'bg-blue-500/10 text-primary border-blue-500/20' : 'bg-blue-500/10 text-primary border-blue-500/20'} text-[10px] font-bold uppercase tracking-wider border`}>
-                  Standard Rate
-                </div>
-              </div>
-              <p className={`text-2xl font-bold ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>₹{selectedCampaign?.base_payout}</p>
-              <p className={`text-[11px] ${theme.muted} opacity-70 leading-relaxed italic`}>
-                * This is the fixed compensation for the deliverables mentioned. 
-                Payments are processed via our secure ledger after content verification.
-              </p>
-            </div>
-
-            <div className={`p-4 rounded-lg transition-all duration-300 border ${negotiationRequested ? 'bg-amber-500/10 border-amber-500/30' : (themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200')}`}>
-              <div className="flex items-start gap-3">
-                <input 
-                  id="negotiation-checkbox"
-                  type="checkbox" 
-                  checked={negotiationRequested}
-                  onChange={(e) => setNegotiationRequested(e.target.checked)}
-                  className={`mt-1 w-4 h-4 rounded ${themeKey === 'dark' ? 'border-white/20 bg-white/5' : 'border-slate-300 bg-white'} text-amber-500 focus:ring-amber-500 transition-all cursor-pointer`}
-                />
-                <div className="flex-1">
-                  <label htmlFor="negotiation-checkbox" className={`text-sm font-semibold cursor-pointer block mb-1 ${theme.text}`}>
-                    I want to negotiate a higher pay
-                  </label>
-                  <p className={`text-[11px] ${theme.muted} leading-tight`}>
-                    Check this only if your profile reach, high engagement, or premium content quality justifies a rate above the base payout.
-                  </p>
-                </div>
-              </div>
-              
-              {negotiationRequested && (
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="mt-3 p-2 rounded bg-amber-500/10 text-amber-400 text-[10px] font-medium border border-amber-500/20"
-                >
-                  💡 Negotiation options will be enabled in your campaign dashboard once the brand shortlists you.
-                </motion.div>
-              )}
-            </div>
-          </div>
-
-          <DialogFooter className="flex-col sm:flex-row gap-2 mt-4">
-            <Button 
-              variant="outline" 
-              className="w-full sm:w-auto" 
-              onClick={() => setApplyModalOpen(false)}
-            >
-              Cancel
+      <StudioDialog
+        open={Boolean(detailsCampaign) || applyModalOpen}
+        onOpenChange={open => { if (!open) { setDetailsCampaign(null); setApplyModalOpen(false); } }}
+        title={detailsCampaign?.name ?? (selectedCampaign ? "Apply to " + selectedCampaign.name : "Apply for campaign")}
+        description={detailsCampaign ? detailsCampaign.description || undefined : selectedCampaign ? [
+          selectedCampaign.brand_profiles?.company_name,
+          selectedCampaign.type === "barter" ? "Barter" : "Base payout ₹" + selectedCampaign.base_payout.toLocaleString("en-IN"),
+        ].filter(Boolean).join(" · ") : undefined}
+      >
+        {detailsCampaign ? <>
+          <dl className="studio-dialog-facts">
+            {[
+              ["Brand", detailsCampaign.brand_profiles?.company_name],
+              ["Base payout", detailsCampaign.type === "barter" ? "Barter" : "₹" + detailsCampaign.base_payout.toLocaleString("en-IN")],
+              ["Deliverables", detailsCampaign.deliverables],
+              ["Timeline", detailsCampaign.timeline],
+              ["Apply by", deadlineLabel(detailsCampaign.application_deadline)],
+            ].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          {appliedCampaignIds.includes(detailsCampaign.id) ? (
+            <Button className="studio-button studio-dialog-submit" asChild><Link to={"/dashboard/campaigns/my/" + detailsCampaign.id}>View application</Link></Button>
+          ) : <>
+            {eligibilityReason(detailsCampaign) && <p className="studio-muted">{eligibilityReason(detailsCampaign)}</p>}
+            <Button className="studio-button studio-dialog-submit"
+              disabled={profile?.is_blocked || profileQuery.isLoading || profileQuery.isError || eligibilityReason(detailsCampaign) === "Applications are closed" || (!!profile?.profile_completed && !!eligibilityReason(detailsCampaign))}
+              onClick={() => { handleOpenApplyModal(detailsCampaign); setDetailsCampaign(null); }}>
+              {profile?.profile_completed ? "Apply for campaign" : "Complete profile"}
             </Button>
-            <Button 
-              className="w-full sm:w-auto" 
-              onClick={applyToCampaign}
-              disabled={applyMutation.isPending}
-            >
-              {applyMutation.isPending ? "Applying..." : "Submit Application"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>}
+        </> : selectedCampaign && <form onSubmit={event => { event.preventDefault(); applyToCampaign(); }}>
+          <fieldset>
+            <legend className="sr-only">Payout preference</legend>
+            <label className="studio-dialog-choice">
+              <span><b>{selectedCampaign.type === "barter" ? "Accept the collaboration" : "Accept the base payout"}</b><span className="studio-muted block">Fast track to shortlisting</span></span>
+              <input type="radio" name="studio-payout-preference" checked={!negotiationRequested} onChange={() => setNegotiationRequested(false)} />
+            </label>
+            {selectedCampaign.type !== "barter" && <label className="studio-dialog-choice">
+              <span><b>I want to negotiate a higher pay</b><span className="studio-muted block">You can send a counter offer if shortlisted</span></span>
+              <input type="radio" name="studio-payout-preference" checked={negotiationRequested} onChange={() => setNegotiationRequested(true)} />
+            </label>}
+          </fieldset>
+          <Button className="studio-button studio-dialog-submit" type="submit" disabled={applyMutation.isPending}>
+            {applyMutation.isPending ? "Applying…" : "Submit application"}
+          </Button>
+        </form>}
+      </StudioDialog>
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import { readCreatorPayoutDetails } from "@/lib/creatorPayoutDetails";
 import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { StudioDialog } from "@/components/influencer/StudioDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,17 +102,7 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="creator-dialog sm:max-w-sm bg-card border-border rounded-xl">
-        <DialogHeader className="space-y-3">
-          <div className="w-12 h-11 bg-primary/20 rounded-2xl flex items-center justify-center mb-2">
-            {payoutMethod === "upi" ? <Wallet className="w-6 h-6 text-primary" /> : <Landmark className="w-6 h-6 text-primary" />}
-          </div>
-          <DialogTitle className="text-base font-semibold">Add Payout Details</DialogTitle>
-          <DialogDescription className="text-muted-foreground font-medium">
-            Choose your preferred payout method to receive your earnings.
-          </DialogDescription>
-        </DialogHeader>
+    <StudioDialog open={open} onOpenChange={onOpenChange} title="Add payout details" description="Add a UPI ID or bank account to receive your campaign payouts.">
 
         <Tabs value={payoutMethod} onValueChange={(v) => setPayoutMethod(v as "upi" | "bank")} className="w-full">
           <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10 rounded-xl p-1 mb-3">
@@ -184,7 +174,7 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
               </div>
             </TabsContent>
 
-            <DialogFooter className="flex-col sm:flex-col gap-4 mt-6">
+            <div className="studio-dialog-actions mt-4">
               <Button 
                 type="submit" 
                 className="w-full h-14 text-lg font-bold rounded-xl shadow-xl shadow-primary/20"
@@ -196,12 +186,11 @@ const BankDetailsModal = ({ open, onOpenChange, profileId, onSuccess }: BankDeta
                 <ShieldCheck className="w-4 h-4 text-blue-600" />
                 Data is encrypted and stored securely
               </div>
-            </DialogFooter>
+            </div>
           </form>
           )}
         </Tabs>
-      </DialogContent>
-    </Dialog>
+    </StudioDialog>
   );
 };
 

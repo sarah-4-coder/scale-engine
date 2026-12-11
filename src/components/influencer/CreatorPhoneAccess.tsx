@@ -1,3 +1,4 @@
+import { StudioDialog } from "@/components/influencer/StudioDialog";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -117,7 +118,15 @@ export function CreatorPhoneAccess({ userId, workspace = false, compact = false 
   }
   if ((workspace || installed) && !status.data?.enabled && !status.isError) return null;
   return <>
-  <Dialog open={promptOpen} onOpenChange={open => { if (!open) closePrompt(); }}>
+  {compact ? <StudioDialog open={promptOpen} onOpenChange={open => { if (!open) closePrompt(); }}
+    title={installed ? "Turn on campaign alerts" : "Add Dotfluence to your Home Screen"}
+    description={installed ? "Get notified about offers, campaign decisions and payouts." : "Open your creator dashboard like an app. Your campaigns stay with your account."}>
+    {instructions && !installed && <p className="studio-muted">{ios ? "In Safari, open Share and tap Add to Home Screen." : "Open the browser menu and choose Install app or Add to Home screen."}</p>}
+    <div className="studio-dialog-actions">
+      <Button className="studio-button" disabled={busy} onClick={async () => { if (installed) { await togglePush(); closePrompt(); } else await install(); }}>{installed ? "Allow alerts" : "Add to home screen"}</Button>
+      <Button variant="secondary" className="studio-ghost" onClick={closePrompt}>Maybe later</Button>
+    </div>
+  </StudioDialog> :  <Dialog open={promptOpen} onOpenChange={open => { if (!open) closePrompt(); }}>
     <DialogContent className="creator-dialog w-[calc(100%-2rem)] rounded-xl">
       <DialogTitle>{installed ? "Turn on campaign alerts" : "Add Dotfluence to your Home Screen"}</DialogTitle>
       <DialogDescription>{installed ? "Get notified about offers, campaign decisions and payouts." : "Open your creator dashboard like an app. Your campaigns stay with your account."}</DialogDescription>
@@ -125,7 +134,7 @@ export function CreatorPhoneAccess({ userId, workspace = false, compact = false 
       <Button disabled={busy} onClick={async () => { if (installed) { await togglePush(); closePrompt(); } else await install(); }}>{installed ? "Allow alerts" : "Add to Home Screen"}</Button>
       <Button variant="ghost" onClick={closePrompt}>Maybe later</Button>
     </DialogContent>
-  </Dialog>
+  </Dialog>}
   <section className={compact ? "studio-phone-controls" : "mx-auto mt-6 max-w-7xl space-y-2 rounded-xl border bg-card p-3"}>
     {compact ? (!installed && <div className="studio-quick-row">
       <div><b>Add to home screen</b><p className="studio-muted">Open Dotfluence like an app</p></div>

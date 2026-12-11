@@ -1,3 +1,5 @@
+import { StudioCampaignStatus } from "@/components/influencer/StudioApplicationRow";
+import { StudioDialog } from "@/components/influencer/StudioDialog";
 import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
 import { expectedPayoutDate, useCampaignCheckoutStatus } from "@/hooks/usePayment";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
@@ -169,7 +171,6 @@ const CampaignDetail = () => {
   const [submitting, setSubmitting] = useState(false);
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [showFullDescription, setShowFullDescription] = useState(false);
   const { hash } = useLocation();
   const [showContract, setShowContract] = useState(false);
 
@@ -556,7 +557,6 @@ const CampaignDetail = () => {
   const awaitingDistribution = Boolean(checkout && !paymentCompleted);
   const payoutDate = checkout && checkout.payout_delay_days != null ? expectedPayoutDate(checkout.funded_at, checkout.payout_delay_days) : null;
   const statusInfo = getStatusInfo(paymentCompleted ? "paid" : application.status);
-  const StatusIcon = statusInfo.icon;
 
   return (
     <div className="min-h-screen relative overflow-hidden">
@@ -569,194 +569,41 @@ const CampaignDetail = () => {
           size="sm"
         >
           <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
-          Back
+          My applications
         </Button>
 
-        {/* Campaign Header Card */}
-        <Card className={`${theme.card} ${theme.radius} mb-4 md:mb-6`}>
-          <CardHeader className="p-3 md:p-6"><StudioCampaignArt name={campaign.name} seed={campaign.id}>{campaign.brand_profiles?.is_verified && <span className="studio-chip">Verified identity</span>}<span className="studio-chip">{campaign.type === "barter" ? "Barter" : "Paid campaign"}</span></StudioCampaignArt>
-            <div className="flex flex-col gap-3">
-              <div className="flex-1 min-w-0">
-                <CardTitle className={`creator-title break-words text-lg md:text-2xl ${theme.text} mb-1 md:mb-2`}>
-                  {campaign.name}
-                </CardTitle>
-                                 {/* Brand Identity Section */}
-                {campaign.brand_profiles && (
-                  <div className={`mt-4 p-3 sm:p-5 rounded-2xl ${themeKey === 'light' ? 'bg-blue-50/50 border-blue-200/60' : 'bg-white/5 border-white/10'} space-y-4 backdrop-blur-sm`}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex flex-col">
-                        <span className={`text-[10px] font-bold uppercase tracking-[0.2em] ${themeKey === 'light' ? 'text-primary/70' : 'text-muted-foreground opacity-50'} mb-1`}>Partnering Brand</span>
-                        <h4 className={`text-lg font-bold tracking-tight ${themeKey === 'light' ? 'text-slate-900' : 'text-white'} flex flex-wrap items-center gap-2 break-words`}>
-                          {campaign.brand_profiles.company_name}
-                          {campaign.brand_profiles.is_verified ? (
-                            <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/10 border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.2)]' : 'bg-blue-500/10 border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.2)]'}`}>
-                             <CheckCircle2 className={`h-3 w-3 ${themeKey === 'light' ? 'text-primary' : 'text-primary'}`} />
-                              <span className={`text-[9px] font-bold ${themeKey === 'light' ? 'text-primary' : 'text-primary'} uppercase tracking-wider`}>Verified Identity</span>
-                            </div>
-                          ) : (
-                            <div className={`w-1.5 h-1.5 rounded-full ${themeKey === 'light' ? 'bg-blue-500/50' : 'bg-blue-500/50'}`} />
-                          )}
-                        </h4>
-                      </div>
-                      {campaign.brand_profiles.industry && (
-                         <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white/5 ${theme.accent} border border-primary/20 uppercase tracking-widest`}>
-                           {campaign.brand_profiles.industry}
-                         </span>
-                      )}
-                    </div>
-                    
-                    <p className={`text-sm ${themeKey === 'light' ? 'text-slate-600' : 'text-white/70'} leading-relaxed italic border-l-2 ${themeKey === 'light' ? 'border-blue-500/30' : 'border-primary/30'} pl-4 py-1`}>
-                      {campaign.brand_profiles.description}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-6 pt-2">
-                      <div className={`flex items-center gap-2 text-xs font-medium ${themeKey === 'light' ? 'text-slate-600' : 'text-white/60'}`}>
-                        <MapPin className={`h-3.5 w-3.5 ${themeKey === 'light' ? 'text-blue-500/70' : 'text-primary/70'}`} />
-                        {campaign.brand_profiles.city}, {campaign.brand_profiles.state}
-                      </div>
-
-                      <div className={`flex items-center gap-2 text-xs font-medium ${themeKey === 'light' ? 'text-slate-600' : 'text-white/60'}`}>
-                        <ArrowLeft className={`h-3.5 w-3.5 ${themeKey === 'light' ? 'text-blue-500/70' : 'text-primary/70'} rotate-[-45deg]`} />
-                        {campaign.brand_profiles.company_size || "Standard"} Team Size
-                      </div>
-
-                      {campaign.brand_profiles.company_website && (
-                        <a 
-                          href={campaign.brand_profiles.company_website.startsWith('http') ? campaign.brand_profiles.company_website : `https://${campaign.brand_profiles.company_website}`} 
-                          target="_blank" 
-                          rel="noreferrer"
-                          className={`flex items-center gap-2 text-xs font-bold ${themeKey === 'light' ? 'text-primary' : theme.accent} hover:underline transition-all group`}
-                        >
-                          <Globe className="h-3.5 w-3.5 group-hover:scale-110 transition-transform" />
-                          Official Website
-                        </a>
-                      )}
-                    </div>
-
-                  </div>
-                )}
-
-
-                {campaign.description && (
-                    <div>
-                    <CardDescription className={`text-xs md:text-base ${!showFullDescription ? 'line-clamp-2' : ''}`}>
-                      {campaign.description}
-                    </CardDescription>
-                    <button
-                      onClick={() => setShowFullDescription(!showFullDescription)}
-                      className={`text-xs md:text-sm font-semibold mt-1 ${theme.accent} hover:underline`}
-                    >
-                      {showFullDescription ? 'Show Less' : 'View More'}
-                    </button>
-                    </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-2 items-center">
-                <div
-                  className={`px-3 py-2 md:px-4 md:py-1.5 rounded-full ${statusInfo.bg} flex items-center gap-2 self-start`}
-                >
-                  <StatusIcon className={`h-3 w-3 md:h-4 md:w-4 ${statusInfo.color}`} />
-                  <span className={`text-xs md:text-sm font-medium ${statusInfo.color}`}>
-                    {statusInfo.label}
-                  </span>
-                </div>
-                
-                {!paymentCompleted && !awaitingDistribution && (campaign.execution_model === 'agency' ? (
-                  <div className="px-3 py-2 md:px-4 md:py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-2 shadow-[0_0_15px_rgba(59,130,246,0.1)]">
-                    <Clock className="h-3 w-3 text-primary" />
-                    <span className="text-xs font-bold text-primary uppercase tracking-tighter italic">External/Agency Managed</span>
-                  </div>
-                ) : (
-                  <div className="px-3 py-2 md:px-4 md:py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-2">
-                    <CheckCircle2 className="h-3 w-3 text-primary" />
-                    <span className="text-xs font-bold text-primary uppercase tracking-tighter italic">{application.funding_status === "funded" ? "Funding recorded" : application.funding_status === "settled" ? "Payout recorded" : "Funding pending"}</span>
-                  </div>
-                ))}
-              </div>
+        <section className="studio-panel studio-campaign-header">
+          <StudioCampaignArt name={campaign.brand_profiles?.company_name || campaign.name} seed={campaign.id}>
+            {campaign.brand_profiles?.is_verified && <span className="studio-chip">Verified identity</span>}
+            <span className="studio-chip">{campaign.type === "barter" ? "Barter" : "Paid"}</span>
+          </StudioCampaignArt>
+          <div className="studio-campaign-heading">
+            <div>
+              <p className="studio-muted">Partnering brand{campaign.brand_profiles?.company_name && " · " + campaign.brand_profiles.company_name}</p>
+              <h1>{campaign.name}</h1>
             </div>
-          </CardHeader>
-
-          <CardContent className="p-3 md:p-6 pt-0">
-            <div className="grid grid-cols-2 gap-3 md:gap-4">
-              <div className="flex items-center gap-3 md:gap-2">
-                <DollarSign className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
-                <div className="min-w-0">
-                  <p className="text-[10px] md:text-xs opacity-60">{paymentCompleted && !payoutRecorded ? "Agreed gross payout" : "Net payout"}</p>
-                  <p className={`font-bold ${theme.text} text-xs md:text-base truncate`}>
-                    {paymentCompleted && !payoutRecorded
-                      ? "₹" + (application.final_payout ?? campaign.base_payout).toLocaleString("en-IN")
-                      : application.net_payout != null ? "₹" + application.net_payout.toLocaleString("en-IN") : "Pending confirmation"}
-                  </p>
-                </div>
-              </div>
-
-              {!paymentCompleted && (
-              <div className="flex items-center gap-3 md:gap-2">
-                <Clock className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
-                <div className="min-w-0">
-                  <p className="text-[10px] md:text-xs opacity-60">Payout Timeline</p>
-                  <p className={`font-bold ${theme.text} text-xs md:text-base`}>
-                    {payoutDate ?? (campaign.payout_delay_days != null ? campaign.payout_delay_days + " days" : "To be confirmed")}
-                  </p>
-                  <p className="text-[8px] text-muted-foreground">{payoutDate ? "Expected payout date" : "After funding clears"}</p>
-                </div>
-              </div>
-              )}
-
-              <div className="flex items-center gap-3 md:gap-2">
-                <Calendar className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
-                <div className="min-w-0">
-                  <p className={`text-[10px] md:text-xs ${theme.muted}`}>Timeline</p>
-                  <p className={`font-bold ${theme.text} text-xs md:text-base`}>
-                    {campaign.timeline}
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-3 md:gap-2">
-                <div className={`p-2 rounded-lg bg-primary/10 border border-primary/20`}>
-                   {paymentCompleted ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Clock className={`h-4 w-4 ${theme.accent}`} />}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] md:text-xs opacity-60">Payment Status</p>
-                  <p className={`font-bold ${theme.text} text-xs md:text-base uppercase tracking-tighter`}>
-                    {paymentCompleted ? 'Paid' : awaitingDistribution ? 'Funded' : (application.status === 'completed' && application.funding_status === 'unfunded')
-                      ? (campaign.execution_model === 'agency' ? 'Awaiting Agency' : 'Awaiting Brand')
-                      : (application.funding_status === 'funded' ? 'Funding confirmed' : 'Pending')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 md:gap-2 col-span-2">
-                <Target className={`h-4 w-4 md:h-5 md:w-5 ${theme.accent} flex-shrink-0`} />
-                <div className="min-w-0 flex-1">
-                  <p className={`text-[10px] md:text-xs ${theme.muted} mb-1`}>Niches</p>
-                  <div className="flex flex-wrap gap-1">
-                    {campaign.niches.map((niche) => (
-                      <span
-                        key={niche}
-                        className={`px-2 py-0.5 rounded text-[10px] md:text-xs ${themeKey === 'light' ? 'bg-black/5 text-slate-700' : 'bg-white/10'}`}
-                      >
-                        {niche}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            <StudioCampaignStatus status={paymentCompleted ? "paid" : application.status} />
+          </div>
+          {campaign.description && <p className="studio-muted studio-campaign-description">{campaign.description}</p>}
+          {campaign.brand_profiles && <details className="studio-muted studio-brand-details">
+            <summary>Brand details</summary>
+            {campaign.brand_profiles.description && <p>{campaign.brand_profiles.description}</p>}
+            <p>{[campaign.brand_profiles.industry, campaign.brand_profiles.city, campaign.brand_profiles.state].filter(Boolean).join(" · ")}</p>
+            {campaign.brand_profiles.company_website && <a className="underline" target="_blank" rel="noreferrer"
+              href={/^https?:\/\//i.test(campaign.brand_profiles.company_website) ? campaign.brand_profiles.company_website : "https://" + campaign.brand_profiles.company_website}>Official website</a>}
+          </details>}
+        </section>
         <div className="studio-panel mb-4 md:mb-6">
           <div className="studio-step-track" aria-label="Campaign progress">
             {["Applied", "Offer", "Agreement", "Content", "Payout"].map((label, index) => {
-              const stage = ({ applied: 0, shortlisted: 1, negotiating: 1, admin_negotiated: 1, accepted: 2, funded: 2, product_sent: 2, content_submitted: 3, content_posted: 3, content_rejected: 3, completed: 4, paid: 5 } as Record<string, number>)[application.status];
+              const stage = ({ applied: 0, shortlisted: 1, negotiating: 1, admin_negotiated: 1, accepted: 2, funded: 2, product_sent: 2, content_submitted: 3, content_posted: 3, content_rejected: 3, completed: 4, paid: 5 } as Record<string, number>)[paymentCompleted ? "paid" : application.status];
               return <span key={label} data-completed={stage !== undefined && index < stage ? "" : undefined}
                 aria-current={stage === index ? "step" : undefined}>{label}</span>;
             })}
           </div>
         </div>
 
+        <div className="studio-columns studio-campaign-workspace"><div className="min-w-0">
         {/* PARTNERSHIP AGREEMENT SECTION */}
         {application && (application.status === "accepted" || application.status === "product_sent" || application.status === "shortlisted" || application.status === "content_posted" || application.status === "completed" || application.status === "paid") && (
           <div className="mb-4 md:mb-8">
@@ -1529,157 +1376,47 @@ const CampaignDetail = () => {
             </Card>
           </>
         )}
+        </div>
+        <aside className="studio-side">
+          <section className={paymentCompleted ? "studio-panel studio-paid-summary" : "studio-panel"}>
+            <h2 className="mb-2 text-xl font-bold">Payment</h2>
+            <span className="studio-chip" data-tone={paymentCompleted ? "good" : "info"}>{campaign.type === "barter" ? "Barter" : paymentCompleted ? "Payment completed" : awaitingDistribution ? "Payout in progress" : application.funding_status === "funded" ? "Campaign funded" : "Funding pending"}</span>
+            {campaign.type !== "barter" && <dl className="studio-dialog-facts mt-3">
+              <div><dt>{application.final_payout == null ? "Base payout" : "Agreed gross payout"}</dt><dd>₹{(application.final_payout ?? campaign.base_payout).toLocaleString("en-IN")}</dd></div>
+              <div><dt>Net in-hand</dt><dd>{application.net_payout == null ? "Pending confirmation" : "₹" + application.net_payout.toLocaleString("en-IN")}</dd></div>
+            </dl>}
+            {!paymentCompleted && campaign.type !== "barter" && <p className="studio-muted">{payoutDate ? "Expected payout: " + payoutDate : campaign.payout_delay_days != null ? "Payout timeline: " + campaign.payout_delay_days + " days" : "Payout timeline to be confirmed."}</p>}
+          </section>
+          <section className="studio-panel">
+            <h2 className="mb-3 text-xl font-bold">Deliverables</h2>
+            <dl className="studio-dialog-facts">
+              <div><dt>Content</dt><dd>{campaign.deliverables || "—"}</dd></div>
+              <div><dt>Timeline</dt><dd>{campaign.timeline || "—"}</dd></div>
+              {campaign.niches?.length > 0 && <div><dt>Niches</dt><dd>{campaign.niches.join(", ")}</dd></div>}
+            </dl>
+          </section>
+        </aside>
+        </div>
       </main>
 
-      {/* NEGOTIATION MODAL */}
-      <AnimatePresence>
-        {showNegotiationModal && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
-              onClick={() => setShowNegotiationModal(false)}
-            />
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="fixed inset-0 flex items-center justify-center z-50 p-3.5 sm:p-6 md:p-4"
-            >
-              <Card
-                className={`${theme.card} creator-modal-card w-full max-w-sm`}
-              >
-                <CardHeader className="p-3 md:p-6">
-                  <CardTitle className="text-base md:text-xl">
-                    Negotiate Payout
-                  </CardTitle>
-                  <CardDescription className="text-xs md:text-sm">
-                    Request a different payout amount
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 pt-0 space-y-2.5">
-                  <div>
-                    <label className={`text-xs md:text-sm ${theme.text} mb-1 md:mb-2 block`}>
-                      Requested Amount (₹)
-                    </label>
-                    <Input className="h-12 md:h-11 text-base"
-                      type="number" 
-                      placeholder="Enter amount"
-                      value={requestedPayout}
-                      onChange={(e) => setRequestedPayout(e.target.value)}
-                      // className="h-9 md:h-10 text-xs md:text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className={`text-xs md:text-sm ${theme.text} mb-1 md:mb-2 block`}>
-                      Note (Optional)
-                    </label>
-                    <Textarea className="min-h-20 md:min-h-[100px] text-base text-xs md:text-sm"
-                      placeholder="Explain your request..."
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      rows={3}
-                    />
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2 md:gap-3 ">
-                    <Button
-                      onClick={submitNegotiation}
-                      className="flex-1 text-xs md:text-sm h-9 md:h-10 py-2 md:py-0"
-                      size="sm"
-                    >
-                      Submit Request
-                    </Button>
-                    <Button
-                      onClick={() => setShowNegotiationModal(false)}
-                      className="flex-1 text-xs md:text-sm h-9 md:h-10 py-2 md:py-0"
-                      size="sm"
-                    >
-                      Cancel
-                    </Button>
-                    
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* LEAVE CAMPAIGN MODAL */}
-      <AnimatePresence>
-        {showLeaveModal && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
-              onClick={() => setShowLeaveModal(false)}
-            />
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="fixed inset-0 flex items-center justify-center z-50 p-3 md:p-4"
-            >
-              <Card
-                className={`${theme.card} creator-modal-card w-full max-w-sm border border-red-500/30`}
-              >
-                <CardHeader className="p-3 md:p-6">
-                  <div className="flex items-center gap-3 md:gap-2 md:gap-3">
-                    <AlertCircle className="h-5 w-5 md:h-6 md:w-6 text-red-400" />
-                    <CardTitle className="text-base md:text-xl text-red-400">
-                      Leave Campaign?
-                    </CardTitle>
-                  </div>
-                  <CardDescription className="text-xs md:text-sm mt-2">
-                    This action cannot be undone
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 pt-0 space-y-2.5">
-                  <p className={`text-xs md:text-sm ${theme.text}`}>
-                    Are you sure you want to leave this campaign? You will be
-                    removed from the campaign and cannot reapply.
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row gap-2 md:gap-3">
-                    <Button
-                      variant="outline"
-                      onClick={() => setShowLeaveModal(false)}
-                      className="flex-1 text-xs md:text-sm h-9 md:h-10"
-                      // size="sm"
-                      disabled={leaving}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      onClick={leaveCampaign}
-                      disabled={leaving}
-                      className="flex-1 bg-red-500 hover:bg-red-600 text-xs md:text-sm h-9 md:h-10 "
-                      // size="sm"
-                    >
-                      {leaving ? (
-                        "Leaving..."
-                      ) : (
-                        <>
-                          <LogOut className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
-                          Leave Campaign
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <StudioDialog open={showNegotiationModal} onOpenChange={setShowNegotiationModal} title="Negotiate payout">
+        <form onSubmit={event => { event.preventDefault(); void submitNegotiation(); }}>
+          <label className="studio-dialog-field">Your requested amount (₹)
+            <Input type="number" inputMode="numeric" min={1} required value={requestedPayout} onChange={event => setRequestedPayout(event.target.value)} />
+          </label>
+          <label className="studio-dialog-field">Why does it justify higher pay?
+            <Textarea value={note} onChange={event => setNote(event.target.value)} placeholder="Explain your request…" />
+          </label>
+          <Button type="submit" className="studio-button studio-dialog-submit">Send counter offer</Button>
+        </form>
+      </StudioDialog>
+      <StudioDialog open={showLeaveModal} onOpenChange={open => { if (!leaving) setShowLeaveModal(open); }} title="Leave campaign?"
+        description="You will be removed from this campaign and cannot reapply.">
+        <div className="studio-dialog-actions">
+          <Button className="studio-ghost" variant="secondary" disabled={leaving} onClick={() => setShowLeaveModal(false)}>Cancel</Button>
+          <Button className="studio-button" disabled={leaving} onClick={() => void leaveCampaign()}>{leaving ? "Leaving…" : "Leave campaign"}</Button>
+        </div>
+      </StudioDialog>
     </div>
   );
 };

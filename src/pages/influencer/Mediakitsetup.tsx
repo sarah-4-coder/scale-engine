@@ -1,3 +1,4 @@
+import StudioInquiryPreview from "@/components/influencer/StudioInquiryPreview";
 import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -110,6 +111,7 @@ const MediaKitSetup = () => {
   const { theme, themeKey } = useInfluencerTheme();
 
   const [preview, setPreview] = useState(false);
+  const [inquiryPreview, setInquiryPreview] = useState(false);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<any>(null);
@@ -410,6 +412,8 @@ const MediaKitSetup = () => {
           </div>
           <h2 className="mt-3 text-2xl font-bold">{profile?.instagram_handle ? "@" + profile.instagram_handle : "Your media kit"}</h2>
           {bio && <p className="mt-2 whitespace-pre-wrap break-words">{bio}</p>}
+          <Button className="studio-button mt-4 w-full" onClick={() => setInquiryPreview(true)}>Work with me</Button>
+          {inquiryPreview && <StudioInquiryPreview open onOpenChange={setInquiryPreview} name={profile?.instagram_handle || "this creator"} />}
           {profile?.media_kit_enabled && profile?.instagram_handle && <Button className="studio-button mt-4" asChild>
             <a href={mediaKitUrl} target="_blank" rel="noopener noreferrer">Open public media kit ↗</a>
           </Button>}

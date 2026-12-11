@@ -4,7 +4,7 @@ import { useInfluencerProfile } from "@/hooks/useCampaigns";
 import { signOutCreator } from "@/lib/signOutCreator";
 import type { ReactNode } from "react";
 import { BriefcaseBusiness, CreditCard, House, LayoutTemplate, Mail, Moon, Search, Sun } from "lucide-react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useSearchParams } from "react-router-dom";
 import { setCreatorAppearance } from "@/contexts/InfluencerThemeContext";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useInfluencerTheme } from "@/theme/useInfluencerTheme";
@@ -85,10 +85,12 @@ export function StudioHeader({ title, emphasis, subtitle, action }: { title: str
 
 export function StudioSettingsTabs() {
   const { pathname } = useLocation();
+  const [params] = useSearchParams();
+  const alerts = pathname.endsWith("/payment") && params.get("tab") === "alerts";
   return <nav className="studio-segments" aria-label="Creator settings">
-    <Link to="/dashboard/settings/payment" aria-current={pathname.endsWith("/payment") ? "page" : undefined}>Payouts</Link>
+    <Link to="/dashboard/settings/payment" aria-current={pathname.endsWith("/payment") && !alerts ? "page" : undefined}>Payouts</Link>
     <Link to="/dashboard/settings/discovery-contact" aria-current={pathname.endsWith("/discovery-contact") ? "page" : undefined}>Discovery contact</Link>
-    <Link to="/dashboard#creator-alerts">Alerts</Link>
+    <Link to="/dashboard/settings/payment?tab=alerts" aria-current={alerts ? "page" : undefined}>Alerts</Link>
   </nav>;
 }
 

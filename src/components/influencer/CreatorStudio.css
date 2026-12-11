@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap");
 
-.creator-studio {
+:is(.creator-studio,.studio-dialog) {
   --studio-bg:#faf6f2; --studio-surface:#fff; --studio-line:#2a1a3a17; --studio-ink:#1c1424; --studio-muted:#6a6175;
   --studio-gradient:linear-gradient(45deg,#f9a03f,#ee2a7b 45%,#8134af 75%,#515bd4);
   --studio-button:linear-gradient(45deg,#c71c64,#8134af 62%,#515bd4);
@@ -9,11 +9,13 @@
   --muted:276 24% 95%; --muted-foreground:269 9% 42%; --primary:336 71% 44%; --primary-foreground:0 0% 100%; --border:274 19% 90%;
   --card-foreground:var(--foreground); --popover-foreground:var(--foreground); --accent:var(--muted); --accent-foreground:var(--foreground);
   --secondary:var(--muted); --secondary-foreground:var(--foreground); --ring:var(--primary); --input:var(--border);
-  min-height:100dvh;
-  background:radial-gradient(600px 400px at 100% 0,#ee2a7b29,transparent),radial-gradient(560px 420px at 0 100%,#515bd429,transparent),radial-gradient(400px 300px at 0 0,#f9a03f20,transparent),var(--studio-bg);
   color:var(--studio-ink); font:500 15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;
 }
-body[data-creator-appearance="dark"] .creator-studio {
+.creator-studio {
+  min-height:100dvh;
+  background:radial-gradient(600px 400px at 100% 0,#ee2a7b29,transparent),radial-gradient(560px 420px at 0 100%,#515bd429,transparent),radial-gradient(400px 300px at 0 0,#f9a03f20,transparent),var(--studio-bg);
+}
+body[data-creator-appearance="dark"] :is(.creator-studio,.studio-dialog) {
   --studio-bg:#0d0a12; --studio-surface:#18121f; --studio-line:#ffffff17; --studio-ink:#f8f4fb; --studio-muted:#aaa0b9; --studio-shadow:0 14px 40px #0008;
   --background:263 29% 5%; --card:270 27% 10%; --popover:270 27% 12%; --foreground:274 47% 97%;
   --muted:267 19% 17%; --muted-foreground:264 15% 68%; --primary:334 100% 74%; --border:270 18% 21%;
@@ -158,8 +160,8 @@ body[data-creator-appearance="dark"] .studio-chip[data-tone="info"]{color:#a5b4f
 #creator-alerts>section{margin:0;padding:12px 0 0;border:0;border-top:1px solid var(--studio-line);border-radius:0;background:none}
 .studio-kit-fields{display:flex;flex-direction:column;gap:18px;min-width:0}
 .studio-kit-bio{order:1}.studio-kit-services{order:2}.studio-kit-portfolio{order:3}
-.creator-studio {background-attachment:fixed}
-body[data-creator-appearance="dark"] .creator-studio {
+:is(.creator-studio,.studio-dialog) {background-attachment:fixed}
+body[data-creator-appearance="dark"] :is(.creator-studio,.studio-dialog) {
   background-image:radial-gradient(600px 400px at 100% 0,#ee2a7b3d,transparent),radial-gradient(560px 420px at 0 100%,#515bd43d,transparent),radial-gradient(400px 300px at 0 0,#f9a03f2e,transparent);
 }
 .studio-header h1 {padding-top:4px}
@@ -193,3 +195,76 @@ body[data-creator-appearance="dark"] .creator-studio {
 .studio-find-grid .studio-campaign-intro>:not(.studio-art){margin-left:8px;margin-right:8px}
 .studio-find-grid .studio-campaign-intro .studio-art{margin-bottom:12px}
 .studio-find-grid .studio-campaign-intro+.flex{padding-left:22px;padding-right:22px}
+
+.studio-dialog-overlay{position:fixed;inset:0;z-index:60;background:#0009;backdrop-filter:blur(6px)}
+.studio-dialog{
+  position:fixed;z-index:61;left:50%;top:50%;translate:-50% -50%;
+  width:min(100%,520px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;
+  padding:22px;border:1px solid var(--studio-line);border-radius:30px;background:var(--studio-surface);
+  box-shadow:var(--studio-shadow);--studio-button:linear-gradient(45deg,#ee2a7b,#8134af 62%,#515bd4);
+}
+.studio-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.studio-dialog-heading h2,.studio-share-preview h2{font:700 21px/1.3 "Bricolage Grotesque","Plus Jakarta Sans",sans-serif;letter-spacing:-.03em;overflow-wrap:anywhere}
+.studio-dialog-heading button{flex:none}
+.studio-dialog-description{margin:10px 0 14px}
+.studio-dialog .studio-button,.studio-dialog .studio-ghost{
+  min-height:46px;padding:0 22px;border:0;border-radius:999px;font-size:14px;font-weight:700
+}
+.studio-dialog .studio-button{background:var(--studio-button);color:#fff;box-shadow:0 10px 26px #8134af55}
+.studio-dialog .studio-ghost{background:var(--studio-line);color:var(--studio-ink)}
+.studio-dialog .studio-dialog-submit{width:100%;margin-top:14px}
+.studio-dialog-facts>div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--studio-line);padding:10px 0;font-size:14px}
+.studio-dialog-facts dt{color:var(--studio-muted);flex:none}
+.studio-dialog-facts dd{text-align:right;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.studio-dialog-choice{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--studio-line);cursor:pointer}
+.studio-dialog-choice input{margin:0;flex:none}
+.studio-dialog-field{display:grid;gap:6px;margin-top:14px;color:var(--studio-muted);font-size:12px;font-weight:700}
+.studio-dialog-field :is(input,textarea){width:100%;min-height:50px;border-radius:16px;background:var(--studio-line);color:var(--studio-ink);border:1.5px solid transparent;padding:12px 16px;font-size:15px;font-weight:600;outline:0}
+.studio-dialog-field textarea{min-height:90px;resize:vertical}
+.studio-dialog-field :is(input,textarea):focus-visible{border-color:hsl(var(--primary))}
+.studio-dialog :is(button,a,input,textarea):focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+.studio-share-preview{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;aspect-ratio:9/16;max-width:260px;margin:14px auto;padding:18px;border-radius:30px;background:var(--studio-gradient);color:#fff}
+.studio-share-preview .studio-chip{background:#fff3;color:white}
+.studio-share-preview .studio-avatar{width:86px;height:86px;background:#fff}
+.studio-share-url{font-size:11px;overflow-wrap:anywhere}
+.studio-share-qr{padding:6px;background:white;border-radius:14px}
+.studio-dialog-actions{display:flex;gap:12px;flex-wrap:wrap}
+.studio-dialog-actions .studio-button{flex:1}
+@media(max-width:699px){.studio-dialog{top:auto;bottom:0;translate:-50% 0;border-radius:30px 30px 0 0;padding-bottom:max(22px,env(safe-area-inset-bottom,0px))}}
+@media(prefers-reduced-motion:no-preference){.studio-dialog[data-state="open"]{animation:studio-dialog-enter .35s both}@keyframes studio-dialog-enter{from{opacity:0;transform:translateY(16px)}}}
+.studio-settings-form label{font-size:12px;font-weight:700;color:var(--studio-muted)}
+.studio-alert-settings .studio-phone-controls{border:0}
+.studio-step-track span:not(:first-child)::after{content:"";position:absolute;top:12px;right:50%;width:calc(100% - 25px);height:3px;background:var(--studio-line)}
+.studio-step-track span[data-completed]::after,.studio-step-track span[aria-current="step"]::after{background:var(--studio-gradient)}
+.studio-step-track span::before{position:relative;z-index:1}
+.studio-page .studio-campaign-header{padding:12px;margin-bottom:18px}
+.studio-campaign-header .studio-art{height:190px}
+.studio-campaign-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 10px 4px}
+.studio-campaign-heading h1{font-size:34px;line-height:1.05;font-weight:800;overflow-wrap:anywhere}
+.studio-campaign-description{padding:8px 10px 12px;white-space:pre-wrap}
+.studio-brand-details{padding:0 10px 8px}
+.studio-brand-details summary{cursor:pointer}
+.studio-page .studio-paid-summary{background:var(--studio-gradient);color:white}
+.studio-paid-summary :is(dt,.studio-muted){color:white}
+.studio-paid-summary .studio-chip{background:#fff3;color:white}
+.studio-inquiry-field{margin-top:14px}
+.studio-inquiry-field legend{margin-bottom:6px;color:var(--studio-muted);font-size:12px;font-weight:700}
+.studio-inquiry-field>div{display:flex;gap:8px 12px;flex-wrap:wrap}
+.studio-inquiry-field [aria-pressed="true"]{background:var(--studio-button);color:white}
+.studio-dialog input.border-input,.studio-dialog textarea.border-input{min-height:50px;border-radius:16px;background:var(--studio-line);border-color:transparent;color:var(--studio-ink)}
+.studio-dialog [role="tablist"]{border-radius:999px}
+.studio-dialog [role="tab"]{border-radius:999px}
+.studio-dialog [role="tab"][aria-selected="true"]{background:var(--studio-button);color:white}
+body:has(.creator-studio) [data-sonner-toast]{border-radius:999px;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.studio-dialog-heading h2 {margin:0}
+.studio-page .studio-campaign-workspace .studio-panel+.studio-panel {margin-top:0}
+.studio-settings-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:14px}
+.studio-settings-toolbar .studio-segments{margin:0}
+.studio-lead-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.studio-lead-card h3{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.studio-lead-card .studio-card-heading{align-items:flex-start;gap:9px}
+.studio-lead-brief{margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-lead-actions{display:flex;gap:12px;align-items:center;margin-top:12px}
+.studio-page .studio-lead-card .studio-ghost{min-height:46px;border-radius:999px;padding-inline:22px}
+.studio-chip[data-tone="danger"]{color:#be123c}
+body[data-creator-appearance="dark"] .studio-chip[data-tone="danger"]{color:#fda4af}

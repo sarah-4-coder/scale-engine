@@ -1,3 +1,4 @@
+import { StudioPayoutSummary } from "@/components/influencer/StudioPayoutSummary";
 import { StudioSettingsTabs } from "@/components/influencer/CreatorStudio";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -31,9 +32,9 @@ export default function DiscoveryContactSettings() {
     },
   });
   return (
-    <main className="creator-page mx-auto max-w-2xl space-y-5 px-4 py-5 sm:py-8">
-      <StudioSettingsTabs />
-      <section className="studio-panel space-y-4">
+    <main className="creator-page">
+      <div className="studio-columns"><section className="studio-panel space-y-3 studio-settings-form">
+        <StudioSettingsTabs />
         <h2 className="text-xl font-bold">Discovery contact details</h2>
         <p className="text-sm text-muted-foreground">Business details saved here are visible to brands and agencies with verified Discovery access. To remove them from Discovery, clear both fields and save.</p>
         {settings.isPending ? <p role="status">Loading settings…</p>
@@ -42,9 +43,9 @@ export default function DiscoveryContactSettings() {
             <label className="grid gap-2 text-sm font-medium">Business email<Input name="email" type="email" maxLength={254} defaultValue={settings.data.email ?? ""} /></label>
             <label className="grid gap-2 text-sm font-medium">Business phone<Input name="phone" type="tel" maxLength={24} placeholder="+919876543210" defaultValue={settings.data.phone ?? ""} /></label>
             {save.isError && <p role="alert" className="text-sm text-destructive">Couldn’t save your contact details. Check that the email is valid and the phone includes a country code beginning with +.</p>}
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save settings"}</Button>
+            <Button className="studio-button" type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save contact details"}</Button>
           </form>}
-      </section>
+      </section><StudioPayoutSummary /></div>
     </main>
   );
 }

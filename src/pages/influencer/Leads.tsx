@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -20,171 +21,50 @@ import {
 import { formatDistanceToNow } from "date-fns";
 
 const STATUS_CONFIG = {
-  pending: { label: "Pending", color: "text-amber-400 bg-amber-500/10 border-amber-500/20" },
-  responded: { label: "Responded", color: "text-primary bg-blue-500/10 border-blue-500/20" },
-  closed: { label: "Closed", color: "text-white/30 bg-white/5 border-white/10" },
-  rejected: { label: "Rejected", color: "text-rose-400 bg-rose-500/10 border-rose-500/20" },
+  pending: { label: "Pending", tone: "warning" },
+  responded: { label: "Responded", tone: "info" },
+  closed: { label: "Closed", tone: "" },
+  rejected: { label: "Rejected", tone: "danger" },
 };
 
-const LeadCard = ({
-  lead,
-  themeKey,
-  theme,
-  onUpdate,
-  focused,
-}: {
+function LeadCard({ lead, onUpdate, focused }: {
   lead: MediaKitLead;
   focused: boolean;
-  themeKey: string;
-  theme: any;
   onUpdate: (id: string, status: "responded" | "closed" | "rejected") => Promise<void>;
-}) => {
-  const [expanding, setExpanding] = useState(focused);
-  const statusCfg = STATUS_CONFIG[lead.status];
+}) {
+  const status = STATUS_CONFIG[lead.status];
+  const [expanded, setExpanded] = useState(focused);
+  const [updating, setUpdating] = useState(false);
 
-  return (
-    <motion.div
-      id={"lead-" + lead.id}
-      layout
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -20 }}
-      className={`scroll-mt-24 rounded-2xl border p-4 md:p-6 transition-all duration-300 ${
-        themeKey === "dark"
-          ? "bg-white/3 border-white/8 hover:border-white/15"
-          : "bg-white border-slate-100 shadow-sm hover:shadow-md"
-      }`}
-    >
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`text-lg md:text-xl font-semibold ${theme.text} truncate`}>{lead.brand_name}</span>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold uppercase tracking-widest ${statusCfg.color}`}>
-              {statusCfg.label}
-            </span>
-          </div>
-          <div className={`flex items-center gap-1 text-xs mt-1 ${theme.muted}`}>
-            <Clock size={11} />
-            <span>{formatDistanceToNow(new Date(lead.created_at), { addSuffix: true })}</span>
-          </div>
-        </div>
-      </div>
+  async function update(value: "responded" | "closed" | "rejected") {
+    if (updating) return;
+    setUpdating(true);
+    try { await onUpdate(lead.id, value); }
+    finally { setUpdating(false); }
+  }
 
-      {/* Meta grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4 mb-4">
-        <div className={`flex items-center gap-2 text-xs ${theme.muted}`}>
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-500/10" : "bg-blue-50"}`}>
-            <Briefcase size={14} className={themeKey === "dark" ? "text-primary" : "text-primary"} />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[9px] uppercase tracking-wider opacity-50 font-bold">Type</span>
-            <span className="font-bold">{lead.campaign_type}</span>
-          </div>
-        </div>
-        <div className={`flex items-center gap-2 text-xs ${theme.muted}`}>
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-500/10" : "bg-blue-50"}`}>
-            <DollarSign size={14} className={themeKey === "dark" ? "text-primary" : "text-primary"} />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[9px] uppercase tracking-wider opacity-50 font-bold">Budget</span>
-            <span className="font-bold">{lead.budget_range}</span>
-          </div>
-        </div>
-        <div className={`flex items-center gap-2 text-xs ${theme.muted} sm:col-span-2`}>
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${themeKey === "dark" ? "bg-blue-400/10 text-primary" : "bg-blue-50 text-primary"}`}>
-             <Mail size={14} />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[9px] uppercase tracking-wider opacity-50 font-bold">Contact</span>
-            <a href={`mailto:${lead.contact_email}`} className="font-bold underline underline-offset-2 hover:text-blue-500 transition-colors truncate">
-              {lead.contact_email}
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {/* Brief */}
-      {lead.brief && (
-        <div
-          className={`rounded-xl p-3 mb-4 text-xs leading-relaxed cursor-pointer ${
-            themeKey === "dark" ? "bg-white/5 text-white/60" : "bg-slate-50 text-slate-600"
-          }`}
-          onClick={() => setExpanding(e => !e)}
-        >
-          <div className="flex items-center gap-1.5 mb-1">
-            <MessageSquare size={11} />
-            <span className="font-bold uppercase tracking-widest text-[9px]">Brief</span>
-          </div>
-          <p className={!expanding ? "line-clamp-2" : ""}>{lead.brief}</p>
-          {lead.brief.length > 100 && (
-            <span className="text-blue-500 text-[10px] font-bold mt-0.5 block">{expanding ? "Show less" : "Read more"}</span>
-          )}
-        </div>
-      )}
-
-      {/* Actions */}
-      {lead.status === "pending" && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => onUpdate(lead.id, "responded")}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]"
-          >
-            <CheckCircle2 size={13} /> Mark Responded
-          </button>
-          <button
-            onClick={() => onUpdate(lead.id, "rejected")}
-            className={`flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-              themeKey === "dark"
-                ? "bg-rose-500/10 border-rose-500/20 text-rose-400 hover:bg-rose-500/20"
-                : "bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100"
-            }`}
-          >
-            <XCircle size={13} /> Reject
-          </button>
-        </div>
-      )}
-
-      {(lead.status === "responded" || lead.status === "pending") === false && lead.status !== "closed" && lead.status !== "rejected" && (
-        <button
-          onClick={() => onUpdate(lead.id, "closed")}
-          className={`w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-            themeKey === "dark"
-              ? "bg-white/5 border-white/10 text-white/50 hover:bg-white/10"
-              : "bg-transparent border-slate-200 text-slate-400 hover:bg-slate-50"
-          }`}
-        >
-          <XCircle size={13} /> Close Lead
-        </button>
-      )}
-      
-      {lead.status === "responded" && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => onUpdate(lead.id, "closed")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-              themeKey === "dark"
-                ? "bg-white/5 border-white/10 text-white/50 hover:bg-white/10"
-                : "bg-transparent border-slate-200 text-slate-400 hover:bg-slate-50"
-            }`}
-          >
-            <CheckCircle2 size={13} /> Finish & Close
-          </button>
-          <button
-            onClick={() => onUpdate(lead.id, "rejected")}
-            className={`flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-              themeKey === "dark"
-                ? "bg-rose-500/10 border-rose-500/20 text-rose-400 hover:bg-rose-500/20"
-                : "bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100"
-            }`}
-          >
-            <XCircle size={13} /> Reject
-          </button>
-        </div>
-      )}
-    </motion.div>
-  );
-};
-
+  return <motion.article id={"lead-" + lead.id} layout className="studio-panel studio-lead-card"
+    initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+    <header className="studio-card-heading">
+      <h3>{lead.brand_name}</h3>
+      <span className="studio-chip" data-tone={status.tone}>{status.label}</span>
+    </header>
+    <p className="studio-muted">{formatDistanceToNow(new Date(lead.created_at), { addSuffix: true })} · {lead.campaign_type}</p>
+    {lead.brief && <div className="studio-lead-brief">
+      <blockquote className={expanded ? "" : "line-clamp-3"}>“{lead.brief}”</blockquote>
+      {lead.brief.length > 110 && <button className="studio-muted underline" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Read more"}</button>}
+    </div>}
+    <dl className="studio-dialog-facts mt-3">
+      <div><dt>Budget</dt><dd>{lead.budget_range || "—"}</dd></div>
+      <div><dt>Contact</dt><dd><a className="underline" href={"mailto:" + lead.contact_email}>{lead.contact_email}</a></dd></div>
+    </dl>
+    {lead.status === "pending" && <div className="studio-lead-actions">
+      <Button className="studio-button flex-1" disabled={updating} onClick={() => void update("responded")}>Respond</Button>
+      <Button className="studio-ghost" variant="secondary" disabled={updating} onClick={() => void update("rejected")}>Reject</Button>
+    </div>}
+    {lead.status === "responded" && <Button className="studio-ghost mt-3 w-full" variant="secondary" disabled={updating} onClick={() => void update("closed")}>Mark as closed</Button>}
+  </motion.article>;
+}
 const Leads = () => {
   const { user } = useAuth();
   const { theme, themeKey } = useInfluencerTheme();
@@ -275,8 +155,6 @@ const Leads = () => {
                 key={lead.id + (focusedLeadId === lead.id ? ":focused" : "")}
                 lead={lead}
                 focused={focusedLeadId === lead.id}
-                themeKey={themeKey}
-                theme={theme}
                 onUpdate={updateStatus}
               />
             ))}
