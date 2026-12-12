@@ -3,16 +3,15 @@
  * Uses Web Crypto API and CompressionStream
  */
 
-// Key derivation using raw SHA-256 digest for maximum transparency and reliability
-export async function deriveRosterKey(agencyUserId: string, serverSecret: string): Promise<CryptoKey> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(agencyUserId + serverSecret);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  
+import { supabase } from "@/integrations/supabase/client";
 
+// The server derives the signed-in user's key; its secret never reaches the browser.
+export async function fetchRosterKey(): Promise<CryptoKey> {
+  const { data, error } = await supabase.functions.invoke("roster-session-key", { body: {} });
+  if (error || typeof data?.key !== "string") throw new Error("Roster key unavailable");
   return crypto.subtle.importKey(
     'raw',
-    hash,
+    base64ToUint8(data.key),
     { name: 'AES-GCM' },
     false,
     ['encrypt', 'decrypt']

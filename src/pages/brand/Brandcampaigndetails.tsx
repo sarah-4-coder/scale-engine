@@ -65,6 +65,7 @@ interface Campaign {
   timeline: string;
   base_payout: number;
   status: string | null;
+  payment_due_date?: string | null;
   managed_by_dotfluence?: boolean;
   execution_model?: "agency" | "brand_self" | "brand_managed" | "internal";
   transfer_request_status?: string | null;
@@ -593,6 +594,12 @@ const BrandCampaignDetails = () => {
                     <DollarSign className="h-4 w-4" />₹{campaign.base_payout.toLocaleString()}
                   </p>
                 </div>
+                {campaign.payment_due_date && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">Pay creators by</p>
+                    <p className="font-medium">{new Date(campaign.payment_due_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+                  </div>
+                )}
               </div>
 
               {campaign.niches && campaign.niches.length > 0 && (

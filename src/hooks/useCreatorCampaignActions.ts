@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+import { creatorApplicationStatus } from "@/lib/creatorApplicationStatus";
+
 type Application = {
   campaign_id: string;
   status: string;
+  funding_status?: string | null;
   barter_delivery_status?: string | null;
-  campaigns: { type?: string | null } | null;
+  campaigns: { type?: string | null; status?: string | null } | null;
 };
 
 const actions: Record<string, { label: string; section: string }> = {
@@ -30,6 +33,8 @@ export function useCreatorCampaignActions(influencerId: string, applications: Ap
   });
 
   return (application: Application) => {
+    // Nothing to do on a campaign the brand closed, or once the creator is paid.
+    if (creatorApplicationStatus(application) === "campaign_closed" || creatorApplicationStatus(application) === "paid") return null;
     const agreement = agreements?.find(row => row.campaign_id === application.campaign_id);
     const unsigned = agreement && agreement.status !== "signed";
     const sign = { label: "Sign agreement", section: "agreement" };

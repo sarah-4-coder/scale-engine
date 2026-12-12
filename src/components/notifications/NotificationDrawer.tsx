@@ -37,6 +37,17 @@ export const NotificationDrawer = ({ deviceControls, notifications, unreadCount,
       navigate("/admin/campaigns?view=requests&request=" + encodeURIComponent(requestId));
       return;
     }
+    // Payment deadlines, reminders and unpaid-creator reports open the action screens.
+    if (n.type?.startsWith("payment_") || n.type === "creator_payment_missing") {
+      if (n.role === "admin") { navigate("/admin/financials/payment-issues"); return; }
+      if (n.role === "brand" || n.role === "agency") {
+        const workspace = n.metadata?.workspace_id;
+        if (typeof workspace === "string") setActiveBrandId(workspace);
+        navigate("/company/dashboard");
+        return;
+      }
+    }
+
     const campaignId = n.metadata?.campaign_id;
     if (!campaignId) {
       const workspace = n.metadata?.workspace_id;

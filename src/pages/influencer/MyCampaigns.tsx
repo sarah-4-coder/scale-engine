@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { CampaignCardSkeleton } from "@/components/influencer/Skeletons";
 import { useInfluencerProfile, useMyCampaigns } from "@/hooks/useCampaigns";
+import { creatorApplicationGroup, creatorApplicationStatus } from "@/lib/creatorApplicationStatus";
 
 interface Campaign {
   id: string;
@@ -20,6 +21,7 @@ interface Campaign {
   timeline: string;
   base_payout: number;
   type?: string | null;
+  status?: string | null;
   admin_user_id: string;
     brand_profiles?: {
       company_name: string;
@@ -35,6 +37,7 @@ interface Campaign {
 
 interface Application {
   campaigns: Campaign | null;
+  funding_status?: string | null;
   barter_delivery_status?: string | null;
   campaign_id: string;
   status: string;
@@ -43,7 +46,6 @@ interface Application {
   posted_link?: string[] | null;
 }
 
-const closedStatuses = new Set(["completed", "paid", "rejected", "not_shortlisted", "withdrawn"]);
 
 const MyCampaigns = () => {
   const { user, loading: authLoading } = useAuth();
@@ -64,11 +66,13 @@ const MyCampaigns = () => {
   const loading = authLoading || profileQuery.isLoading || applicationsQuery.isLoading;
 
   const applicationsWithDetails = applications.filter(application => application.campaigns);
+  const groupOf = (app: Application) => creatorApplicationGroup(app, !!getCreatorAction(app));
   const groups = [
-    { name: "Needs your action", apps: applicationsWithDetails.filter(app => getCreatorAction(app)) },
-    { name: "Waiting on brand", apps: applicationsWithDetails.filter(app => !getCreatorAction(app) && !closedStatuses.has(app.status)) },
-    { name: "Completed and closed", apps: applicationsWithDetails.filter(app => closedStatuses.has(app.status)) },
-  ];
+    { key: "action", name: "Needs your action", note: null },
+    { key: "waiting", name: "Waiting on brand", note: null },
+    { key: "done", name: "Completed", note: null },
+    { key: "closed", name: "Campaign closed", note: "The brand or Dotfluence closed these campaigns before your work was finished. No action is needed." },
+  ].map(group => ({ ...group, apps: applicationsWithDetails.filter(app => groupOf(app) === group.key) }));
 
   return (
     <div 
@@ -116,14 +120,15 @@ const MyCampaigns = () => {
             ) : (
               <div className="space-y-4 sm:space-y-8">
                 {groups.filter(group => group.apps.length).map(group => (
-                  <section key={group.name} className="studio-panel studio-application-group space-y-3">
+                  <section key={group.key} className="studio-panel studio-application-group space-y-3" data-group={group.key}>
                     <header className="studio-card-heading"><h2>{group.name}</h2><span className="studio-chip">{group.apps.length}</span></header>
+                    {group.note && <p className="studio-muted -mt-1">{group.note}</p>}
                     <div className="studio-application-list">
                       {group.apps.map(application => {
                         const campaign = application.campaigns!;
                         return <StudioApplicationRow key={campaign.id}
                           campaign={{ ...campaign, company: campaign.brand_profiles?.company_name }}
-                          status={application.status}
+                          status={creatorApplicationStatus(application)}
                           payout={application.final_payout ?? application.requested_payout ?? campaign.base_payout}
                           action={getCreatorAction(application)} />;
                       })}

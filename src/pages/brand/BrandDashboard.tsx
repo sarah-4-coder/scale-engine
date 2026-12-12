@@ -7,6 +7,7 @@ import {
 import { Link } from "react-router-dom";
 import BrandNavbar from "@/components/BrandNavbar";
 import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
+import { PaymentActionsPanel } from "@/components/brand/PaymentActionsPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -77,6 +78,8 @@ export default function BrandDashboard() {
             </Button>}
           </> : undefined}
         />
+
+        {enabled && <PaymentActionsPanel workspace={activeBrandId} />}
 
         {workspaceLoading ? (
           <div role="status" aria-label="Loading workspace" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import BrandNavbar from "@/components/BrandNavbar";
 import WorkspacePageHeader from "@/components/brand/WorkspacePageHeader";
+import { PaymentActionsPanel } from "@/components/brand/PaymentActionsPanel";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgencyStats } from "@/hooks/useAgencyStats";
@@ -118,6 +119,7 @@ const AgencyDashboard = () => {
             <Button asChild className="bg-violet-600 text-white hover:bg-violet-500"><Link to="/company/profile-setup?mode=new"><Plus className="mr-2 size-4" /> Add client</Link></Button>
           </>}
         />
+        <PaymentActionsPanel workspace={null} />
         <section aria-label="Agency metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard title="Applications to review" value={error || statsLoading ? undefined : pendingApplications} icon={Inbox} />
           <StatCard title="Client workspaces" value={isLoading || workspaceError ? undefined : brands.length} icon={Building2} />

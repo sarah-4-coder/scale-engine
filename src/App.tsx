@@ -681,6 +681,7 @@ const AppRoutes = () => {
         { path: "/admin/financials/payouts", section: "payouts" },
         { path: "/admin/financials/publishing", section: "publishing" },
         { path: "/admin/financials/influencer-purchases", section: "influencer-purchases" },
+        { path: "/admin/financials/payment-issues", section: "payment-issues" },
         { path: "/admin/financials/ledger" },
       ] as const).map(({ path, ...page }) => (
         <Route key={path} path={path} element={

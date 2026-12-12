@@ -1,7 +1,9 @@
 import { StudioCampaignStatus } from "@/components/influencer/StudioApplicationRow";
 import { StudioDialog } from "@/components/influencer/StudioDialog";
 import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
-import { expectedPayoutDate, useCampaignCheckoutStatus } from "@/hooks/usePayment";
+import { useCampaignCheckoutStatus } from "@/hooks/usePayment";
+import { CreatorPaymentCheck, formatPaymentDate } from "@/components/influencer/CreatorPaymentCheck";
+import { creatorApplicationStatus } from "@/lib/creatorApplicationStatus";
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, memo } from "react";
@@ -9,6 +11,7 @@ import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
+  Ban,
   Calendar,
   DollarSign,
   Target,
@@ -71,6 +74,8 @@ interface Campaign {
   type?: string | null;
   admin_user_id: string;
   payout_delay_days?: number;
+  payment_due_date?: string | null;
+  status?: string | null;
   brand_profiles?: {
     company_name?: string;
     description: string;
@@ -556,8 +561,11 @@ const CampaignDetail = () => {
   const checkout = checkoutStatuses?.find(item => item.application_id === application.id);
   const paymentCompleted = payoutRecorded || Boolean(checkout?.distributed_at);
   const awaitingDistribution = Boolean(checkout && !paymentCompleted);
-  const payoutDate = checkout && checkout.payout_delay_days != null ? expectedPayoutDate(checkout.funded_at, checkout.payout_delay_days) : null;
+  const payoutDate = campaign?.payment_due_date ? formatPaymentDate(campaign.payment_due_date) : null;
   const statusInfo = getStatusInfo(paymentCompleted ? "paid" : application.status);
+  const displayStatus = paymentCompleted ? "paid" : creatorApplicationStatus(application, campaign);
+  const campaignClosed = displayStatus === "campaign_closed";
+  const workStarted = ["accepted", "product_sent", "content_posted", "content_submitted", "content_rejected"].includes(application.status);
 
   return (
     <div className="min-h-screen relative overflow-hidden">
@@ -583,7 +591,7 @@ const CampaignDetail = () => {
               <p className="studio-muted">Partnering brand{campaign.brand_profiles?.company_name && " · " + campaign.brand_profiles.company_name}</p>
               <h1>{campaign.name}</h1>
             </div>
-            <StudioCampaignStatus status={paymentCompleted ? "paid" : application.status} />
+            <StudioCampaignStatus status={displayStatus} />
           </div>
           {campaign.description && <p className="studio-muted studio-campaign-description">{campaign.description}</p>}
           {campaign.brand_profiles && <details className="studio-muted studio-brand-details">
@@ -594,6 +602,28 @@ const CampaignDetail = () => {
               href={/^https?:\/\//i.test(campaign.brand_profiles.company_website) ? campaign.brand_profiles.company_website : "https://" + campaign.brand_profiles.company_website}>Official website</a>}
           </details>}
         </section>
+        {campaignClosed ? (
+          <section className="studio-panel studio-closed-notice" role="status" aria-labelledby="closed-title">
+            <span className="studio-closed-icon" aria-hidden="true"><Ban size={22} /></span>
+            <div className="min-w-0">
+              <h2 id="closed-title" className="text-xl font-bold">This campaign was closed</h2>
+              <p className="studio-muted mt-1">
+                {campaign.brand_profiles?.company_name || "The brand"} or Dotfluence closed this campaign, so it no longer accepts work.
+                {workStarted
+                  ? " If you had already started or posted content, contact Dotfluence support and we’ll help sort out next steps."
+                  : " You don’t need to do anything. It stays here for your records."}
+              </p>
+              <dl className="studio-dialog-facts mt-3">
+                <div><dt>Your status when closed</dt><dd>{statusInfo?.label ?? application.status.replace(/_/g, " ")}</dd></div>
+                {campaign.type !== "barter" && <div><dt>Offered payout</dt><dd>₹{(application.final_payout ?? application.requested_payout ?? campaign.base_payout).toLocaleString("en-IN")}</dd></div>}
+              </dl>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button className="studio-button" onClick={() => navigate("/dashboard/campaigns/all")}>Find new campaigns</Button>
+                <Button className="studio-ghost" variant="secondary" onClick={() => navigate("/dashboard/campaigns/my")}>Back to my applications</Button>
+              </div>
+            </div>
+          </section>
+        ) : <>
         <div className="studio-panel studio-progress-panel">
           <ol className="studio-step-track" aria-label="Campaign progress">
             {["Applied", "Offer", "Agreement", "Content", "Payout"].map((label, index) => {
@@ -721,8 +751,8 @@ const CampaignDetail = () => {
                               {application.funding_status === 'settled' 
                                 ? "Settlement recorded"
                                 : campaign?.is_platform_secured
-                                  ? (campaign.payout_delay_days != null
-                                    ? "Payout timing: " + campaign.payout_delay_days + " days after approval."
+                                  ? (payoutDate
+                                    ? "Brand pays by " + payoutDate + "."
                                     : "Payout timing will be confirmed.")
                                   : "Payment is handled by the brand or agency under your agreement."}
                             </p>
@@ -1376,7 +1406,10 @@ const CampaignDetail = () => {
               <div><dt>{application.final_payout == null ? "Base payout" : "Agreed gross payout"}</dt><dd>₹{(application.final_payout ?? campaign.base_payout).toLocaleString("en-IN")}</dd></div>
               <div><dt>Net in-hand</dt><dd>{application.net_payout == null ? "Pending confirmation" : "₹" + application.net_payout.toLocaleString("en-IN")}</dd></div>
             </dl>}
-            {!paymentCompleted && campaign.type !== "barter" && <p className="studio-muted">{payoutDate ? "Expected payout: " + payoutDate : campaign.payout_delay_days != null ? "Payout timeline: " + campaign.payout_delay_days + " days" : "Payout timeline to be confirmed."}</p>}
+            {!paymentCompleted && campaign.type !== "barter" && <p className="studio-muted">{payoutDate ? "Brand payment deadline: " + payoutDate : "Payout timeline to be confirmed."}</p>}
+            {campaign.type !== "barter" && <CreatorPaymentCheck applicationId={application.id}
+              paymentDueDate={campaign.payment_due_date} applicationStatus={paymentCompleted ? "paid" : application.status}
+              amount={application.net_payout ?? application.final_payout ?? campaign.base_payout} />}
           </section>
           <section className="studio-panel">
             <h2 className="mb-3 text-xl font-bold">Deliverables</h2>
@@ -1388,6 +1421,7 @@ const CampaignDetail = () => {
           </section>
         </aside>
         </div>
+        </>}
       </main>
 
       <StudioDialog open={showNegotiationModal} onOpenChange={setShowNegotiationModal} title="Negotiate payout">

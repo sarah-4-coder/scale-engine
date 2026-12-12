@@ -22,8 +22,7 @@ export const RosterSessionBanner = () => {
 
       // Deriving key
       try {
-        const secret = import.meta.env.VITE_ROSTER_SESSION_SECRET || "default_local_secret";
-        const key = await security.deriveRosterKey(user.id, secret);
+        const key = await security.fetchRosterKey();
         setSessionKey(key);
 
         // Fetch session

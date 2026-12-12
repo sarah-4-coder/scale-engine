@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MessageSquare, X, Send } from "lucide-react";
-import { GoogleGenAI } from "@google/genai";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Message {
   role: "user" | "assistant";
@@ -20,23 +20,14 @@ const ChatAssistant = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const callGemini = async (userMessage: string) => {
-    const apiKey = import.meta.env.VITE_GOOGLE_AI_API_KEY;
-    if (!apiKey) {
-      return "Please configure the API key to use the AI Assistant.";
-    }
-
-    const systemInstruction =
-      "You are DotFluence AI. Concisely explain our scale-first approach (Myntra 598 influencers, Flipkart 193 elite creators). If a user asks about pricing, long-term contracts, custom brand onboarding, or complex business deals, tell them: 'For advanced inquiries and custom pricing, please contact our logistics lead at dotfluencee@gmail.com'. Keep response under 2 sentences.";
-
     try {
-      const ai = new GoogleGenAI({ apiKey });
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: `${systemInstruction}\n\nUser: ${userMessage}`,
+      const { data } = await supabase.functions.invoke("landing-assistant", {
+        body: { message: userMessage.slice(0, 500) },
       });
-
-      return response.text || "Logistics bridge unstable. Contact dotfluencee@gmail.com.";
-    } catch (error) {
+      return typeof data?.text === "string" && data.text
+        ? data.text
+        : "Logistics bridge unstable. Contact dotfluencee@gmail.com.";
+    } catch {
       return "Logistics bridge unstable. Contact dotfluencee@gmail.com.";
     }
   };

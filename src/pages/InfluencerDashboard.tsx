@@ -1,4 +1,5 @@
 import StudioApplicationRow, { StudioCampaignStatus } from "@/components/influencer/StudioApplicationRow";
+import { creatorApplicationStatus } from "@/lib/creatorApplicationStatus";
 import { useCreatorCampaignActions } from "@/hooks/useCreatorCampaignActions";
 import { StudioHeader } from "@/components/influencer/CreatorStudio";
 import StudioCampaignArt from "@/components/influencer/StudioCampaignArt";
@@ -275,7 +276,7 @@ const InfluencerDashboard = () => {
                     {campaign.brand_profiles?.company_name && <span className="studio-chip">{campaign.brand_profiles.company_name}</span>}
                   </StudioCampaignArt>
                   <p className="mt-3 break-words font-bold">{campaign.name}</p>
-                  <div><StudioCampaignStatus status={application.status} /></div>
+                  <div><StudioCampaignStatus status={creatorApplicationStatus(application)} /></div>
                   <span className="studio-chip studio-chip-active mt-2">{action.label} <ArrowRight size={14} /></span>
                 </Link>)}
               </div>
@@ -302,7 +303,7 @@ const InfluencerDashboard = () => {
                     const campaign = application.campaigns;
                     return campaign && <StudioApplicationRow key={application.id}
                       campaign={{ ...campaign, company: campaign.brand_profiles?.company_name }}
-                      status={application.status}
+                      status={creatorApplicationStatus(application)}
                       payout={application.final_payout ?? application.requested_payout ?? campaign.base_payout}
                       action={getCreatorAction(application)} />;
                   })}

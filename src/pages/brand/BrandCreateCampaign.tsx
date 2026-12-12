@@ -33,6 +33,7 @@ import {
 
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { CampaignPublishingPlans, useCampaignPublishingAccess } from "@/components/brand/CampaignPublishingPlans";
+import { PaymentActionsPanel } from "@/components/brand/PaymentActionsPanel";
 
 const BrandCreateCampaign = () => {
   const { user, role } = useAuth();
@@ -63,7 +64,8 @@ const BrandCreateCampaign = () => {
   // Management Style
   const [managedByDotfluence, setManagedByDotfluence] = useState(false);
   const publishing = useCampaignPublishingAccess(activeBrandId, user?.id, isVerified && !managedByDotfluence);
-  const [payoutDelayDays, setPayoutDelayDays] = useState("7");
+  const [paymentDueDate, setPaymentDueDate] = useState("");
+  const todayInIndia = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const nichesQuery = useQuery({
     queryKey: ["campaign-niches"],
     staleTime: 30 * 60_000,
@@ -73,21 +75,10 @@ const BrandCreateCampaign = () => {
       return (data ?? []).map(niche => niche.name);
     },
   });
-  const priorCampaignCount = useQuery({
-    queryKey: ["workspace-self-managed-count", user?.id, activeBrandId],
-    enabled: !!user && !!activeBrandId && !workspaceLoading,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { count, error } = await supabase.from("campaigns").select("id", { count: "exact", head: true })
-        .eq("brand_id", activeBrandId!).eq("managed_by_dotfluence", false);
-      if (error) throw error;
-      return count ?? 0;
-    },
-  });
   const availableNiches = nichesQuery.data ?? [];
-  const completedCampaignsCount = priorCampaignCount.data ?? 0;
+  // Preview only: the server sets the fee when the campaign is published.
+  const freeCampaign = publishing.query.data?.free_available === true;
   const previewPayout = campaignType === "paid" ? Number(basePayout) || 0 : 0;
-  const feeRate = managedByDotfluence ? 0.17 : completedCampaignsCount === 0 ? 0 : 0.07;
 
   const handleNicheToggle = (niche: string) => {
     setSelectedNiches((prev) =>
@@ -130,6 +121,14 @@ const BrandCreateCampaign = () => {
       setSaveError("Choose an application deadline in the future.");
       return;
     }
+    if (campaignType === "paid" && (!paymentDueDate || paymentDueDate < todayInIndia)) {
+      setSaveError("Choose the date by which you’ll pay creators through Dotfluence.");
+      return;
+    }
+    if (campaignType === "paid" && deadline && paymentDueDate < deadline.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })) {
+      setSaveError("The payment deadline must be after the application deadline.");
+      return;
+    }
     setIsLoading(true);
     try {
       const eligibility: any = {};
@@ -144,8 +143,6 @@ const BrandCreateCampaign = () => {
       if (selectedNiches.length > 0) {
         eligibility.allowed_niches = selectedNiches;
       }
-
-      const platformFeePercent = Math.round(feeRate * 100);
 
       const executionModel = managedByDotfluence ? 'brand_managed' : 'brand_self';
 
@@ -163,9 +160,8 @@ const BrandCreateCampaign = () => {
           brand_user_id: user.id,
           brand_id: activeBrandId, // Associated with the active workspace
           managed_by_dotfluence: managedByDotfluence,
-          platform_fee_percent: platformFeePercent,
           execution_model: executionModel,
-          payout_delay_days: campaignType === "paid" ? Number(payoutDelayDays) : 0,
+          payment_due_date: campaignType === "paid" ? paymentDueDate : null,
           eligibility: Object.keys(eligibility).length > 0 ? eligibility : null,
           status: "active",
         } as any)
@@ -180,7 +176,6 @@ const BrandCreateCampaign = () => {
 
       void queryClient.invalidateQueries({ queryKey: ["workspace-campaigns", user.id, activeBrandId] });
       void queryClient.invalidateQueries({ queryKey: ["brand-dashboard", user.id, activeBrandId] });
-      void queryClient.invalidateQueries({ queryKey: ["workspace-self-managed-count", user.id, activeBrandId] });
       void queryClient.invalidateQueries({ queryKey: ["campaign-publishing-access"] });
       void queryClient.invalidateQueries({ queryKey: ["agency-summary", user.id] });
       toast.success("Campaign created successfully! 🎉");
@@ -246,6 +241,7 @@ const BrandCreateCampaign = () => {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
+                {activeBrandId && <PaymentActionsPanel workspace={activeBrandId} blockingOnly />}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="campaignType">Campaign type</Label>
@@ -352,21 +348,12 @@ const BrandCreateCampaign = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="payoutDelay">Payout Timeline *</Label>
-                    <Select value={payoutDelayDays} onValueChange={setPayoutDelayDays}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select timeline" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">Immediate upon approval</SelectItem>
-                        <SelectItem value="7">7 Days after approval</SelectItem>
-                        <SelectItem value="15">15 Days after approval</SelectItem>
-                        <SelectItem value="30">30 Days (Net-30)</SelectItem>
-                        <SelectItem value="60">60 Days (Net-60)</SelectItem>
-                        <SelectItem value="90">90 Days (Net-90)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-[10px] text-muted-foreground italic">Standard industry terms apply.</p>
+                    <Label htmlFor="paymentDueDate">Payment deadline *</Label>
+                    <Input id="paymentDueDate" type="date" value={paymentDueDate} min={todayInIndia}
+                      onChange={(e) => setPaymentDueDate(e.target.value)} required />
+                    <p className="text-[10px] text-muted-foreground italic">
+                      Pay approved creators through Dotfluence by this date. It can’t be changed after publishing, and new campaigns pause while a payment is overdue.
+                    </p>
                   </div>
                 </div>
 
@@ -455,11 +442,11 @@ const BrandCreateCampaign = () => {
                   <div className="flex justify-between text-sm">
                     <span>
                       {managedByDotfluence ? "Agency Fee (17%):" : "Platform Fee (7%):"}
-                      {!managedByDotfluence && completedCampaignsCount < 1 && (
+                      {!managedByDotfluence && freeCampaign && (
                         <span className="ml-2 text-xs bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">First-campaign fee waiver</span>
                       )}
                     </span>
-                    <span className={!managedByDotfluence && completedCampaignsCount < 1 ? "line-through opacity-50" : ""}>
+                    <span className={!managedByDotfluence && freeCampaign ? "line-through opacity-50" : ""}>
                       ₹{managedByDotfluence
                          ? (previewPayout * 0.17).toFixed(2)
                          : (previewPayout * 0.07).toFixed(2)}
@@ -470,7 +457,7 @@ const BrandCreateCampaign = () => {
                     <span className="text-primary text-lg">
                       ₹{managedByDotfluence
                          ? (previewPayout * 1.17).toFixed(2)
-                         : (!managedByDotfluence && completedCampaignsCount < 1)
+                         : freeCampaign
                            ? previewPayout.toFixed(2)
                            : (previewPayout * 1.07).toFixed(2)}
                     </span>
@@ -542,7 +529,6 @@ const BrandCreateCampaign = () => {
                 </div>
 
                 {saveError && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{saveError}</p>}
-                {priorCampaignCount.isError && <Button type="button" variant="outline" onClick={() => void priorCampaignCount.refetch()}>Retry workspace pricing check</Button>}
                 {/* Submit */}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Button
@@ -555,7 +541,7 @@ const BrandCreateCampaign = () => {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={isLoading || !contractAuthorized || priorCampaignCount.isLoading || priorCampaignCount.isError
+                    disabled={isLoading || !contractAuthorized || workspaceLoading
                       || (!managedByDotfluence && (!publishing.canPublish || publishing.query.isError))}
                     className="flex-1 h-12 bg-primary hover:bg-primary/90 rounded-xl font-extrabold shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                   >

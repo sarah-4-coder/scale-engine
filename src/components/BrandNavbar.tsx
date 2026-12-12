@@ -13,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WorkspaceSwitcher } from "./brand/WorkspaceSwitcher";
-
 const clientLinks = [
   { label: "Overview", href: "/company/dashboard", Icon: LayoutDashboard },
   { label: "Campaigns", href: "/company/campaigns", Icon: BarChart3 },

@@ -233,8 +233,7 @@ const RosterManagement = () => {
 
   const fetchSessionKey = async (userId: string) => {
     try {
-      const secret = import.meta.env.VITE_ROSTER_SESSION_SECRET || "default_local_secret";
-      const key = await security.deriveRosterKey(userId, secret);
+      const key = await security.fetchRosterKey();
       
       // SELF-TEST: Verify encryption/decryption works in this browser before proceeding
       try {

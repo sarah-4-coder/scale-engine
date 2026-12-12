@@ -11,6 +11,7 @@ const statusLabels: Record<string, [string, string]> = {
   product_sent: ["Product sent", "warning"],
   content_submitted: ["Under review", "info"],
   content_rejected: ["Revision requested", "warning"],
+  campaign_closed: ["Campaign closed", "danger"],
 };
 
 export function StudioCampaignStatus({ status }: { status: string }) {
