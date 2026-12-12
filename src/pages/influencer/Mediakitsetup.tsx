@@ -441,7 +441,7 @@ const MediaKitSetup = () => {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
             >
-              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200'} rounded-2xl md:rounded-3xl shadow-sm`}>
+              <Card className="studio-panel studio-kit-panel">
                 <CardHeader>
                   <CardTitle className={`text-xl md:text-2xl ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>Upload Profile Picture</CardTitle>
                   <CardDescription className={`${themeKey === 'dark' ? 'text-white/60' : 'text-slate-500'} text-sm md:text-base`}>
@@ -497,7 +497,7 @@ const MediaKitSetup = () => {
                   <Button
                     onClick={handleStep1Submit}
                     disabled={loading || (!profileImage && !profileImageUrl)}
-                    className={`w-full text-white font-bold py-6 rounded-xl text-base transition-all ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg' : 'bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900'}`}
+                    className="studio-button"
                   >
                     {loading ? "Saving…" : "Save bio"}
                     <ArrowRight className="h-5 w-5 ml-2" />
@@ -515,7 +515,7 @@ const MediaKitSetup = () => {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
             >
-              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200'} rounded-2xl md:rounded-3xl`}>
+              <Card className="studio-panel studio-kit-panel">
                 <CardHeader>
                   <CardTitle className={`text-xl md:text-2xl ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>Write Your Bio</CardTitle>
                   <CardDescription className={`${themeKey === 'dark' ? 'text-white/60' : 'text-slate-500'} text-sm md:text-base`}>
@@ -542,7 +542,7 @@ const MediaKitSetup = () => {
                     <Button
                       onClick={handleStep2Submit}
                       disabled={loading || bio.length < 50}
-                      className={`flex-1 text-white font-bold py-6 rounded-xl transition-all ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg' : 'bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900'}`}
+                      className="studio-button"
                     >
                       {loading ? "Saving…" : "Save bio"}
                       <ArrowRight className="h-5 w-5 ml-2" />
@@ -563,7 +563,7 @@ const MediaKitSetup = () => {
               className="studio-kit-portfolio space-y-6"
             >
               {/* Add Instagram Link */}
-              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'} rounded-2xl md:rounded-3xl`}>
+              <Card className="studio-panel studio-kit-panel">
                 <CardHeader>
                   <CardTitle className={`text-xl md:text-2xl ${theme.text}`}>Add Your Best Content</CardTitle>
                   <CardDescription className={theme.muted}>
@@ -597,7 +597,7 @@ const MediaKitSetup = () => {
                   <Button
                     onClick={handleAddInstagramLink}
                     disabled={isAddingLink || !instagramLink.trim()}
-                    className={`w-full text-white font-bold py-6 rounded-xl transition-all ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg' : 'bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900'}`}
+                    className="studio-button"
                   >
                     {isAddingLink ? "Adding..." : "Add Post"}
                     <LinkIcon className="h-5 w-5 ml-2" />
@@ -607,7 +607,7 @@ const MediaKitSetup = () => {
 
               {/* Portfolio Grid */}
               {portfolioItems.length > 0 ? (
-                <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'} rounded-2xl md:rounded-3xl`}>
+                <Card className="studio-panel studio-kit-panel">
                   <CardContent className="p-4 md:p-6">
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
                       {portfolioItems.map((item, index) => (
@@ -661,7 +661,7 @@ const MediaKitSetup = () => {
                   </CardContent>
                 </Card>
               ) : (
-                <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'} rounded-2xl md:rounded-3xl`}>
+                <Card className="studio-panel studio-kit-panel">
                   <CardContent className="p-4 sm:p-8 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <div className="h-11 w-11 rounded-full bg-blue-500/10 flex items-center justify-center">
@@ -710,63 +710,30 @@ const MediaKitSetup = () => {
               exit={{ opacity: 0, scale: 0.95 }}
               className="studio-kit-services space-y-6"
             >
-              <Card className={`${themeKey === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200 shadow-sm'} rounded-2xl md:rounded-3xl`}>
-                <CardHeader>
-                  <CardTitle className={`text-xl md:text-2xl ${theme.text} flex items-center gap-2`}>
-                    <Briefcase className="h-6 w-6 text-blue-600" />
-                    Your Services
-                  </CardTitle>
-                  <CardDescription className={theme.muted}>
-                    Choose from our templates or create your own custom services (optional)
-                  </CardDescription>
+              <Card className="studio-panel studio-kit-panel">
+                <CardHeader className="studio-card-heading">
+                  <CardTitle>Services</CardTitle>
+                  <span className="studio-chip">{services.length}/6</span>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Selected Services */}
-                  {services.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className={`text-sm font-semibold ${themeKey === 'dark' ? 'text-white/80' : 'text-slate-700'}`}>Your Services ({services.length}/6)</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {services.map((service, index) => (
-                           <div
-                             key={index}
-                             className="p-4 rounded-xl bg-gradient-to-br from-blue-500/10 to-indigo-500/10 border border-white/10 relative group"
-                           >
-                             <button
-                               onClick={() => handleRemoveService(index)}
-                               className="absolute top-2 right-2 bg-rose-500/80 hover:bg-rose-500 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                             >
-                               <X size={12} />
-                             </button>
-                             <h4 className={`font-bold ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'} text-sm mb-1`}>{service.name}</h4>
-                             <p className={`text-xs ${themeKey === 'dark' ? 'text-white/60' : 'text-slate-600'} line-clamp-2`}>{service.description}</p>
-                             <p className="text-xs text-blue-400 font-semibold mt-2">{service.price}</p>
-                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Service Templates */}
-                  <div className="space-y-3">
-                    <h3 className={`text-sm font-semibold ${themeKey === 'dark' ? 'text-white/80' : 'text-slate-700'}`}>Choose from Templates</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto pr-2">
-                      {SERVICE_TEMPLATES.map((template, index) => (
-                        <button
-                          key={index}
-                          onClick={() => handleAddService(template)}
-                          disabled={services.length >= 6}
-                          className={`p-4 rounded-xl ${themeKey === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'} border hover:border-blue-500/50 transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed group`}
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <h4 className={`font-bold text-sm ${themeKey === 'dark' ? 'text-white' : 'text-slate-900'}`}>{template.name}</h4>
-                            <Plus size={16} className="text-blue-400 group-hover:scale-110 transition-transform" />
-                          </div>
-                          <p className={`text-xs line-clamp-2 ${themeKey === 'dark' ? 'text-white/60' : 'text-slate-600'}`}>{template.description}</p>
-                        </button>
-                      ))}
-                    </div>
+                <CardContent className="space-y-4">
+                  <div className="studio-service-grid">
+                    {SERVICE_TEMPLATES.map(template => {
+                      const selectedIndex = services.findIndex(service => service.name === template.name);
+                      const selected = selectedIndex !== -1;
+                      return <button type="button" className="studio-service-tile" key={template.name}
+                        aria-pressed={selected} disabled={!selected && services.length >= 6}
+                        onClick={() => selected ? handleRemoveService(selectedIndex) : handleAddService(template)}>
+                        <b>{template.name}</b><span className="studio-muted">{template.description}</span>
+                      </button>;
+                    })}
+                    {services.map((service, index) => SERVICE_TEMPLATES.some(template => template.name === service.name) ? null : (
+                      <button type="button" className="studio-service-tile" key={index}
+                        aria-label={"Remove " + service.name} aria-pressed="true" onClick={() => handleRemoveService(index)}>
+                        <b>{service.name}</b><span className="studio-muted">{service.description}</span>
+                        <span className="studio-muted">{service.price}</span>
+                      </button>
+                    ))}
                   </div>
-
                   {/* Custom Service */}
                   {!isCreatingCustomService ? (
                     <Button
@@ -815,7 +782,7 @@ const MediaKitSetup = () => {
                         </Button>
                         <Button
                           onClick={handleAddCustomService}
-                          className={`flex-1 text-white transition-all border border-transparent ${themeKey === 'light' ? 'bg-blue-600 hover:bg-blue-700 shadow-sm hover:shadow' : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'}`}
+                          className="studio-button"
                         >
                           Add Service
                         </Button>

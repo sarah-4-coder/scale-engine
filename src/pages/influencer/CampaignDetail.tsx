@@ -13,6 +13,7 @@ import {
   DollarSign,
   Target,
   Clock,
+  Check,
   CheckCircle2,
   XCircle,
   AlertCircle,
@@ -453,21 +454,21 @@ const CampaignDetail = () => {
       },
       shortlisted: {
         label: "Shortlisted",
-        color: "text-blue-800",
+        color: "studio-tone-info",
         icon: CheckCircle2,
         bg: "bg-blue-500/10",
         description: "Congratulations! You've been shortlisted",
       },
       influencer_negotiated: {
         label: "Negotiating",
-        color: "text-amber-600",
+        color: "studio-tone-warning",
         icon: MessageSquare,
         bg: "bg-amber-500/10",
         description: "Waiting for brand response on your counter offer",
       },
       admin_negotiated: {
         label: "Counter Offer",
-        color: "text-orange-600",
+        color: "studio-tone-warning",
         icon: AlertCircle,
         bg: "bg-orange-500/10",
         description: "Brand has made a counter offer",
@@ -502,21 +503,21 @@ const CampaignDetail = () => {
       },
       completed: {
         label: "Completed",
-        color: "text-blue-700",
+        color: "studio-tone-info",
         icon: CheckCircle2,
         bg: "bg-blue-500/20",
         description: "Campaign completed successfully!",
       },
       paid: {
         label: "Paid",
-        color: "text-blue-800",
+        color: "studio-tone-info",
         icon: CheckCircle2,
         bg: "bg-blue-600/20",
         description: "Your payout has been processed!",
       },
       not_shortlisted: {
         label: "Not Shortlisted",
-        color: "text-red-400",
+        color: "studio-tone-danger",
         icon: XCircle,
         bg: "bg-red-500/20",
         description: "Unfortunately, you were not selected this time",
@@ -593,43 +594,33 @@ const CampaignDetail = () => {
               href={/^https?:\/\//i.test(campaign.brand_profiles.company_website) ? campaign.brand_profiles.company_website : "https://" + campaign.brand_profiles.company_website}>Official website</a>}
           </details>}
         </section>
-        <div className="studio-panel mb-4 md:mb-6">
-          <div className="studio-step-track" aria-label="Campaign progress">
+        <div className="studio-panel studio-progress-panel">
+          <ol className="studio-step-track" aria-label="Campaign progress">
             {["Applied", "Offer", "Agreement", "Content", "Payout"].map((label, index) => {
               const stage = ({ applied: 0, shortlisted: 1, negotiating: 1, admin_negotiated: 1, accepted: 2, funded: 2, product_sent: 2, content_submitted: 3, content_posted: 3, content_rejected: 3, completed: 4, paid: 5 } as Record<string, number>)[paymentCompleted ? "paid" : application.status];
-              return <span key={label} data-completed={stage !== undefined && index < stage ? "" : undefined}
-                aria-current={stage === index ? "step" : undefined}>{label}</span>;
+              const completed = stage !== undefined && index < stage;
+              return <li key={label} className="studio-step" data-completed={completed ? "" : undefined} aria-current={stage === index ? "step" : undefined}>
+                <span className="studio-step-marker" aria-hidden="true">{completed && <Check size={15} strokeWidth={2.5} />}</span>
+                <span className="studio-step-label">{label}{completed && <span className="sr-only">, complete</span>}</span>
+              </li>;
             })}
-          </div>
+          </ol>
         </div>
-
         <div className="studio-columns studio-campaign-workspace"><div className="min-w-0">
         {/* PARTNERSHIP AGREEMENT SECTION */}
         {application && (application.status === "accepted" || application.status === "product_sent" || application.status === "shortlisted" || application.status === "content_posted" || application.status === "completed" || application.status === "paid") && (
           <div className="mb-4 md:mb-8">
             {(() => {
-              const agreementStyles = themeKey === 'light' 
-                ? {
-                    card: "bg-blue-50/50 border-blue-200/60 shadow-blue-900/5",
-                    iconContainer: "bg-blue-100 border-blue-200",
-                    iconColor: "text-primary",
-                    hover: "hover:bg-blue-100/50",
-                    badge: "bg-blue-500/10 border-blue-500/20 text-primary",
-                    statusBg: "bg-blue-600/10 border-blue-600/20 shadow-[0_0_20px_rgba(37,99,235,0.1)]",
-                    statusIcon: "bg-blue-600/20",
-                    statusColor: "text-primary"
-                  }
-                : {
-                    card: "bg-blue-500/10 border-blue-500/20 shadow-blue-900/10",
-                    iconContainer: "bg-blue-500/20 border-blue-500/30",
-                    iconColor: "text-primary",
-                    hover: "hover:bg-blue-500/20",
-                    badge: "bg-blue-500/10 border-blue-500/20 text-primary",
-                    statusBg: "bg-blue-500/10 border-blue-500/20",
-                    statusIcon: "bg-blue-500/20",
-                    statusColor: "text-primary"
-                  };
-              
+              const agreementStyles = {
+                card: "studio-panel studio-agreement",
+                iconContainer: "studio-agreement-tint",
+                iconColor: "text-primary",
+                hover: "hover:bg-muted",
+                badge: "studio-agreement-tint text-primary",
+                statusBg: "studio-agreement-tint",
+                statusIcon: "studio-agreement-tint",
+                statusColor: "text-primary",
+              };
               return (
                 <Card id="agreement" className={`scroll-mt-24 ${agreementStyles.card} ${theme.radius} overflow-hidden shadow-xl relative transition-all duration-500`}>
                   <div 
@@ -641,8 +632,8 @@ const CampaignDetail = () => {
                         <FileIcon className={`h-4 w-4 md:h-5 md:w-5 ${agreementStyles.iconColor}`} />
                       </div>
                       <div>
-                        <h3 className={`text-sm md:text-base font-semibold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-blue-50'}`}>Partnership Agreement</h3>
-                        <p className={`text-[9px] md:text-xs font-medium ${themeKey === 'light' ? 'text-blue-700/70' : 'text-primary/60'}`}>
+                        <h3 className={`text-sm md:text-base font-semibold tracking-tight text-foreground`}>Partnership Agreement</h3>
+                        <p className={`text-[9px] md:text-xs font-medium ${themeKey === 'light' ? 'studio-muted' : 'studio-muted'}`}>
                           {contract?.status === 'signed' 
                             ? (contract.signed_at ? `Digitally signed on ${new Date(contract.signed_at).toLocaleDateString()}` : "Digitally signed")
                             : "Requires secure digital signature"}
@@ -778,8 +769,8 @@ const CampaignDetail = () => {
                           <p className={`text-lg font-semibold tracking-tight ${themeKey === 'light' ? 'text-blue-950' : 'text-white'}`}>₹{application.final_payout}</p>
                         </div>
                         <div>
-                          <p className="text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 text-red-500">Withholding recorded</p>
-                          <p className="text-lg font-semibold tracking-tight text-red-500">-₹{application.tds_amount || 0}</p>
+                          <p className="text-[9px] uppercase tracking-[0.2em] font-bold mb-1 studio-tone-danger">Withholding recorded</p>
+                          <p className="text-lg font-semibold tracking-tight studio-tone-danger">-₹{application.tds_amount || 0}</p>
                         </div>
                         <div className="text-right">
                           <p className={`text-[9px] uppercase tracking-[0.2em] font-bold mb-1 opacity-50 ${agreementStyles.statusColor}`}>Net In-Hand</p>
@@ -806,11 +797,11 @@ const CampaignDetail = () => {
         {/* Action Section */}
         {campaign && application && !paymentCompleted && !awaitingDistribution && (
           <>
-            <Card className={`${theme.card} ${theme.radius}`}>
-              <CardHeader className="p-3 md:p-6">
+            <Card className="studio-panel studio-campaign-actions">
+              <CardHeader>
                 <CardTitle className="text-base md:text-xl">Actions</CardTitle>
               </CardHeader>
-              <CardContent className="p-3 pt-0 space-y-2.5">
+              <CardContent className="space-y-2.5">
                 {/* SHORTLISTED - CAN NEGOTIATE */}
                 {application.status === "shortlisted" && (
                   <div id="offer" className="scroll-mt-24 space-y-3 md:space-y-4">
@@ -830,7 +821,7 @@ const CampaignDetail = () => {
                       </div>
 
                       <div
-                        className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10 space-y-1 md:space-y-2 mb-2 md:mb-3`}
+                        className={`p-2 md:p-3 rounded-lg bg-muted border border-border space-y-1 md:space-y-2 mb-2 md:mb-3`}
                       >
                         <p className={`text-xs md:text-sm ${theme.text} font-medium`}>
                           Base Payout: ₹{campaign.base_payout}
@@ -864,7 +855,7 @@ const CampaignDetail = () => {
                       <div className="flex flex-col sm:flex-row gap-2 md:gap-3">
                         <Button
                           onClick={acceptBaseOffer}
-                          className="flex-1 bg-gradient-to-r from-blue-600 to-blue-800 text-xs md:text-sm h-9 md:h-10 py-2 md:py-0"
+                          className="flex-1 studio-button text-xs md:text-sm h-9 md:h-10 py-2 md:py-0"
                           size="sm"
                         >
                           <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
@@ -882,7 +873,7 @@ const CampaignDetail = () => {
                             Negotiate Payout
                           </Button>
                         ) : (
-                          <div className="flex-1 flex items-center justify-center px-4 py-2 rounded-lg bg-white/5 border border-white/10 opacity-70">
+                          <div className="flex-1 flex items-center justify-center px-4 py-2 rounded-lg bg-muted border border-border opacity-70">
                             <span className={`text-[10px] md:text-xs italic text-center ${themeKey === 'light' ? 'text-slate-500' : 'text-white/60'}`}>
                               Negotiation disabled (not requested during application)
                             </span>
@@ -899,9 +890,9 @@ const CampaignDetail = () => {
                       className={`p-3 md:p-4 rounded-lg bg-orange-500/10 border border-orange-500/30`}
                     >
                       <div className="flex items-start gap-2 md:gap-3 mb-2 md:mb-3">
-                        <AlertCircle className="h-4 w-4 md:h-5 md:w-5 text-orange-400 flex-shrink-0 mt-0.5" />
+                        <AlertCircle className="h-4 w-4 md:h-5 md:w-5 studio-tone-warning flex-shrink-0 mt-0.5" />
                         <div>
-                          <h3 className="text-orange-400 font-semibold text-sm md:text-base mb-1 md:mb-2">
+                          <h3 className="studio-tone-warning font-semibold text-sm md:text-base mb-1 md:mb-2">
                             Brand Counter Offer
                           </h3>
                           <p className={`text-xs md:text-sm ${theme.text} mb-2 md:mb-3`}>
@@ -911,7 +902,7 @@ const CampaignDetail = () => {
                       </div>
 
                       <div
-                        className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10 space-y-1 md:space-y-2`}
+                        className={`p-2 md:p-3 rounded-lg bg-muted border border-border space-y-1 md:space-y-2`}
                       >
                         <p className={`text-xs md:text-sm ${theme.text} font-medium`}>
                           Counter Offer: ₹{application.requested_payout}
@@ -927,7 +918,7 @@ const CampaignDetail = () => {
                     <div className="flex flex-col sm:flex-row gap-2 md:gap-3">
                       <Button
                         onClick={acceptCounterOffer}
-                        className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-xs md:text-sm h-9 md:h-10"
+                        className="flex-1 studio-button text-xs md:text-sm h-9 md:h-10"
                       >
                         <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
                         Accept Counter Offer
@@ -951,9 +942,9 @@ const CampaignDetail = () => {
                       className={`p-3 md:p-4 rounded-lg bg-red-500/10 border border-red-500/30`}
                     >
                       <div className="flex items-start gap-2 md:gap-3 mb-2 md:mb-3">
-                        <XCircle className="h-4 w-4 md:h-5 md:w-5 text-red-400 flex-shrink-0 mt-0.5" />
+                        <XCircle className="h-4 w-4 md:h-5 md:w-5 studio-tone-danger flex-shrink-0 mt-0.5" />
                         <div>
-                          <h3 className="text-red-400 font-semibold text-sm md:text-base mb-1 md:mb-2">
+                          <h3 className="studio-tone-danger font-semibold text-sm md:text-base mb-1 md:mb-2">
                             Negotiation Rejected
                           </h3>
                           <p className={`text-xs md:text-sm ${theme.text} mb-2`}>
@@ -968,7 +959,7 @@ const CampaignDetail = () => {
 
                       <div className="space-y-2">
                         <div
-                          className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10`}
+                          className={`p-2 md:p-3 rounded-lg bg-muted border border-border`}
                         >
                           <p className={`text-xs md:text-sm ${theme.text} font-medium mb-1`}>
                             Option 1: Accept Base Payout
@@ -980,7 +971,7 @@ const CampaignDetail = () => {
                         </div>
 
                         <div
-                          className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10`}
+                          className={`p-2 md:p-3 rounded-lg bg-muted border border-border`}
                         >
                           <p className={`text-xs md:text-sm ${theme.text} font-medium mb-1`}>
                             Option 2: Leave Campaign
@@ -995,7 +986,7 @@ const CampaignDetail = () => {
                     <div className="flex flex-col sm:flex-row gap-2 md:gap-3">
                       <Button
                         onClick={acceptBaseOffer}
-                        className="flex-1 bg-gradient-to-r from-blue-600 to-blue-800 text-xs md:text-sm h-9 md:h-10"
+                        className="flex-1 studio-button text-xs md:text-sm h-9 md:h-10"
                       >
                         <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
                         Accept Base (₹{campaign.base_payout})
@@ -1003,7 +994,7 @@ const CampaignDetail = () => {
                       <Button
                         onClick={() => setShowLeaveModal(true)}
                         variant="outline"
-                        className="flex-1 text-red-400 border-red-400/30 hover:bg-red-500/10 text-xs md:text-sm h-9 md:h-10"
+                        className="flex-1 studio-tone-danger border-red-400/30 hover:bg-red-500/10 text-xs md:text-sm h-9 md:h-10"
                       >
                         <LogOut className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
                         Leave Campaign
@@ -1172,9 +1163,9 @@ const CampaignDetail = () => {
                       className={`p-3 md:p-4 rounded-lg bg-red-500/10 border border-red-500/30`}
                     >
                       <div className="flex items-start gap-2 md:gap-3 mb-2 md:mb-3">
-                        <XCircle className="h-4 w-4 md:h-5 md:w-5 text-red-400 flex-shrink-0 mt-0.5" />
+                        <XCircle className="h-4 w-4 md:h-5 md:w-5 studio-tone-danger flex-shrink-0 mt-0.5" />
                         <div>
-                          <h3 className="text-red-400 font-semibold text-sm md:text-base mb-1 md:mb-2">
+                          <h3 className="studio-tone-danger font-semibold text-sm md:text-base mb-1 md:mb-2">
                             Content Not Approved
                           </h3>
                           <p className={`text-xs md:text-sm ${theme.text} mb-2`}>
@@ -1183,7 +1174,7 @@ const CampaignDetail = () => {
                           </p>
                           {application.negotiation_note && (
                             <div
-                              className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10 mt-2`}
+                              className={`p-2 md:p-3 rounded-lg bg-muted border border-border mt-2`}
                             >
                               <p className={`text-[10px] md:text-xs ${theme.text} font-medium mb-1`}>
                                 Feedback:
@@ -1206,7 +1197,7 @@ const CampaignDetail = () => {
                         {application.posted_link.map((item, i) => (
                           <div
                             key={i}
-                            className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10`}
+                            className={`p-2 md:p-3 rounded-lg bg-muted border border-border`}
                           >
                             <p className={`text-[10px] md:text-xs ${theme.muted} mb-1`}>
                               {item.split(":")[0]}
@@ -1310,7 +1301,7 @@ const CampaignDetail = () => {
                         {application.posted_link.map((item, i) => (
                           <div
                             key={i}
-                            className={`p-2 md:p-3 rounded-lg bg-white/5 border border-white/10`}
+                            className={`p-2 md:p-3 rounded-lg bg-muted border border-border`}
                           >
                             <p className={`text-[10px] md:text-xs ${theme.muted} mb-1`}>
                               {item.split(":")[0]}

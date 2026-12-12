@@ -72,7 +72,7 @@ const Leads = () => {
   const influencerId = profile?.id ?? null;
   const [params] = useSearchParams();
   const focusedLeadId = params.get("lead");
-  const { leads, loading, error, pendingCount, updateStatus, refetch } = useLeads(influencerId);
+  const { leads, loading, error, updateStatus, refetch } = useLeads(influencerId);
 
   const [filter, setFilter] = useState<"all" | "pending" | "responded" | "closed" | "rejected">("all");
 
@@ -91,36 +91,15 @@ const Leads = () => {
     >
 
       <main className="creator-page relative z-10 px-4 md:px-8 pt-4 pb-5 md:py-12 max-w-4xl mx-auto">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          {pendingCount > 0 && <span className="studio-chip">{pendingCount} new</span>}
-          <button type="button" onClick={refetch} className="studio-icon-button ml-auto" aria-label="Refresh leads"><RefreshCw size={16} /></button>
+        <div className="studio-leads-toolbar">
+          <div className="studio-segments studio-lead-filter" aria-label="Filter leads">
+            {(["all", "pending", "responded", "closed", "rejected"] as const).map(value => (
+              <button key={value} type="button" className="studio-segment-button capitalize" aria-pressed={filter === value}
+                onClick={() => setFilter(value)}>{value}</button>
+            ))}
+          </div>
+          {error && <button type="button" onClick={refetch} className="studio-icon-button" aria-label="Refresh leads"><RefreshCw size={16} /></button>}
         </div>
-        {/* Filter tabs */}
-        <div className="studio-segments studio-lead-filter">
-          {(["all", "pending", "responded", "closed", "rejected"] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)} aria-pressed={filter === f}
-              className={`px-4 py-2.5 rounded-xl text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all capitalize border h-10 ${
-                filter === f
-                  ? themeKey === "dark"
-                    ? "bg-blue-600 border-blue-500 text-white shadow-[0_4px_15px_rgba(37,99,235,0.4)]"
-                    : "bg-white border-transparent text-primary shadow-sm"
-                  : "bg-transparent border-transparent " + (themeKey === "dark" ? "text-white/40 hover:text-white" : "text-slate-400 hover:text-slate-700")
-              } ${themeKey === 'dark' ? 'bg-white/5' : 'bg-slate-100'}`}
-            >
-              <div className="flex items-center gap-2">
-                {f}
-                {f === "pending" && pendingCount > 0 && (
-                  <span className="bg-blue-600 text-white rounded-md px-1.5 py-0.5 text-[9px] min-w-[18px] text-center">
-                    {pendingCount}
-                  </span>
-                )}
-              </div>
-            </button>
-          ))}
-        </div>
-
         {/* Loading */}
         {loading && (
           <div className="flex items-center justify-center py-20">
@@ -137,7 +116,7 @@ const Leads = () => {
               themeKey === "dark" ? "bg-white/3 border-white/8" : "bg-white border-slate-100"
             }`}
           >
-            <Inbox className={`mx-auto mb-4 w-12 h-12 ${themeKey === "dark" ? "text-white/20" : "text-slate-300"}`} />
+            <Inbox className="studio-control-icon mx-auto mb-4 h-12 w-12" />
             <p className={`font-semibold text-lg ${theme.text}`}>
               {filter === "all" ? "No leads yet" : `No ${filter} leads`}
             </p>

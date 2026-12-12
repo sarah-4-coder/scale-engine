@@ -17,7 +17,6 @@ body[data-creator-appearance] {
   --accent: var(--muted); --accent-foreground: var(--foreground); --secondary: var(--muted);
   --secondary-foreground: var(--foreground); --ring: var(--primary); --input: var(--border);
 }
-[data-creator-appearance] .influencer-portal { color: hsl(var(--foreground)); }
 [data-creator-appearance] .creator-intro {
   background: linear-gradient(115deg,hsl(var(--primary)/.15),transparent 80%),hsl(var(--card));
   border: 1px solid hsl(var(--border)); border-radius: 1.35rem;

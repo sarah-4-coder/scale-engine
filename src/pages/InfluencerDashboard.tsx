@@ -194,7 +194,7 @@ const InfluencerDashboard = () => {
 
   return (
     <div 
-      className={`influencer-portal min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500`}
+      className={`min-h-screen relative overflow-hidden creator-bottom-space md:pb-0 transition-colors duration-500`}
       style={{ background: theme.background }}
     >
 

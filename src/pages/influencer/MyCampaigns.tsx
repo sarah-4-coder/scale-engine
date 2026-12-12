@@ -117,7 +117,7 @@ const MyCampaigns = () => {
               <div className="space-y-4 sm:space-y-8">
                 {groups.filter(group => group.apps.length).map(group => (
                   <section key={group.name} className="studio-panel studio-application-group space-y-3">
-                    <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold">{group.name}</h2><span className="studio-chip">{group.apps.length}</span></div>
+                    <header className="studio-card-heading"><h2>{group.name}</h2><span className="studio-chip">{group.apps.length}</span></header>
                     <div className="studio-application-list">
                       {group.apps.map(application => {
                         const campaign = application.campaigns!;

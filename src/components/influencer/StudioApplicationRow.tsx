@@ -6,8 +6,9 @@ const statusLabels: Record<string, [string, string]> = {
   completed: ["Completed", "good"],
   shortlisted: ["Shortlisted", "warning"],
   admin_negotiated: ["Counter offer", "warning"],
-  accepted: ["Accepted", "info"],
-  product_sent: ["Product sent", "info"],
+  applied: ["Applied", "info"],
+  accepted: ["Accepted", "good"],
+  product_sent: ["Product sent", "warning"],
   content_submitted: ["Under review", "info"],
   content_rejected: ["Revision requested", "warning"],
 };
